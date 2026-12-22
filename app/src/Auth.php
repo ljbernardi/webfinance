@@ -1,0 +1,121 @@
+<?php
+declare(strict_types=1);
+
+namespace Gf;
+
+final class Auth
+{
+    /** @var array<string,mixed>|null */
+    private static ?array $user = null;
+
+    /** @return array<string,mixed>|null */
+    public static function user(): ?array
+    {
+        if (!Config::installed() || Session::userId() === null) {
+            return null;
+        }
+        if ((self::$user['id'] ?? null) !== Session::userId()) {
+            self::$user = self::find(Session::userId());
+        }
+        return self::$user;
+    }
+
+    /** @return array<string,mixed>|null */
+    public static function find(int $id): ?array
+    {
+        return Db::one('SELECT * FROM gf_users WHERE id = ?', [$id]);
+    }
+
+    /** @return array<string,mixed>|null */
+    public static function byEmail(string $email): ?array
+    {
+        return Db::one('SELECT * FROM gf_users WHERE email = ?', [$email]);
+    }
+
+    public static function checkNewPassword(#[\SensitiveParameter] string $pw, string $email, string $name): void
+    {
+        $len = mb_strlen($pw);
+        if ($len < 12 || $len > 200) {
+            throw new UserError('A senha precisa ter de 12 a 200 caracteres.');
+        }
+        $low = mb_strtolower($pw);
+        foreach ([$email, strstr($email, '@', true) ?: '', ...explode(' ', mb_strtolower($name))] as $part) {
+            if (mb_strlen($part) >= 4 && str_contains($low, $part)) {
+                throw new UserError('A senha não pode conter seu nome ou e-mail.');
+            }
+        }
+        // Trechos muito comuns e repetições não bastam para formar uma senha longa.
+        $rest = preg_replace('/senha|password|qwerty|asdfgh|mudar|admin|financeiro|abc|1234567890|123456789|12345678|1234567|123456|12345|1234|123/u', '', $low);
+        if (count(array_unique(mb_str_split($low))) < 6 || mb_strlen((string) $rest) < 6) {
+            throw new UserError('Esta senha é fácil de adivinhar. Tente uma frase com quatro palavras sem relação entre si.');
+        }
+    }
+
+    public static function create(string $name, string $email, #[\SensitiveParameter] string $pw): int
+    {
+        self::checkNewPassword($pw, $email, $name);
+        try {
+            Db::run('INSERT INTO gf_users (name, email, password_hash, created_at) VALUES (?, ?, ?, UTC_TIMESTAMP())',
+                [$name, $email, Crypto::hashPassword($pw)]);
+        } catch (\PDOException $e) {
+            if (($e->errorInfo[1] ?? 0) === 1062) {
+                throw new UserError('Já existe uma conta com este e-mail. Entre com ela.');
+            }
+            throw $e;
+        }
+        return Db::id();
+    }
+
+    /** Aceita cada código uma única vez, mesmo com pedidos simultâneos. */
+    public static function useTotp(int $userId, string $code): bool
+    {
+        $u = self::find($userId);
+        if (!$u || !$u['totp_enabled']) {
+            return false;
+        }
+        $step = Totp::verify(Crypto::decrypt($u['totp_secret'], "totp:$userId"), $code);
+        return $step !== null
+            && Db::run('UPDATE gf_users SET totp_last_step = ? WHERE id = ? AND totp_last_step < ?', [$step, $userId, $step])->rowCount() === 1;
+    }
+
+    public static function useRecovery(int $userId, string $code): bool
+    {
+        $code = strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', $code));
+        return strlen($code) === 12 && Db::run(
+            'UPDATE gf_recovery_codes SET used_at = UTC_TIMESTAMP() WHERE user_id = ? AND code_hash = ? AND used_at IS NULL',
+            [$userId, Crypto::mac("$userId:$code", 'recovery')]
+        )->rowCount() === 1;
+    }
+
+    /** @return list<string> */
+    public static function newRecoveryCodes(int $userId): array
+    {
+        $codes = [];
+        Db::run('DELETE FROM gf_recovery_codes WHERE user_id = ?', [$userId]);
+        for ($i = 0; $i < 10; $i++) {
+            $c = substr(Totp::base32(random_bytes(10)), 0, 12);
+            Db::run('INSERT INTO gf_recovery_codes (user_id, code_hash) VALUES (?, ?)', [$userId, Crypto::mac("$userId:$c", 'recovery')]);
+            $codes[] = implode('-', str_split($c, 4));
+        }
+        return $codes;
+    }
+
+    /**
+     * Socorro para quem perdeu o celular e os códigos: quem tem acesso aos arquivos da hospedagem cria
+     * app/storage/redefinir-2fa.txt com o e-mail da conta. A senha continua obrigatória.
+     */
+    public static function applyRescueFile(array $user): bool
+    {
+        $f = dirname(__DIR__) . '/storage/redefinir-2fa.txt';
+        if (!is_file($f) || mb_strtolower(trim((string) file_get_contents($f))) !== $user['email'] || !@unlink($f)) {
+            return false;
+        }
+        Db::tx(static function () use ($user): void {
+            Db::run('UPDATE gf_users SET totp_enabled = 0, totp_secret = NULL WHERE id = ?', [$user['id']]);
+            Db::run('DELETE FROM gf_recovery_codes WHERE user_id = ?', [$user['id']]);
+            Session::endAll($user['id']);
+            Audit::log('2fa.redefinida_por_arquivo', $user);
+        });
+        return true;
+    }
+}

@@ -1,0 +1,14 @@
+<h1>Ative a verificação em duas etapas</h1>
+<ol class="steps">
+  <li>Instale um aplicativo autenticador no celular, como Google Authenticator, Microsoft Authenticator ou Aegis.</li>
+  <li>Leia o QR code com o aplicativo.
+    <img class="qr" src="<?= e($qr) ?>" alt="QR code para o aplicativo autenticador" width="220" height="220">
+    <details><summary>Não consigo ler o QR code</summary><p>Digite esta chave no aplicativo: <code><?= e($secret) ?></code></p></details>
+  </li>
+  <li>Digite o código que aparece no aplicativo.</li>
+</ol>
+<form method="post" action="<?= u('ativar.enviar') ?>" class="card">
+  <?= csrf() ?>
+  <?= field('code', 'Código de seis números', 'text', 'required inputmode="numeric" autocomplete="one-time-code" maxlength="7" class="code"') ?>
+  <button class="btn">Ativar e entrar</button>
+</form>

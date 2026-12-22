@@ -1,0 +1,137 @@
+<?php
+declare(strict_types=1);
+
+namespace Gf;
+
+use Gf\Controllers\{AccountController, AuthController, InstallController, InviteController, WorkspaceController};
+
+final class App
+{
+    public const string VERSION = '0.1.0';
+
+    /**
+     * rota => [método, classe, função, acesso]. Acesso: public (qualquer um), pending (senha já
+     * conferida, falta o código) ou user (login completo). Rota fora da lista não existe.
+     */
+    private const array ROUTES = [
+        'entrar' => ['GET', AuthController::class, 'loginForm', 'public'],
+        'entrar.enviar' => ['POST', AuthController::class, 'login', 'public'],
+        'codigo' => ['GET', AuthController::class, 'codeForm', 'pending'],
+        'codigo.enviar' => ['POST', AuthController::class, 'code', 'pending'],
+        'ativar' => ['GET', AuthController::class, 'enrollForm', 'pending'],
+        'ativar.enviar' => ['POST', AuthController::class, 'enroll', 'pending'],
+        'sair' => ['POST', AuthController::class, 'logout', 'public'],
+        'esqueci' => ['GET', AuthController::class, 'forgotForm', 'public'],
+        'esqueci.enviar' => ['POST', AuthController::class, 'forgot', 'public'],
+        'redefinir' => ['GET', AuthController::class, 'resetForm', 'public'],
+        'redefinir.enviar' => ['POST', AuthController::class, 'reset', 'public'],
+        'convite' => ['GET', InviteController::class, 'show', 'public'],
+        'convite.cadastrar' => ['POST', InviteController::class, 'register', 'public'],
+        'convite.aceitar' => ['POST', InviteController::class, 'accept', 'user'],
+        'inicio' => ['GET', WorkspaceController::class, 'index', 'user'],
+        'espaco.criar' => ['POST', WorkspaceController::class, 'create', 'user'],
+        'espaco' => ['GET', WorkspaceController::class, 'show', 'user'],
+        'espaco.salvar' => ['POST', WorkspaceController::class, 'save', 'user'],
+        'espaco.convidar' => ['POST', WorkspaceController::class, 'invite', 'user'],
+        'espaco.cancelar-convite' => ['POST', WorkspaceController::class, 'cancelInvite', 'user'],
+        'espaco.papel' => ['POST', WorkspaceController::class, 'role', 'user'],
+        'espaco.remover' => ['POST', WorkspaceController::class, 'remove', 'user'],
+        'espaco.registro' => ['GET', WorkspaceController::class, 'audit', 'user'],
+        'seguranca' => ['GET', AccountController::class, 'show', 'user'],
+        'seguranca.senha' => ['POST', AccountController::class, 'password', 'user'],
+        'seguranca.codigos' => ['POST', AccountController::class, 'codes', 'user'],
+        'seguranca.encerrar' => ['POST', AccountController::class, 'endSessions', 'user'],
+    ];
+
+    public static function run(): void
+    {
+        ini_set('display_errors', '0');
+        error_reporting(E_ALL);
+        date_default_timezone_set('America/Sao_Paulo');
+        mb_internal_encoding('UTF-8');
+        set_error_handler(static function (int $no, string $msg, string $file, int $line): bool {
+            if (error_reporting() & $no) {
+                throw new \ErrorException($msg, 0, $no, $file, $line);
+            }
+            return true;
+        });
+        self::headers();
+        try {
+            self::dispatch();
+        } catch (HttpError $e) {
+            View::error($e->status, $e->getMessage());
+        } catch (\Throwable $e) {
+            View::error(500, 'Ocorreu um erro inesperado. Código para suporte: ' . Log::error($e));
+        }
+    }
+
+    private static function headers(): void
+    {
+        header_remove('X-Powered-By');
+        header("Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+        header('X-Content-Type-Options: nosniff');
+        header('X-Frame-Options: DENY');
+        header('Referrer-Policy: no-referrer');
+        header('Cross-Origin-Opener-Policy: same-origin');
+        header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
+        header('Cache-Control: no-store');
+        header('Content-Type: text/html; charset=utf-8');
+    }
+
+    private static function dispatch(): void
+    {
+        if (!Config::installed()) {
+            (new InstallController())->handle();
+            return;
+        }
+        if (str_starts_with((string) Config::get('base_url'), 'https://')) {
+            if (!Request::https()) {
+                header('Location: ' . Config::get('base_url'), true, 302);
+                return;
+            }
+            header('Strict-Transport-Security: max-age=15552000');
+        }
+        if (Migrator::pending()) {
+            Migrator::migrate();
+        }
+        Session::start();
+
+        $r = Request::query('r') ?: 'inicio';
+        $route = self::ROUTES[$r] ?? throw HttpError::notFound();
+        [$method, $class, $fn, $access] = $route;
+        if (Request::method() !== $method && !($method === 'GET' && Request::method() === 'HEAD')) {
+            header("Allow: $method");
+            throw new HttpError(405, 'Método não permitido.');
+        }
+        if ($method === 'POST') {
+            Session::checkCsrf();
+        }
+        if ($access === 'user' && Session::userId() === null) {
+            self::redirect(Session::pendingId() !== null ? 'codigo' : 'entrar');
+            return;
+        }
+        if ($access === 'pending' && Session::pendingId() === null) {
+            self::redirect(Session::userId() !== null ? 'inicio' : 'entrar');
+            return;
+        }
+        (new $class())->$fn();
+    }
+
+    /** @param array<string,scalar> $q */
+    public static function url(string $r, array $q = []): string
+    {
+        return 'index.php?' . http_build_query(['r' => $r] + $q);
+    }
+
+    /** @param array<string,scalar> $q */
+    public static function fullUrl(string $r, array $q = []): string
+    {
+        return Config::get('base_url') . self::url($r, $q);
+    }
+
+    /** @param array<string,scalar> $q */
+    public static function redirect(string $r, array $q = []): void
+    {
+        header('Location: ' . self::url($r, $q), true, 303);
+    }
+}

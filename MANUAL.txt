@@ -1,0 +1,45 @@
+GERENCIADOR FINANCEIRO - MANUAL DE INSTALAÇÃO
+
+Você precisa de: PHP 8.4 ou mais novo, MariaDB 12.3.2 ou mais novo e HTTPS ativo no domínio.
+Nada aqui usa SSH ou linha de comando.
+
+1. PHP
+   No cPanel, abra "MultiPHP Manager" ou "Selecionar versão do PHP" e escolha 8.4 ou mais novo.
+   Deixe ativas as extensões pdo_mysql, openssl e mbstring.
+
+2. BANCO
+   Abra "Bancos de dados MySQL" (o nome é esse mesmo quando o servidor é MariaDB).
+   a) Crie um banco vazio.
+   b) Crie um usuário com uma senha gerada pelo cPanel.
+   c) Adicione o usuário ao banco com "Todos os privilégios".
+   Anote os três dados completos, com o prefixo da sua conta (ex.: conta_financeiro).
+
+3. ARQUIVOS
+   No Gerenciador de Arquivos, entre em public_html, envie o ZIP e use "Extrair".
+   Isso cria a pasta public_html/financeiro. Você pode renomeá-la antes de instalar.
+   Apague o ZIP do servidor depois de extrair.
+
+4. INSTALAÇÃO
+   Abra https://seudominio/financeiro/
+   Copie a chave que está em app/storage/chave-instalacao.php e preencha o formulário.
+   Ao terminar, o instalador se bloqueia. No primeiro acesso, ligue o aplicativo autenticador
+   e guarde os códigos de recuperação.
+
+PERDI O CELULAR E OS CÓDIGOS DE RECUPERAÇÃO
+   No Gerenciador de Arquivos, crie o arquivo app/storage/redefinir-2fa.txt contendo só o e-mail
+   da conta. Entre com sua senha: o sistema apaga o arquivo e pede para ligar o aplicativo de novo.
+
+CONFIGURAR O E-MAIL DEPOIS
+   Edite app/config/config.php e troque a parte 'smtp' por:
+     'smtp' => ['host' => 'mail.seudominio.com', 'port' => 465, 'security' => 'ssl',
+                'user' => 'conta@seudominio.com', 'pass' => 'senha', 'from' => 'conta@seudominio.com'],
+
+ATUALIZAR
+   Faça uma cópia do banco (cPanel > "Backup") e da pasta app/config.
+   Extraia o ZIP novo por cima. O banco se atualiza sozinho no primeiro acesso.
+   O ZIP não contém config.php, então suas configurações ficam.
+
+CUIDADOS
+   - app/config/config.php guarda a senha do banco e a chave que protege o autenticador.
+     Não publique nem envie esse arquivo. Sem ele, um backup do banco não restaura os logins.
+   - Se algo der errado, veja app/storage/logs. O código mostrado na tela aparece lá.

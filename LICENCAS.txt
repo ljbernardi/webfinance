@@ -1,0 +1,6 @@
+Bibliotecas de terceiros incluídas em app/vendor. O texto de cada licença está na pasta da biblioteca.
+
+PHPMailer                         LGPL-2.1   https://github.com/PHPMailer/PHPMailer
+chillerlan/php-qrcode             MIT e Apache-2.0   https://github.com/chillerlan/php-qrcode
+chillerlan/php-settings-container MIT        https://github.com/chillerlan/php-settings-container
+Composer (carregador de classes)  MIT        https://github.com/composer/composer
