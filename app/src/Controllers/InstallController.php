@@ -52,6 +52,8 @@ final class InstallController
         foreach (['pdo_mysql', 'openssl', 'mbstring', 'ctype', 'filter', 'json'] as $x) {
             $c[] = ["Extensão $x", extension_loaded($x), extension_loaded($x) ? 'ativa' : 'ative em "Selecionar versão do PHP"'];
         }
+        // Só a importação de planilhas depende desta, então a falta dela não impede a instalação.
+        $c[] = ['Extensão xmlreader (importar planilhas)', true, extension_loaded('xmlreader') ? 'ativa' : 'inativa; ative para importar planilhas'];
         $c[] = ['Conexão segura (HTTPS)', Request::https() || $local, Request::https() ? 'ativa' : 'abra o endereço com https://'];
         foreach (['config', 'storage'] as $d) {
             $c[] = ["Gravação em app/$d", is_writable("$app/$d"), is_writable("$app/$d") ? 'permitida' : 'use a permissão 755 na pasta'];

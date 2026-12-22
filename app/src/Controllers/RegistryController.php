@@ -159,13 +159,13 @@ final class RegistryController
     {
         $w = $this->space('editor');
         $what = Request::text('what');
-        $route = ['conta' => 'contas', 'cartao' => 'cartoes', 'categoria' => 'categorias'][$what] ?? throw \Gf\HttpError::notFound();
+        $route = ['conta' => 'contas', 'cartao' => 'cartoes', 'categoria' => 'categorias', 'emprestimo' => 'emprestimos', 'investimento' => 'investimentos'][$what] ?? throw \Gf\HttpError::notFound();
         $this->act(static fn () => Db::tx(static function () use ($w, $what): void {
             $i = Ledger::item($what, $w['id'], Request::int('id'), true);
             $on = !$i['archived'];
             if ($on) {
-                $col = ['conta' => 'account_id', 'cartao' => 'card_id', 'categoria' => 'category_id'][$what];
-                if (Db::value("SELECT 1 FROM gf_recurring WHERE workspace_id = ? AND $col = ? AND active = 1 LIMIT 1", [$w['id'], $i['id']])) {
+                $col = ['conta' => 'account_id', 'cartao' => 'card_id', 'categoria' => 'category_id'][$what] ?? null;
+                if ($col && Db::value("SELECT 1 FROM gf_recurring WHERE workspace_id = ? AND $col = ? AND active = 1 LIMIT 1", [$w['id'], $i['id']])) {
                     throw new UserError('Há contas fixas ativas que usam este cadastro. Encerre ou altere essas contas antes.');
                 }
                 if ($what === 'conta' && (Ledger::balances($w['id'], '2099-12-31', false)[$i['id']] ?? 0) !== 0) {

@@ -27,7 +27,7 @@ $card = static fn (array $i): string => u('fatura', ['e' => $w['id'], 'cartao' =
 <?php if ($late || $lateInvoices): ?>
 <div class="note bad"><p>De meses anteriores e ainda sem pagamento:</p><ul>
 <?php foreach ($lateInvoices as $i): ?><li><a href="<?= $card($i) ?>">Fatura <?= e($i['name']) ?>, <?= e(Month::label($i['month'])) ?></a>: <?= money($i['open']) ?></li><?php endforeach ?>
-<?php foreach (array_slice($late, 0, 8) as $r): ?><li><a href="<?= u('lancamento', ['e' => $w['id'], 'id' => $r['id']]) ?>"><?= e($r['description']) ?></a>, <?= day($r['date']) ?>: <?= money($r['amount_cents']) ?></li><?php endforeach ?>
+<?php foreach (array_slice($late, 0, 8) as $r): ?><li><a href="<?= $r['loan_id'] || $r['investment_id'] ? u($r['loan_id'] ? 'emprestimo' : 'investimento', ['e' => $w['id'], 'id' => $r['loan_id'] ?? $r['investment_id']]) : u('lancamento', ['e' => $w['id'], 'id' => $r['id']]) ?>"><?= e($r['description']) ?></a>, <?= day($r['date']) ?>: <?= money($r['amount_cents']) ?></li><?php endforeach ?>
 <?php if (count($late) > 8): ?><li>e mais <?= count($late) - 8 ?> lançamentos</li><?php endif ?>
 </ul></div>
 <?php endif ?>
@@ -56,11 +56,11 @@ $card = static fn (array $i): string => u('fatura', ['e' => $w['id'], 'cartao' =
 <div class="scroll"><table><thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th>Onde</th><th>Pessoa</th><th class="num">Valor</th><th>Situação</th></tr></thead><tbody>
 <?php foreach ($rows as $r): ?>
 <tr><td><?= day($r['date']) ?></td>
-<td><?php if ($r['type'] === 'fatura'): ?><a href="<?= $card(['month' => $r['invoice_month']] + $r) ?>"><?= e($r['description']) ?></a><?php elseif ($canEdit): ?><a href="<?= u('lancamento', ['e' => $w['id'], 'id' => $r['id']]) ?>"><?= e($r['description']) ?></a><?php else: ?><?= e($r['description']) ?><?php endif ?><?= $r['parts'] ? ' <span class="tag">' . e($r['part']) . '/' . e($r['parts']) . '</span>' : '' ?><?= $r['recurring_id'] ? ' <span class="tag">fixa</span>' : '' ?></td>
-<td><?= e($r['category'] ?? '') ?></td>
+<td><?php if ($r['type'] === 'fatura'): ?><a href="<?= $card(['month' => $r['invoice_month']] + $r) ?>"><?= e($r['description']) ?></a><?php elseif ($r['loan_id'] || $r['investment_id']): ?><a href="<?= u($r['loan_id'] ? 'emprestimo' : 'investimento', ['e' => $w['id'], 'id' => $r['loan_id'] ?? $r['investment_id']]) ?>"><?= e($r['description']) ?></a><?php elseif ($canEdit && !isset(MOVE_NAMES[$r['type']])): ?><a href="<?= u('lancamento', ['e' => $w['id'], 'id' => $r['id']]) ?>"><?= e($r['description']) ?></a><?php else: ?><?= e($r['description']) ?><?php endif ?><?= $r['parts'] ? ' <span class="tag">' . e($r['part']) . '/' . e($r['parts']) . '</span>' : '' ?><?= $r['recurring_id'] ? ' <span class="tag">fixa</span>' : '' ?></td>
+<td><?= e($r['category'] ?? MOVE_NAMES[$r['type']] ?? '') ?></td>
 <td><?= $r['type'] === 'transferencia' ? e($r['account']) . ' → ' . e($r['to_account']) : e($r['type'] === 'fatura' ? $r['account'] : $r['account'] ?? $r['card']) ?></td>
 <td><?= e($r['person'] ?? '') ?></td><td class="num"><?= amount($r) ?></td>
-<td><?php if ($r['paid']): ?><?= $r['card_id'] && $r['type'] !== 'fatura' ? 'Na fatura' : ($r['type'] === 'receita' ? 'Recebido' : 'Pago') ?><?php elseif ($canEdit): ?>
+<td><?php if ($canEdit && str_starts_with($r['type'], 'ajuste')): ?><form method="post" action="<?= u('lancamento.excluir') ?>" data-confirm="Excluir este ajuste?"><?= csrf() ?><?= hidden('e', $w['id']) ?><?= hidden('id', $r['id']) ?><?= hidden('version', $r['version']) ?><button class="link danger">Excluir</button></form><?php elseif ($r['paid']): ?><?= $r['card_id'] && $r['type'] !== 'fatura' ? 'Na fatura' : ($r['type'] === 'receita' ? 'Recebido' : 'Pago') ?><?php elseif ($canEdit): ?>
 <form method="post" action="<?= u('lancamento.pagar') ?>"><?= csrf() ?><?= hidden('e', $w['id']) ?><?= hidden('id', $r['id']) ?><?= hidden('version', $r['version']) ?><button class="link"><?= $r['type'] === 'receita' ? 'Marcar recebido' : 'Marcar pago' ?></button></form>
 <?php else: ?>Pendente<?php endif ?></td></tr>
 <?php endforeach ?></tbody></table></div>

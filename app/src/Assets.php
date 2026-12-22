@@ -1,0 +1,136 @@
+<?php
+declare(strict_types=1);
+
+namespace Gf;
+
+/** Empréstimos e investimentos. Os movimentos ficam em gf_entries e só mexem no saldo quando têm conta. */
+final class Assets
+{
+    /** Empréstimos com o que ainda falta. Juros não abatem a dívida. @return list<array<string,mixed>> */
+    public static function loans(int $ws, int $id = 0): array
+    {
+        $rows = Db::all(
+            "SELECT l.*, MIN(e.date) AS since,
+                CAST(COALESCE(SUM(IF((l.direction = 'fornecido') = (e.type = 'emp_sai'), e.amount_cents, 0)), 0) AS SIGNED) AS lent,
+                CAST(COALESCE(SUM(IF((l.direction = 'fornecido') = (e.type = 'emp_entra'), e.amount_cents - e.interest_cents, 0)), 0) AS SIGNED) AS returned,
+                CAST(COALESCE(SUM(e.interest_cents), 0) AS SIGNED) AS interest
+             FROM gf_loans l LEFT JOIN gf_entries e ON e.loan_id = l.id AND e.deleted_at IS NULL
+             WHERE l.workspace_id = ?" . ($id ? ' AND l.id = ?' : '') . ' GROUP BY l.id ORDER BY l.archived, l.name, l.id',
+            $id ? [$ws, $id] : [$ws]
+        );
+        foreach ($rows as &$r) {
+            $r['open'] = $r['lent'] - $r['returned'];
+        }
+        return $rows;
+    }
+
+    /** Investimentos com aplicado, resgatado e valor atual (último informado mais os movimentos posteriores a ele). */
+    public static function investments(int $ws, int $id = 0): array
+    {
+        $rows = Db::all(
+            "SELECT i.*, v.date AS value_date, v.value_cents,
+                CAST(COALESCE(SUM(IF(e.type = 'aplicacao', e.amount_cents, 0)), 0) AS SIGNED) AS put_in,
+                CAST(COALESCE(SUM(IF(e.type = 'resgate', e.amount_cents, 0)), 0) AS SIGNED) AS taken,
+                CAST(COALESCE(SUM(IF(v.date IS NOT NULL AND e.date > v.date, IF(e.type = 'aplicacao', e.amount_cents, -e.amount_cents), 0)), 0) AS SIGNED) AS after_value
+             FROM gf_investments i
+             LEFT JOIN gf_investment_values v ON v.investment_id = i.id AND v.date = (SELECT MAX(x.date) FROM gf_investment_values x WHERE x.investment_id = i.id)
+             LEFT JOIN gf_entries e ON e.investment_id = i.id AND e.deleted_at IS NULL AND e.paid = 1
+             WHERE i.workspace_id = ?" . ($id ? ' AND i.id = ?' : '') . ' GROUP BY i.id, v.date, v.value_cents ORDER BY i.archived, i.name',
+            $id ? [$ws, $id] : [$ws]
+        );
+        foreach ($rows as &$r) {
+            $r['net'] = $r['put_in'] - $r['taken'];
+            $r['current'] = $r['value_date'] === null ? null : max(0, $r['value_cents'] + $r['after_value']);
+            $r['gain'] = $r['current'] === null ? null : $r['current'] - $r['net'];
+        }
+        return $rows;
+    }
+
+    /** @return list<array<string,mixed>> */
+    public static function moves(int $ws, string $column, int $id): array
+    {
+        return Db::all("SELECT e.*, a.name AS account, u.name AS updated_name FROM gf_entries e LEFT JOIN gf_accounts a ON a.id = e.account_id LEFT JOIN gf_users u ON u.id = e.updated_by
+            WHERE e.workspace_id = ? AND e.$column = ? AND e.deleted_at IS NULL ORDER BY e.date DESC, e.id DESC", [$ws, $id]);
+    }
+
+    /** Lê valor, data e conta opcional de um movimento. @return array<string,mixed> */
+    private static function readMove(int $ws): array
+    {
+        $date = Month::date(Request::text('date'));
+        if ($date > Month::today()) {
+            throw new UserError('A data não pode ser no futuro.');
+        }
+        $account = null;
+        if (Request::int('from')) {
+            $a = Db::one('SELECT * FROM gf_accounts WHERE id = ? AND workspace_id = ? AND archived = 0', [Request::int('from'), $ws]) ?? throw new UserError('Escolha uma conta.');
+            if ($date < $a['opening_date']) {
+                throw new UserError("A conta {$a['name']} começa em " . date('d/m/Y', (int) strtotime($a['opening_date'])) . '. Use uma data a partir desse dia ou deixe sem conta.');
+            }
+            $account = $a['id'];
+        }
+        return ['date' => $date, 'amount_cents' => Money::parse(Request::text('amount')), 'account_id' => $account, 'person_id' => Session::userId(), 'paid' => 1];
+    }
+
+    public static function createLoan(int $ws): int
+    {
+        return Db::tx(static function () use ($ws): int {
+            $dir = Request::text('direction') === 'tomado' ? 'tomado' : 'fornecido';
+            $name = Request::name('name', 'o nome da pessoa ou do banco', 60);
+            $d = self::readMove($ws);
+            $id = Ledger::saveItem('emprestimo', $ws, 0, 0, ['direction' => $dir, 'name' => $name, 'note' => mb_substr(Request::text('note'), 0, 200)]);
+            Ledger::insert($ws, $d + ['type' => $dir === 'fornecido' ? 'emp_sai' : 'emp_entra', 'loan_id' => $id, 'description' => ($dir === 'fornecido' ? 'Empréstimo para ' : 'Empréstimo de ') . $name]);
+            Audit::log('emprestimo.criado', Auth::user(), $ws, "$name, R$ " . Money::plain($d['amount_cents']) . ($dir === 'fornecido' ? ', fornecido' : ', tomado'));
+            return $id;
+        });
+    }
+
+    public static function moveLoan(int $ws, int $id): void
+    {
+        Db::tx(static function () use ($ws, $id): void {
+            // A trava impede que dois pagamentos simultâneos passem do que é devido.
+            $l = Ledger::item('emprestimo', $ws, $id, true);
+            $given = $l['direction'] === 'fornecido';
+            $d = self::readMove($ws);
+            if (Request::text('move') === 'mais') {
+                $type = $given ? 'emp_sai' : 'emp_entra';
+                $text = ($given ? 'Empréstimo para ' : 'Empréstimo de ') . $l['name'];
+            } else {
+                $type = $given ? 'emp_entra' : 'emp_sai';
+                $text = ($given ? 'Pagamento de ' : 'Pagamento para ') . $l['name'];
+                $d['interest_cents'] = Request::text('interest') === '' ? 0 : Money::parse(Request::text('interest'), false, true);
+                $open = self::loans($ws, $id)[0]['open'];
+                if ($d['interest_cents'] > $d['amount_cents']) {
+                    throw new UserError('Os juros não podem passar do valor pago.');
+                }
+                if ($d['amount_cents'] - $d['interest_cents'] > $open) {
+                    throw new UserError('Falta pagar só R$ ' . Money::plain(max(0, $open)) . '. Se o resto for juros, informe no campo de juros.');
+                }
+            }
+            Ledger::insert($ws, $d + ['type' => $type, 'loan_id' => $id, 'description' => $text]);
+            Audit::log('emprestimo.movimento', Auth::user(), $ws, "$text, R$ " . Money::plain($d['amount_cents']));
+        });
+    }
+
+    public static function moveInvestment(int $ws, int $id): void
+    {
+        Db::tx(static function () use ($ws, $id): void {
+            $i = Ledger::item('investimento', $ws, $id, true);
+            $type = Request::text('move') === 'resgate' ? 'resgate' : 'aplicacao';
+            $d = self::readMove($ws) + ['type' => $type, 'investment_id' => $id, 'description' => ($type === 'resgate' ? 'Resgate de ' : 'Aplicação em ') . $i['name']];
+            Ledger::insert($ws, $d);
+            Audit::log('investimento.movimento', Auth::user(), $ws, Ledger::describe($d));
+        });
+    }
+
+    public static function setValue(int $ws, int $id): void
+    {
+        $i = Ledger::item('investimento', $ws, $id);
+        $date = Month::date(Request::text('date'));
+        if ($date > Month::today()) {
+            throw new UserError('A data não pode ser no futuro.');
+        }
+        $v = Money::parse(Request::text('amount'), false, true);
+        Db::run('INSERT INTO gf_investment_values VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE value_cents = VALUES(value_cents)', [$id, $date, $v]);
+        Audit::log('investimento.valor', Auth::user(), $ws, "{$i['name']}: R$ " . Money::plain($v) . ' em ' . date('d/m/Y', (int) strtotime($date)));
+    }
+}

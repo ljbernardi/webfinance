@@ -6,6 +6,7 @@ Nada aqui usa SSH ou linha de comando.
 1. PHP
    No cPanel, abra "MultiPHP Manager" ou "Selecionar versão do PHP" e escolha 8.4 ou mais novo.
    Deixe ativas as extensões pdo_mysql, openssl e mbstring.
+   Para importar planilhas, ative também xmlreader (em alguns servidores aparece só como "xml").
 
 2. BANCO
    Abra "Bancos de dados MySQL" (o nome é esse mesmo quando o servidor é MariaDB).
@@ -38,6 +39,11 @@ ATUALIZAR
    Faça uma cópia do banco (cPanel > "Backup") e da pasta app/config.
    Extraia o ZIP novo por cima. O banco se atualiza sozinho no primeiro acesso.
    O ZIP não contém config.php, então suas configurações ficam.
+
+IMPORTAR A PLANILHA
+   No espaço, abra Pessoas > Importar planilha (só administrador). O arquivo vai para uma prévia e
+   nada é gravado até você clicar em Importar. Na mesma página há "Desfazer importação".
+   Desfazer apaga tudo o que veio da planilha, inclusive o que você corrigiu depois.
 
 CUIDADOS
    - app/config/config.php guarda a senha do banco e a chave que protege o autenticador.

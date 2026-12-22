@@ -3,11 +3,11 @@ declare(strict_types=1);
 
 namespace Gf;
 
-use Gf\Controllers\{AccountController, AuthController, InstallController, InviteController, LedgerController, RegistryController, WorkspaceController};
+use Gf\Controllers\{AccountController, AssetsController, AuthController, ImportController, InstallController, InviteController, LedgerController, RegistryController, WorkspaceController};
 
 final class App
 {
-    public const string VERSION = '0.2.0';
+    public const string VERSION = '0.3.0';
 
     /**
      * rota => [método, classe, função, acesso]. Acesso: public (qualquer um), pending (senha já
@@ -57,6 +57,21 @@ final class App
         'categorias' => ['GET', RegistryController::class, 'categories', 'user'],
         'categoria.salvar' => ['POST', RegistryController::class, 'saveCategory', 'user'],
         'cadastro.arquivar' => ['POST', RegistryController::class, 'archive', 'user'],
+        'emprestimos' => ['GET', AssetsController::class, 'loans', 'user'],
+        'emprestimo' => ['GET', AssetsController::class, 'loan', 'user'],
+        'emprestimo.criar' => ['POST', AssetsController::class, 'createLoan', 'user'],
+        'emprestimo.salvar' => ['POST', AssetsController::class, 'saveLoan', 'user'],
+        'emprestimo.movimento' => ['POST', AssetsController::class, 'moveLoan', 'user'],
+        'investimentos' => ['GET', AssetsController::class, 'investments', 'user'],
+        'investimento' => ['GET', AssetsController::class, 'investment', 'user'],
+        'investimento.salvar' => ['POST', AssetsController::class, 'saveInvestment', 'user'],
+        'investimento.movimento' => ['POST', AssetsController::class, 'moveInvestment', 'user'],
+        'investimento.valor' => ['POST', AssetsController::class, 'setValue', 'user'],
+        'importar' => ['GET', ImportController::class, 'show', 'user'],
+        'importar.enviar' => ['POST', ImportController::class, 'upload', 'user'],
+        'importar.cancelar' => ['POST', ImportController::class, 'cancel', 'user'],
+        'importar.gravar' => ['POST', ImportController::class, 'run', 'user'],
+        'importar.desfazer' => ['POST', ImportController::class, 'undo', 'user'],
         'seguranca' => ['GET', AccountController::class, 'show', 'user'],
         'seguranca.senha' => ['POST', AccountController::class, 'password', 'user'],
         'seguranca.codigos' => ['POST', AccountController::class, 'codes', 'user'],

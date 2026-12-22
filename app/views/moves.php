@@ -1,0 +1,4 @@
+<?php if ($moves): ?><div class="scroll"><table><thead><tr><th>Data</th><th>Movimento</th><th>Conta</th><th class="num">Valor</th><th><span class="sr">Ações</span></th></tr></thead><tbody>
+<?php foreach ($moves as $r): ?><tr><td><?= day($r['date']) ?></td><td><?= e($r['description']) ?><?= $r['interest_cents'] ? ' <span class="tag">juros ' . money($r['interest_cents']) . '</span>' : '' ?></td><td><?= e($r['account'] ?? 'sem conta') ?></td><td class="num"><?= amount($r) ?></td>
+<td><?php if ($canEdit): ?><form method="post" action="<?= u('lancamento.excluir') ?>" data-confirm="Excluir este movimento?"><?= csrf() ?><?= hidden('e', $w['id']) ?><?= hidden('id', $r['id']) ?><?= hidden('version', $r['version']) ?><button class="link danger">Excluir</button></form><?php endif ?></td></tr><?php endforeach ?></tbody></table></div>
+<?php else: ?><p>Nenhum movimento.</p><?php endif ?>

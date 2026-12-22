@@ -17,7 +17,9 @@ final class Ledger
         ],
     ];
 
-    private const array ITEM_TABLES = ['conta' => 'gf_accounts', 'cartao' => 'gf_cards', 'categoria' => 'gf_categories', 'fixa' => 'gf_recurring'];
+    private const array ITEM_TABLES = ['conta' => 'gf_accounts', 'cartao' => 'gf_cards', 'categoria' => 'gf_categories', 'fixa' => 'gf_recurring', 'emprestimo' => 'gf_loans', 'investimento' => 'gf_investments'];
+    /** Tipos que aumentam o saldo da conta. */
+    private const string PLUS = "'receita', 'emp_entra', 'resgate', 'ajuste_entra'";
     private const string LIST = 'SELECT e.*, a.name AS account, t.name AS to_account, k.name AS card, c.name AS category, p.name AS person, ub.name AS updated_name
         FROM gf_entries e LEFT JOIN gf_accounts a ON a.id = e.account_id LEFT JOIN gf_accounts t ON t.id = e.to_account_id
         LEFT JOIN gf_cards k ON k.id = e.card_id LEFT JOIN gf_categories c ON c.id = e.category_id
@@ -83,7 +85,8 @@ final class Ledger
     /** Lançamentos do mês. Com filtro de categoria ou pessoa, inclui também as compras das faturas do mês. */
     public static function month(int $ws, string $month, int $account, int $category, int $person): array
     {
-        $sql = self::LIST . ' WHERE e.workspace_id = ? AND e.deleted_at IS NULL';
+        // Movimentos sem conta (histórico de empréstimos e investimentos) aparecem só nas páginas deles.
+        $sql = self::LIST . ' WHERE e.workspace_id = ? AND e.deleted_at IS NULL AND (e.account_id IS NOT NULL OR e.card_id IS NOT NULL)';
         $args = [$ws];
         $range = "(e.date BETWEEN ? AND ? AND (e.card_id IS NULL OR e.type = 'fatura'))";
         array_push($args, $month, Month::last($month));
@@ -111,13 +114,13 @@ final class Ledger
         return Db::all(self::LIST . ' WHERE e.workspace_id = ? AND e.deleted_at IS NULL AND e.paid = 0 AND e.date < ? ORDER BY e.date, e.id', [$ws, Month::current()]);
     }
 
-    /** Entradas e saídas do mês. Transferências e pagamentos de fatura ficam fora; as compras do cartão entram no mês da fatura. */
+    /** Entradas e saídas do mês. Transferências, pagamentos de fatura, investimentos, ajustes e o principal de empréstimos ficam fora; as compras do cartão entram no mês da fatura. */
     public static function totals(int $ws, string $month): array
     {
         $r = Db::one(
-            "SELECT CAST(COALESCE(SUM(IF(type = 'receita' AND card_id IS NULL, amount_cents, 0)), 0) AS SIGNED) AS inflow,
-                    CAST(COALESCE(SUM(CASE WHEN type = 'despesa' THEN amount_cents WHEN type = 'receita' AND card_id IS NOT NULL THEN -amount_cents ELSE 0 END), 0) AS SIGNED) AS outflow
-             FROM gf_entries WHERE workspace_id = ? AND deleted_at IS NULL AND ((card_id IS NULL AND date BETWEEN ? AND ?) OR invoice_month = ?)",
+            "SELECT CAST(COALESCE(SUM(CASE WHEN type = 'receita' AND card_id IS NULL THEN amount_cents WHEN type = 'emp_entra' THEN interest_cents ELSE 0 END), 0) AS SIGNED) AS inflow,
+                    CAST(COALESCE(SUM(CASE WHEN type = 'despesa' THEN amount_cents WHEN type = 'receita' AND card_id IS NOT NULL THEN -amount_cents WHEN type = 'emp_sai' THEN interest_cents ELSE 0 END), 0) AS SIGNED) AS outflow
+             FROM gf_entries WHERE workspace_id = ? AND deleted_at IS NULL AND ((account_id IS NOT NULL AND date BETWEEN ? AND ?) OR invoice_month = ?)",
             [$ws, $month, Month::last($month), $month]
         );
         return ['in' => (int) $r['inflow'], 'out' => (int) $r['outflow']];
@@ -131,7 +134,7 @@ final class Ledger
         foreach (Db::all(
             "SELECT id, CAST(SUM(v) AS SIGNED) AS v FROM (
                 SELECT id, IF(opening_date <= ?, opening_cents, 0) AS v FROM gf_accounts WHERE workspace_id = ?
-                UNION ALL SELECT account_id, IF(type = 'receita', amount_cents, -amount_cents) FROM gf_entries
+                UNION ALL SELECT account_id, IF(type IN (" . self::PLUS . "), amount_cents, -amount_cents) FROM gf_entries
                     WHERE workspace_id = ? AND deleted_at IS NULL AND account_id IS NOT NULL AND date <= ?$paid
                 UNION ALL SELECT to_account_id, amount_cents FROM gf_entries
                     WHERE workspace_id = ? AND deleted_at IS NULL AND to_account_id IS NOT NULL AND date <= ?$paid
@@ -187,7 +190,7 @@ final class Ledger
     }
 
     /** @param array<string,mixed> $data */
-    private static function insert(int $ws, array $data): int
+    public static function insert(int $ws, array $data): int
     {
         $data += ['workspace_id' => $ws, 'updated_by' => Session::userId()];
         Db::run('INSERT INTO gf_entries (' . implode(', ', array_keys($data)) . ', created_at, updated_at) VALUES (' . str_repeat('?, ', count($data)) . 'UTC_TIMESTAMP(), UTC_TIMESTAMP())', array_values($data));
@@ -328,8 +331,8 @@ final class Ledger
     {
         Db::tx(static function () use ($ws, $id): void {
             $e = self::entry($ws, $id, true);
-            if ($e['type'] === 'fatura') {
-                throw new UserError('Registre o pagamento de novo na página da fatura.');
+            if (!in_array($e['type'], ['receita', 'despesa', 'transferencia'], true)) {
+                throw new UserError('Registre este movimento de novo.');
             }
             if (Db::run('UPDATE gf_entries SET deleted_at = NULL, updated_by = ?, updated_at = UTC_TIMESTAMP(), version = version + 1 WHERE id = ? AND deleted_at IS NOT NULL', [Session::userId(), $id])->rowCount() === 1) {
                 Audit::log('lancamento.restaurado', Auth::user(), $ws, self::describe($e));

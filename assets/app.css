@@ -90,3 +90,7 @@ details .card{margin-top:.75rem}
 td form{margin:0}
 [hidden]{display:none!important}
 .figures+.hint{margin-bottom:1.25rem}
+td .wide{min-width:11rem}
+input[type=checkbox]{width:1.25rem;min-height:1.25rem}
+details li{margin-bottom:.4rem}
+section.card h2{margin:0}

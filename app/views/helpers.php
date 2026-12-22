@@ -59,7 +59,7 @@ function day(string $date): string
 function amount(array $en): string
 {
     [$cls, $sign] = match ($en['type']) {
-        'receita' => ['plus', '+ '],
+        'receita', 'emp_entra', 'resgate', 'ajuste_entra' => ['plus', '+ '],
         'transferencia' => ['', ''],
         default => ['', '− '],
     };
@@ -91,7 +91,7 @@ function options(array $list, string $empty = 'Escolha'): array
 function tabs(array $w, string $tab): string
 {
     $o = '<p class="crumb"><a href="' . u('inicio') . '">Espaços</a></p><p class="space">' . e($w['name']) . '</p><nav class="tabs" aria-label="' . e($w['name']) . '">';
-    foreach (['mes' => 'Mês', 'cartoes' => 'Cartões', 'contas' => 'Contas', 'fixas' => 'Contas fixas', 'categorias' => 'Categorias', 'espaco' => 'Pessoas'] as $r => $n) {
+    foreach (['mes' => 'Mês', 'cartoes' => 'Cartões', 'contas' => 'Contas', 'fixas' => 'Contas fixas', 'emprestimos' => 'Empréstimos', 'investimentos' => 'Investimentos', 'categorias' => 'Categorias', 'espaco' => 'Pessoas'] as $r => $n) {
         $o .= '<a href="' . u($r, [$r === 'espaco' ? 'id' : 'e' => $w['id']]) . '"' . ($r === $tab ? ' aria-current="page"' : '') . ">$n</a>";
     }
     return $o . '</nav>';
@@ -104,6 +104,8 @@ function archiveButton(array $w, string $what, array $i): string
 }
 
 const ACCOUNT_KINDS = ['corrente' => 'Conta corrente', 'poupanca' => 'Poupança', 'dinheiro' => 'Dinheiro', 'outra' => 'Outra'];
+const INVESTMENT_KINDS = ['renda_fixa' => 'Renda fixa', 'acoes' => 'Ações e fundos imobiliários', 'fundo' => 'Fundo', 'previdencia' => 'Previdência', 'consorcio' => 'Consórcio', 'outro' => 'Outro'];
+const MOVE_NAMES = ['emp_sai' => 'Empréstimo', 'emp_entra' => 'Empréstimo', 'aplicacao' => 'Investimento', 'resgate' => 'Investimento', 'ajuste_sai' => 'Ajuste', 'ajuste_entra' => 'Ajuste'];
 const TYPE_NAMES = ['despesa' => 'Despesa', 'receita' => 'Receita', 'transferencia' => 'Transferência'];
 const ROLE_NAMES = ['admin' => 'Administrador', 'editor' => 'Editor', 'leitor' => 'Leitor'];
 const KIND_NAMES = ['casa' => 'Casa', 'negocio' => 'Negócio'];
@@ -131,6 +133,15 @@ const ACTION_NAMES = [
     'lancamento.restaurado' => 'Restaurou lançamento',
     'lancamento.pago' => 'Marcou como pago ou recebido',
     'fatura.paga' => 'Pagou fatura',
+    'emprestimo.criado' => 'Criou empréstimo',
+    'emprestimo.alterado' => 'Alterou empréstimo',
+    'emprestimo.movimento' => 'Movimentou empréstimo',
+    'investimento.criado' => 'Criou investimento',
+    'investimento.alterado' => 'Alterou investimento',
+    'investimento.movimento' => 'Movimentou investimento',
+    'investimento.valor' => 'Informou valor do investimento',
+    'importacao.feita' => 'Importou planilha',
+    'importacao.desfeita' => 'Desfez importação',
     'fixa.criada' => 'Criou conta fixa',
     'fixa.alterada' => 'Alterou conta fixa',
     'fixa.encerrada' => 'Encerrou conta fixa',

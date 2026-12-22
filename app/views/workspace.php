@@ -49,4 +49,7 @@
   <?= field('name', 'Nome', 'text', 'required maxlength="80"', '', $w['name']) ?>
   <button class="btn alt">Salvar nome</button>
 </form>
+<h2>Importar planilha</h2>
+<p>Traga o histórico de uma planilha mensal do Excel. Você confere tudo antes de gravar e pode desfazer.</p>
+<p><a class="btn alt" href="<?= u('importar', ['e' => $w['id']]) ?>">Importar planilha</a></p>
 <?php endif ?>

@@ -25,6 +25,10 @@ final class LedgerController
     /** Volta para onde o lançamento aparece: a fatura, se for do cartão, ou o mês. */
     private function goTo(int $ws, array $e): void
     {
+        if ($e['loan_id'] ?? $e['investment_id'] ?? null) {
+            App::redirect($e['loan_id'] ? 'emprestimo' : 'investimento', ['e' => $ws, 'id' => $e['loan_id'] ?? $e['investment_id']]);
+            return;
+        }
         if ($e['card_id'] !== null) {
             App::redirect('fatura', ['e' => $ws, 'cartao' => $e['card_id'], 'mes' => substr($e['invoice_month'], 0, 7)]);
             return;
@@ -141,7 +145,7 @@ final class LedgerController
     private function editable(int $ws): array
     {
         $e = Ledger::entry($ws, Request::int('id'));
-        return $e['type'] !== 'fatura' ? $e : throw HttpError::notFound();
+        return in_array($e['type'], ['receita', 'despesa', 'transferencia'], true) ? $e : throw HttpError::notFound();
     }
 
     private function values(array $e): array
@@ -178,18 +182,19 @@ final class LedgerController
     {
         $w = $this->space('editor');
         $e = Ledger::entry($w['id'], Request::int('id'));
+        $simple = in_array($e['type'], ['receita', 'despesa', 'transferencia'], true);
         try {
             Ledger::delete($w['id'], $e, Request::int('version'));
         } catch (UserError $x) {
             Session::flash('erro', $x->getMessage());
-            $e['type'] === 'fatura' ? $this->goTo($w['id'], $e) : App::redirect('lancamento', ['e' => $w['id'], 'id' => $e['id']]);
+            !$simple ? $this->goTo($w['id'], $e) : App::redirect('lancamento', ['e' => $w['id'], 'id' => $e['id']]);
             return;
         }
-        Session::flash('ok', $e['type'] === 'fatura' ? 'Pagamento excluído.' : 'Lançamento excluído.');
-        if ($e['type'] !== 'fatura' && Request::text('scope') !== 'proximas') {
+        Session::flash('ok', $e['type'] === 'fatura' ? 'Pagamento excluído.' : ($simple ? 'Lançamento excluído.' : 'Movimento excluído.'));
+        if ($simple && Request::text('scope') !== 'proximas') {
             Session::set('undo', [$w['id'], $e['id']]);
         }
-        if ($e['type'] === 'fatura') {
+        if (!$simple) {
             $this->goTo($w['id'], $e);
             return;
         }
@@ -218,7 +223,8 @@ final class LedgerController
         } catch (UserError $x) {
             Session::flash('erro', $x->getMessage());
         }
-        $this->goTo($w['id'], Ledger::entry($w['id'], $e['id']));
+        // Volta ao mês, de onde o botão foi usado, também quando é um investimento ou empréstimo.
+        $this->goTo($w['id'], ['loan_id' => null, 'investment_id' => null] + Ledger::entry($w['id'], $e['id']));
     }
 
     public function invoice(): void
