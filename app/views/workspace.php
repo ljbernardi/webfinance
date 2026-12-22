@@ -1,5 +1,5 @@
-<p class="crumb"><a href="<?= u('inicio') ?>">Espaços</a></p>
-<h1><?= e($w['name']) ?></h1>
+<?= tabs($w, 'espaco') ?>
+<h1>Pessoas e nome do espaço</h1>
 <p><?= e(KIND_NAMES[$w['kind']]) ?> · seu papel: <?= e(ROLE_NAMES[$w['role']]) ?><?php if ($admin): ?> · <a href="<?= u('espaco.registro', ['id' => $w['id']]) ?>">Registro de alterações</a><?php endif ?></p>
 
 <?php if ($link): ?>

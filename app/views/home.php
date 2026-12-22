@@ -2,7 +2,7 @@
 <?php if ($list): ?>
 <ul class="tiles">
 <?php foreach ($list as $w): ?>
-  <li><a href="<?= u('espaco', ['id' => $w['id']]) ?>"><strong><?= e($w['name']) ?></strong>
+  <li><a href="<?= u('mes', ['e' => $w['id']]) ?>"><strong><?= e($w['name']) ?></strong>
     <span><?= e(KIND_NAMES[$w['kind']]) ?> · <?= $w['people'] === 1 ? '1 pessoa' : e($w['people']) . ' pessoas' ?></span>
     <span class="tag"><?= e(ROLE_NAMES[$w['role']]) ?></span></a></li>
 <?php endforeach ?>

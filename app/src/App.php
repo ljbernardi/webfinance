@@ -3,11 +3,11 @@ declare(strict_types=1);
 
 namespace Gf;
 
-use Gf\Controllers\{AccountController, AuthController, InstallController, InviteController, WorkspaceController};
+use Gf\Controllers\{AccountController, AuthController, InstallController, InviteController, LedgerController, RegistryController, WorkspaceController};
 
 final class App
 {
-    public const string VERSION = '0.1.0';
+    public const string VERSION = '0.2.0';
 
     /**
      * rota => [método, classe, função, acesso]. Acesso: public (qualquer um), pending (senha já
@@ -37,6 +37,26 @@ final class App
         'espaco.papel' => ['POST', WorkspaceController::class, 'role', 'user'],
         'espaco.remover' => ['POST', WorkspaceController::class, 'remove', 'user'],
         'espaco.registro' => ['GET', WorkspaceController::class, 'audit', 'user'],
+        'mes' => ['GET', LedgerController::class, 'month', 'user'],
+        'lancamento.novo' => ['GET', LedgerController::class, 'newForm', 'user'],
+        'lancamento.criar' => ['POST', LedgerController::class, 'create', 'user'],
+        'lancamento' => ['GET', LedgerController::class, 'edit', 'user'],
+        'lancamento.salvar' => ['POST', LedgerController::class, 'save', 'user'],
+        'lancamento.excluir' => ['POST', LedgerController::class, 'delete', 'user'],
+        'lancamento.restaurar' => ['POST', LedgerController::class, 'restore', 'user'],
+        'lancamento.pagar' => ['POST', LedgerController::class, 'settle', 'user'],
+        'fatura' => ['GET', LedgerController::class, 'invoice', 'user'],
+        'fatura.pagar' => ['POST', LedgerController::class, 'pay', 'user'],
+        'contas' => ['GET', RegistryController::class, 'accounts', 'user'],
+        'conta.salvar' => ['POST', RegistryController::class, 'saveAccount', 'user'],
+        'cartoes' => ['GET', RegistryController::class, 'cards', 'user'],
+        'cartao.salvar' => ['POST', RegistryController::class, 'saveCard', 'user'],
+        'fixas' => ['GET', RegistryController::class, 'recurring', 'user'],
+        'fixa.salvar' => ['POST', RegistryController::class, 'saveRecurring', 'user'],
+        'fixa.alternar' => ['POST', RegistryController::class, 'toggleRecurring', 'user'],
+        'categorias' => ['GET', RegistryController::class, 'categories', 'user'],
+        'categoria.salvar' => ['POST', RegistryController::class, 'saveCategory', 'user'],
+        'cadastro.arquivar' => ['POST', RegistryController::class, 'archive', 'user'],
         'seguranca' => ['GET', AccountController::class, 'show', 'user'],
         'seguranca.senha' => ['POST', AccountController::class, 'password', 'user'],
         'seguranca.codigos' => ['POST', AccountController::class, 'codes', 'user'],

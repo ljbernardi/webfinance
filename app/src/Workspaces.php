@@ -41,6 +41,7 @@ final class Workspaces
         Db::run('INSERT INTO gf_workspaces (name, kind, created_at) VALUES (?, ?, UTC_TIMESTAMP())', [$name, $kind]);
         $id = Db::id();
         Db::run("INSERT INTO gf_members VALUES (?, ?, 'admin', UTC_TIMESTAMP())", [$id, $user['id']]);
+        Ledger::seedCategories($id, $kind);
         Audit::log('espaco.criado', $user, $id, $name);
         return $id;
     }

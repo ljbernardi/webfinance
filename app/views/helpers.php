@@ -46,6 +46,65 @@ function select(string $name, string $label, array $options, string $current = '
     return '<div class="field"><label for="s-' . e($name) . '">' . e($label) . '</label><select id="s-' . e($name) . '" name="' . e($name) . "\">$o</select></div>";
 }
 
+function money(int $cents): string
+{
+    return 'R$ ' . e(Gf\Money::plain($cents));
+}
+
+function day(string $date): string
+{
+    return substr($date, 8, 2) . '/' . substr($date, 5, 2) . '/' . substr($date, 0, 4);
+}
+
+function amount(array $en): string
+{
+    [$cls, $sign] = match ($en['type']) {
+        'receita' => ['plus', '+ '],
+        'transferencia' => ['', ''],
+        default => ['', '− '],
+    };
+    return '<span class="' . $cls . '">' . $sign . money($en['amount_cents']) . '</span>';
+}
+
+/** Lista que junta contas e cartões, com prefixo c ou k. */
+function where(array $accounts, array $cards, string $current): string
+{
+    $o = '<option value="">Escolha</option>';
+    foreach (['Contas' => ['c', $accounts], 'Cartões' => ['k', $cards]] as $label => [$p, $list]) {
+        if ($list) {
+            $o .= "<optgroup label=\"$label\">";
+            foreach ($list as $i) {
+                $o .= "<option value=\"$p{$i['id']}\"" . ($current === $p . $i['id'] ? ' selected' : '') . '>' . e($i['name']) . '</option>';
+            }
+            $o .= '</optgroup>';
+        }
+    }
+    return "<div class=\"field\"><label for=\"s-where\">Conta ou cartão</label><select id=\"s-where\" name=\"where\" required>$o</select></div>";
+}
+
+/** @return array<int|string,string> */
+function options(array $list, string $empty = 'Escolha'): array
+{
+    return ['' => $empty] + array_column($list, 'name', 'id');
+}
+
+function tabs(array $w, string $tab): string
+{
+    $o = '<p class="crumb"><a href="' . u('inicio') . '">Espaços</a></p><p class="space">' . e($w['name']) . '</p><nav class="tabs" aria-label="' . e($w['name']) . '">';
+    foreach (['mes' => 'Mês', 'cartoes' => 'Cartões', 'contas' => 'Contas', 'fixas' => 'Contas fixas', 'categorias' => 'Categorias', 'espaco' => 'Pessoas'] as $r => $n) {
+        $o .= '<a href="' . u($r, [$r === 'espaco' ? 'id' : 'e' => $w['id']]) . '"' . ($r === $tab ? ' aria-current="page"' : '') . ">$n</a>";
+    }
+    return $o . '</nav>';
+}
+
+function archiveButton(array $w, string $what, array $i): string
+{
+    return '<form method="post" action="' . u('cadastro.arquivar') . '">' . csrf() . hidden('e', $w['id']) . hidden('what', $what) . hidden('id', $i['id']) . hidden('version', $i['version']) . hidden('toggle', 1)
+        . '<button class="link">' . ($i['archived'] ? 'Reativar' : 'Arquivar') . '</button></form>';
+}
+
+const ACCOUNT_KINDS = ['corrente' => 'Conta corrente', 'poupanca' => 'Poupança', 'dinheiro' => 'Dinheiro', 'outra' => 'Outra'];
+const TYPE_NAMES = ['despesa' => 'Despesa', 'receita' => 'Receita', 'transferencia' => 'Transferência'];
 const ROLE_NAMES = ['admin' => 'Administrador', 'editor' => 'Editor', 'leitor' => 'Leitor'];
 const KIND_NAMES = ['casa' => 'Casa', 'negocio' => 'Negócio'];
 const ACTION_NAMES = [
@@ -66,6 +125,24 @@ const ACTION_NAMES = [
     'espaco.renomeado' => 'Renomeou o espaço',
     'convite.enviado' => 'Convidou',
     'convite.cancelado' => 'Cancelou convite',
+    'lancamento.criado' => 'Lançou',
+    'lancamento.alterado' => 'Alterou lançamento',
+    'lancamento.excluido' => 'Excluiu lançamento',
+    'lancamento.restaurado' => 'Restaurou lançamento',
+    'lancamento.pago' => 'Marcou como pago ou recebido',
+    'fatura.paga' => 'Pagou fatura',
+    'fixa.criada' => 'Criou conta fixa',
+    'fixa.alterada' => 'Alterou conta fixa',
+    'fixa.encerrada' => 'Encerrou conta fixa',
+    'fixa.reativada' => 'Reativou conta fixa',
+    'conta.criada' => 'Criou conta',
+    'conta.alterada' => 'Alterou conta',
+    'cartao.criado' => 'Criou cartão',
+    'cartao.alterado' => 'Alterou cartão',
+    'categoria.criada' => 'Criou categoria',
+    'categoria.alterada' => 'Alterou categoria',
+    'cadastro.arquivado' => 'Arquivou',
+    'cadastro.reativado' => 'Reativou',
     'membro.entrou' => 'Entrou no espaço',
     'membro.papel' => 'Mudou o papel',
     'membro.removido' => 'Removeu',
