@@ -37,6 +37,8 @@ CONFIGURAR O E-MAIL DEPOIS
 
 ACESSO
    O login vale por 8 horas, com ou sem uso. Depois disso o sistema pede para entrar de novo.
+   Faltando 10 minutos, aparece um aviso com o botão "Renovar por 2 horas". Ele volta 10 minutos antes
+   do fim de cada renovação, sem limite de vezes. Renovar não apaga o que você está digitando.
    Fechar a última aba do sistema desconecta. Com duas abas abertas, fechar uma mantém a outra.
    Ir para outro site na mesma aba também desconecta, depois de uns 30 segundos.
    Se o navegador travar ou o aparelho desligar de repente, use Segurança > "Encerrar os outros acessos".

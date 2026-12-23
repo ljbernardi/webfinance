@@ -33,6 +33,75 @@
     for (const ms of [0, 400, 800]) setTimeout(() => channel.postMessage('alguem?'), ms);
     setTimeout(() => done(false), 1500);
   });
+
+  // Aviso de fim da sessão. Quem decide o prazo é o servidor; aqui só se acompanha o relógio.
+  const box = document.getElementById('fim-sessao');
+  const [text, renew, login] = box.querySelectorAll('p, button, a');
+  const title = document.title;
+  const warnAt = Number(document.body.dataset.aviso) * 1000;
+  let deadline = Date.now() + Number(document.body.dataset.resta) * 1000;
+  let checked = 0;
+  let timer = null;
+  const show = (message, ended) => {
+    if (text.textContent !== message) text.textContent = message;
+    renew.hidden = ended;
+    login.hidden = !ended;
+    box.hidden = false;
+    document.title = (ended ? 'Sessão encerrada' : 'Sessão acabando') + ' · ' + title;
+  };
+  const end = () => {
+    clearInterval(timer);
+    timer = null;
+    show('Sua sessão terminou. O que está nesta tela não será salvo. Copie o que precisar antes de entrar de novo.', true);
+  };
+  const paint = () => {
+    if (deadline - Date.now() > warnAt) {
+      box.hidden = true;
+      document.title = title;
+      return;
+    }
+    const at = new Date(deadline).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    show(`Sua sessão termina às ${at}. Renove para continuar sem entrar de novo.`, false);
+  };
+  // Devolve falso se o servidor não respondeu.
+  const ask = async (route, options) => {
+    checked = Date.now();
+    const r = await fetch('index.php?r=' + route, { redirect: 'manual', ...options }).catch(() => null);
+    if (r && (r.type === 'opaqueredirect' || r.status === 403)) {
+      end();
+      return true;
+    }
+    if (!r || !r.ok) return false;
+    deadline = Date.now() + (await r.json()).resta * 1000;
+    paint();
+    return true;
+  };
+  const tick = async () => {
+    const left = deadline - Date.now();
+    if (left > warnAt) return;
+    // Outra aba pode ter renovado: confere com o servidor antes de avisar, a cada minuto e no fim.
+    if (Date.now() - checked > 60000 || left <= 0) {
+      if (await ask('sessao.tempo') || timer === null) return;
+    }
+    if (deadline <= Date.now()) end();
+    else paint();
+  };
+  const watch = () => {
+    if (timer !== null) return;
+    timer = setInterval(tick, 5000);
+    tick();
+  };
+  renew.addEventListener('click', async () => {
+    renew.disabled = true;
+    if (!await ask('sessao.renovar', { method: 'POST', body: body('') })) {
+      show('Não foi possível renovar agora. Confira a internet e tente de novo.', false);
+    } else if (timer !== null) {
+      channel.postMessage({ fim: deadline });
+    }
+    renew.disabled = false;
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && timer !== null) tick(); });
+
   const start = async () => {
     if (!marked()) {
       document.body.hidden = true;
@@ -48,11 +117,16 @@
       document.body.hidden = false;
     }
     register();
+    watch();
   };
 
   channel.addEventListener('message', (ev) => {
     if (ev.data === 'alguem?' && marked()) channel.postMessage('sim');
     if (ev.data === 'sim' && answered) answered();
+    if (ev.data.fim && timer !== null) {
+      deadline = ev.data.fim;
+      paint();
+    }
   });
   window.addEventListener('pagehide', () => {
     if (page) navigator.sendBeacon('index.php?r=pagina.fechar', body(page));

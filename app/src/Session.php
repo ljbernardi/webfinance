@@ -6,8 +6,12 @@ namespace Gf;
 /** Sessão guardada no banco: o cookie leva um token aleatório, e o banco só conhece o resumo dele. */
 final class Session
 {
-    /** 8 horas a partir do login, com ou sem uso. */
+    /** 8 horas a partir do login, com ou sem uso. Perto do fim, cada renovação soma 2 horas. */
     private const int TTL = 28800;
+    private const int RENEWAL = 7200;
+    /** O aviso aparece faltando 10 minutos. O servidor aceita renovar um pouco antes, por causa de relógios diferentes. */
+    public const int WARNING = 600;
+    private const int RENEW_WINDOW = 660;
     private const int PENDING = 900;
 
     /**
@@ -37,15 +41,14 @@ final class Session
     {
         $token = $_COOKIE[self::cookie()] ?? '';
         if (is_string($token) && strlen($token) === 43) {
-            self::$row = Db::one('SELECT * FROM gf_sessions WHERE id_hash = ? AND ' . self::LIVE, [self::hash($token)]);
+            self::$row = Db::one('SELECT *, TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), expires_at) AS seconds_left FROM gf_sessions WHERE id_hash = ? AND ' . self::LIVE, [self::hash($token)]);
         }
         if (self::$row !== null) {
             self::$data = json_decode(self::$row['data'], true) ?: [];
             if (self::$row['user_id'] !== null && strtotime(self::$row['seen_at'] . ' UTC') < time() - 60) {
                 Db::run(
-                    'UPDATE gf_sessions SET seen_at = UTC_TIMESTAMP(), ip = ?,
-                        expires_at = created_at + INTERVAL ? SECOND WHERE id_hash = ?',
-                    [Request::ip(), self::TTL, self::$row['id_hash']]
+                    'UPDATE gf_sessions SET seen_at = UTC_TIMESTAMP(), ip = ? WHERE id_hash = ?',
+                    [Request::ip(), self::$row['id_hash']]
                 );
             }
         }
@@ -71,7 +74,7 @@ final class Session
     {
         $token = Crypto::token();
         $ttl = $userId !== null ? self::TTL : self::PENDING;
-        self::$row = ['id_hash' => self::hash($token), 'user_id' => $userId, 'pending_user_id' => $pendingId];
+        self::$row = ['id_hash' => self::hash($token), 'user_id' => $userId, 'pending_user_id' => $pendingId, 'seconds_left' => $ttl];
         Db::run(
             'INSERT INTO gf_sessions VALUES (?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(), UTC_TIMESTAMP(), UTC_TIMESTAMP() + INTERVAL ? SECOND)',
             [self::$row['id_hash'], $userId, $pendingId, '{}', Request::ip(),
@@ -151,6 +154,22 @@ final class Session
     public static function tabToken(): string
     {
         return self::userId() !== null ? (self::$data['csrf'] ?? '') : '';
+    }
+
+    public static function secondsLeft(): int
+    {
+        return (int) (self::$row['seconds_left'] ?? 0);
+    }
+
+    /** Soma 2 horas ao fim atual. A condição no próprio UPDATE impede que duas abas renovem em dobro. */
+    public static function extend(): void
+    {
+        Db::run(
+            'UPDATE gf_sessions SET expires_at = expires_at + INTERVAL ? SECOND
+             WHERE id_hash = ? AND expires_at > UTC_TIMESTAMP() AND expires_at <= UTC_TIMESTAMP() + INTERVAL ? SECOND',
+            [self::RENEWAL, self::idHash(), self::RENEW_WINDOW]
+        );
+        self::$row['seconds_left'] = Db::value('SELECT TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), expires_at) FROM gf_sessions WHERE id_hash = ?', [self::idHash()]);
     }
 
     /** Os avisos podem chegar fora de ordem: uma página que já fechou não volta a abrir. */

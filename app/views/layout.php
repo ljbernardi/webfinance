@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="<?= asset('app.css') ?>">
 <script src="<?= asset('app.js') ?>" defer></script>
 </head>
-<body<?= $tab === null ? '' : ' data-aba="' . e($tab) . '"' ?>>
+<body<?= $tab === null ? '' : ' data-aba="' . e($tab) . '"' ?><?php if ($tab): ?> data-resta="<?= e(Gf\Session::secondsLeft()) ?>" data-aviso="<?= e(Gf\Session::WARNING) ?>"<?php endif ?>>
 <a class="skip" href="#conteudo">Ir para o conteúdo</a>
 <header class="top"><div class="wrap">
   <a class="brand" href="index.php">Financeiro</a>
@@ -28,5 +28,12 @@
 <?php endforeach ?>
 <?= $content ?>
 </main>
+<?php if ($tab): ?>
+<div id="fim-sessao" class="session-end" role="alert" hidden><div class="wrap">
+  <p></p>
+  <button type="button" class="btn">Renovar por 2 horas</button>
+  <a class="btn" href="<?= u('entrar') ?>" hidden>Entrar de novo</a>
+</div></div>
+<?php endif ?>
 </body>
 </html>

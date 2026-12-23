@@ -30,6 +30,8 @@ final class App
         'convite.aceitar' => ['POST', InviteController::class, 'accept', 'user'],
         'pagina.abrir' => ['POST', TabController::class, 'open', 'user'],
         'pagina.fechar' => ['POST', TabController::class, 'close', 'user'],
+        'sessao.tempo' => ['GET', TabController::class, 'time', 'user'],
+        'sessao.renovar' => ['POST', TabController::class, 'extend', 'user'],
         'inicio' => ['GET', WorkspaceController::class, 'index', 'user'],
         'espaco.criar' => ['POST', WorkspaceController::class, 'create', 'user'],
         'espaco' => ['GET', WorkspaceController::class, 'show', 'user'],

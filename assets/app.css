@@ -94,3 +94,6 @@ td .wide{min-width:11rem}
 input[type=checkbox]{width:1.25rem;min-height:1.25rem}
 details li{margin-bottom:.4rem}
 section.card h2{margin:0}
+.session-end{position:sticky;bottom:0;z-index:5;background:var(--card);border-top:3px solid var(--acc);box-shadow:0 -4px 16px rgb(0 0 0/.15)}
+.session-end .wrap{display:flex;flex-wrap:wrap;gap:.75rem 1.25rem;align-items:center;padding-block:.9rem}
+.session-end p{margin:0;flex:1 1 18rem}
