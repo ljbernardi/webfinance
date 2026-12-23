@@ -6,6 +6,9 @@ namespace Gf;
 /** PDF simples, em A4, com títulos, parágrafos e tabelas. */
 final class Pdf extends \FPDF
 {
+    /** As mesmas cores das telas, no tema claro. */
+    private const array TONES = ['receita' => [26, 80, 180], 'despesa' => [184, 38, 27], 'investimento' => [0, 112, 138]];
+
     public function __construct(private readonly string $heading, private readonly string $space)
     {
         parent::__construct();
@@ -66,22 +69,27 @@ final class Pdf extends \FPDF
      *
      * @param array<string,int> $cols título => largura
      * @param list<list<string>> $rows
+     * @param array<string,string> $tones título => receita, despesa ou investimento, ou sinal para decidir pelo + ou - de cada valor
      */
-    public function table(array $cols, array $rows, bool $lastBold = false): void
+    public function table(array $cols, array $rows, bool $lastBold = false, array $tones = []): void
     {
-        $line = function (array $cells, string $style) use ($cols): void {
+        $line = function (array $cells, string $style, bool $head = false) use ($cols, $tones): void {
             $this->SetFont('Helvetica', $style, 8);
             foreach (array_values($cols) as $i => $w) {
+                $tone = $head ? '' : $tones[array_keys($cols)[$i]] ?? '';
+                $tone = $tone === 'sinal' ? (str_starts_with($cells[$i], '+') ? 'receita' : 'despesa') : $tone;
+                $this->SetTextColor(...self::TONES[$tone] ?? [0, 0, 0]);
                 $this->Cell(abs($w), 5.5, $this->fit(self::enc($cells[$i]), abs($w)), 'B', 0, $w < 0 ? 'R' : 'L');
             }
+            $this->SetTextColor(0);
             $this->Ln();
         };
         $this->SetDrawColor(200);
-        $line(array_keys($cols), 'B');
+        $line(array_keys($cols), 'B', true);
         foreach ($rows as $n => $r) {
             if ($this->GetY() > 274) {
                 $this->AddPage();
-                $line(array_keys($cols), 'B');
+                $line(array_keys($cols), 'B', true);
             }
             $line($r, $lastBold && $n === array_key_last($rows) ? 'B' : '');
         }

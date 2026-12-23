@@ -5,3 +5,6 @@ chillerlan/php-qrcode             MIT e Apache-2.0   https://github.com/chillerl
 chillerlan/php-settings-container MIT        https://github.com/chillerlan/php-settings-container
 setasign/fpdf (FPDF)              MIT        https://github.com/Setasign/FPDF
 Composer (carregador de classes)  MIT        https://github.com/composer/composer
+
+Fonte em assets:
+Archivo                           OFL-1.1    https://github.com/Omnibus-Type/Archivo   (texto em assets/archivo-licenca.txt)

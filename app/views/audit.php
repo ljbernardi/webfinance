@@ -1,3 +1,4 @@
+<?php place($w, 'espaco') ?>
 <p class="crumb"><a href="<?= u('espaco', ['id' => $w['id']]) ?>"><?= e($w['name']) ?></a></p>
 <h1>Registro de alterações</h1>
 <?php if ($rows): ?>

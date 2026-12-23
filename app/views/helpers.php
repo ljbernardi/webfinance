@@ -57,6 +57,12 @@ function money(int $cents): string
     return 'R$ ' . e(Gf\Money::plain($cents));
 }
 
+/** Dia e mês, com o ano só quando não é o da página. */
+function dayIn(string $date, string $year): string
+{
+    return str_starts_with($date, $year) ? '<span title="' . day($date) . '">' . substr($date, 8, 2) . '/' . substr($date, 5, 2) . '</span>' : day($date);
+}
+
 function day(string $date): string
 {
     return substr($date, 8, 2) . '/' . substr($date, 5, 2) . '/' . substr($date, 0, 4);
@@ -65,7 +71,11 @@ function day(string $date): string
 function amount(array $en): string
 {
     [$cls, $sign] = match ($en['type']) {
-        'receita', 'emp_entra', 'resgate', 'ajuste_entra' => ['plus', '+ '],
+        'receita' => ['in', '+ '],
+        'despesa' => ['out', '− '],
+        'resgate' => ['inv', '+ '],
+        'aplicacao' => ['inv', '− '],
+        'emp_entra', 'ajuste_entra' => ['', '+ '],
         'transferencia' => ['', ''],
         default => ['', '− '],
     };
@@ -94,13 +104,30 @@ function options(array $list, string $empty = 'Escolha'): array
     return ['' => $empty] + array_column($list, 'name', 'id');
 }
 
-function tabs(array $w, string $tab): string
+/** Diz ao menu lateral em que espaço e seção a página está. */
+function place(array $w, string $section): void
 {
-    $o = '<p class="crumb"><a href="' . u('inicio') . '">Espaços</a></p><p class="space">' . e($w['name']) . '</p><nav class="tabs" aria-label="' . e($w['name']) . '">';
-    foreach (['mes' => 'Mês', 'relatorios' => 'Relatórios', 'cartoes' => 'Cartões', 'contas' => 'Contas', 'fixas' => 'Contas fixas', 'emprestimos' => 'Empréstimos', 'investimentos' => 'Investimentos', 'categorias' => 'Categorias', 'espaco' => 'Pessoas'] as $r => $n) {
-        $o .= '<a href="' . u($r, [$r === 'espaco' ? 'id' : 'e' => $w['id']]) . '"' . ($r === $tab ? ' aria-current="page"' : '') . ">$n</a>";
+    Gf\View::$place = [$w, $section];
+}
+
+/** Os doze meses do ano, para ir direto a qualquer um. $link recebe o mês no formato AAAA-MM-01. */
+function yearbar(string $m, callable $link, string $label, string $max = '2099-12-01'): string
+{
+    $y = (int) substr($m, 0, 4);
+    $o = '<nav class="year" aria-label="' . e($label) . '"><a class="turn" href="' . $link($y - 1 . '-12-01') . '">‹ ' . $y - 1 . '</a><ol>';
+    for ($i = 1; $i <= 12; $i++) {
+        $x = sprintf('%d-%02d-01', $y, $i);
+        $n = mb_substr(Gf\Month::label($x), 0, 3);
+        $o .= '<li>' . ($x > $max ? "<span>$n</span>" : '<a href="' . $link($x) . '" title="' . e(Gf\Month::label($x)) . '"' . ($x === $m ? ' aria-current="page"' : '') . ($x === Gf\Month::current() ? ' class="now"' : '') . ">$n</a>") . '</li>';
     }
-    return $o . '</nav>';
+    return $o . '</ol>' . ("$y-12-01" < $max ? '<a class="turn" href="' . $link($y + 1 . '-01-01') . '">' . $y + 1 . ' ›</a>' : '') . '</nav>';
+}
+
+/** Barra proporcional dentro de uma linha de tabela. */
+function bar(int $value, int $max, string $tone): string
+{
+    $w = $max > 0 ? round(max(0, $value) * 100 / $max, 1) : 0;
+    return '<svg class="bar ' . $tone . '" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true"><rect width="' . $w . '" height="1"/></svg>';
 }
 
 function archiveButton(array $w, string $what, array $i): string
@@ -109,6 +136,11 @@ function archiveButton(array $w, string $what, array $i): string
         . '<button class="link">' . ($i['archived'] ? 'Reativar' : 'Arquivar') . '</button></form>';
 }
 
+const SECTIONS = [
+    ['mes' => 'Mês', 'cartoes' => 'Cartões', 'fixas' => 'Contas fixas', 'relatorios' => 'Relatórios'],
+    ['contas' => 'Contas', 'investimentos' => 'Investimentos', 'emprestimos' => 'Empréstimos'],
+    ['categorias' => 'Categorias', 'espaco' => 'Pessoas'],
+];
 const ACCOUNT_KINDS = ['corrente' => 'Conta corrente', 'poupanca' => 'Poupança', 'dinheiro' => 'Dinheiro', 'outra' => 'Outra'];
 const INVESTMENT_KINDS = ['renda_fixa' => 'Renda fixa', 'acoes' => 'Ações e fundos imobiliários', 'fundo' => 'Fundo', 'previdencia' => 'Previdência', 'consorcio' => 'Consórcio', 'outro' => 'Outro'];
 const MOVE_NAMES = ['emp_sai' => 'Empréstimo', 'emp_entra' => 'Empréstimo', 'aplicacao' => 'Investimento', 'resgate' => 'Investimento', 'ajuste_sai' => 'Ajuste', 'ajuste_entra' => 'Ajuste'];

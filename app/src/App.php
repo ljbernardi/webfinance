@@ -3,11 +3,11 @@ declare(strict_types=1);
 
 namespace Gf;
 
-use Gf\Controllers\{AccountController, AssetsController, AuthController, BackupController, ImportController, InstallController, InviteController, LedgerController, RegistryController, ReportController, TabController, WorkspaceController};
+use Gf\Controllers\{AccountController, AssetsController, AuthController, BackupController, ImportController, InstallController, InviteController, LedgerController, RegistryController, ReportController, TabController, ThemeController, WorkspaceController};
 
 final class App
 {
-    public const string VERSION = '0.4.0';
+    public const string VERSION = '0.5.0';
 
     /**
      * rota => [método, classe, função, acesso]. Acesso: public (qualquer um), pending (senha já
@@ -32,6 +32,8 @@ final class App
         'pagina.fechar' => ['POST', TabController::class, 'close', 'user'],
         'sessao.tempo' => ['GET', TabController::class, 'time', 'user'],
         'sessao.renovar' => ['POST', TabController::class, 'extend', 'user'],
+        'aparencia' => ['GET', ThemeController::class, 'show', 'user'],
+        'aparencia.salvar' => ['POST', ThemeController::class, 'save', 'user'],
         'inicio' => ['GET', WorkspaceController::class, 'index', 'user'],
         'espaco.criar' => ['POST', WorkspaceController::class, 'create', 'user'],
         'espaco' => ['GET', WorkspaceController::class, 'show', 'user'],
@@ -115,7 +117,7 @@ final class App
     private static function headers(): void
     {
         header_remove('X-Powered-By');
-        header("Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+        header("Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
         header('X-Content-Type-Options: nosniff');
         header('X-Frame-Options: DENY');
         header('Referrer-Policy: no-referrer');

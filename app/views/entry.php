@@ -1,5 +1,5 @@
 <?php $g = static fn (string $k): string => (string) ($v[$k] ?? ''); ?>
-<?= tabs($w, 'mes') ?>
+<?php place($w, 'mes') ?>
 <h1><?= $old ? 'Editar lançamento' : 'Novo lançamento' ?></h1>
 <?php if ($error): ?><p class="note bad" role="alert"><?= e($error) ?></p><?php endif ?>
 <?php if ($conflict): ?>
@@ -10,7 +10,7 @@
 <?php if (!$old): ?>
 <nav class="tabs small" aria-label="Tipo"><?php foreach (TYPE_NAMES as $k => $n): ?><a href="<?= u('lancamento.novo', ['e' => $w['id'], 'tipo' => $k, 'data' => $g('date')]) ?>"<?= $k === $type ? ' aria-current="page"' : '' ?>><?= $n ?></a><?php endforeach ?></nav>
 <?php endif ?>
-<form method="post" action="<?= u($old ? 'lancamento.salvar' : 'lancamento.criar') ?>" class="card" id="lancamento" data-suggest="<?= e(json_encode((object) $suggestions, JSON_UNESCAPED_UNICODE)) ?>">
+<form method="post" action="<?= u($old ? 'lancamento.salvar' : 'lancamento.criar') ?>" class="form" id="lancamento" data-suggest="<?= e(json_encode((object) $suggestions, JSON_UNESCAPED_UNICODE)) ?>">
   <?= csrf() ?><?= hidden('e', $w['id']) ?><?= $old ? hidden('id', $old['id']) . hidden('version', $version) : hidden('type', $type) ?>
   <div class="pair">
     <?= field('amount', 'Valor', 'text', 'required inputmode="text" maxlength="80" autocomplete="off"' . ($old ? '' : ' autofocus'), 'Aceita somas, como 70+138,50.', $g('amount')) ?>

@@ -1,4 +1,4 @@
-<?= tabs($w, 'emprestimos') ?>
+<?php place($w, 'emprestimos') ?>
 <h1>Empréstimos</h1>
 <?php $sum = static fn (string $d): int => array_sum(array_map(static fn (array $l): int => $l['direction'] === $d ? $l['open'] : 0, $list)); ?>
 <?php if ($list): ?>
@@ -9,7 +9,7 @@
 <?php else: ?><p>Nenhum empréstimo cadastrado.</p><?php endif ?>
 <?php if ($canEdit): ?>
 <h2>Novo empréstimo</h2>
-<form method="post" action="<?= u('emprestimo.criar') ?>" class="card"><?= csrf() ?><?= hidden('e', $w['id']) ?>
+<form method="post" action="<?= u('emprestimo.criar') ?>" class="form"><?= csrf() ?><?= hidden('e', $w['id']) ?>
 <div class="pair"><?= select('direction', 'Tipo', ['fornecido' => 'Emprestei para alguém', 'tomado' => 'Peguei emprestado']) ?><?= field('name', 'Com quem', 'text', 'required maxlength="60"') ?></div>
 <div class="pair"><?= field('amount', 'Valor', 'text', 'required') ?><?= field('date', 'Data', 'date', 'required', '', Gf\Month::today()) ?></div>
 <?= select('from', 'Conta usada', options($accounts, 'Não mexer no saldo das contas')) ?>

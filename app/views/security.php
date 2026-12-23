@@ -1,6 +1,6 @@
 <h1>Segurança da conta</h1>
 <h2>Trocar senha</h2>
-<form method="post" action="<?= u('seguranca.senha') ?>" class="card">
+<form method="post" action="<?= u('seguranca.senha') ?>" class="form">
   <?= csrf() ?>
   <?= field('password', 'Nova senha', 'password', 'required minlength="12" maxlength="200" autocomplete="new-password"', 'Pelo menos 12 caracteres.') ?>
   <?= field('password2', 'Repita a nova senha', 'password', 'required autocomplete="new-password"') ?>
@@ -11,7 +11,7 @@
 <h2>Códigos de recuperação</h2>
 <p><?= $left === 1 ? 'Resta 1 código sem uso.' : 'Restam ' . e($left) . ' códigos sem uso.' ?> Gerar novos cancela os anteriores.</p>
 <details><summary>Gerar novos códigos</summary>
-<form method="post" action="<?= u('seguranca.codigos') ?>" class="card">
+<form method="post" action="<?= u('seguranca.codigos') ?>" class="form">
   <?= csrf() ?>
   <div class="field"><label for="c2">Senha atual</label><input id="c2" name="current" type="password" required autocomplete="current-password"></div>
   <div class="field"><label for="c3">Código do aplicativo</label><input id="c3" name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="7"></div>

@@ -1,6 +1,7 @@
 #!/bin/sh
 # Sobe os dois ambientes, instala o ZIP em cada um e roda os testes ao mesmo tempo. Precisa de Docker e Python 3.
 cd "$(dirname "$0")/.."; ZIP=$(ls dist/*.zip)
+python3 tests/cores.py || exit 1
 docker build -q -t gf-php84 tests >/dev/null
 docker build -q -t gf-php85 -f - tests >/dev/null <<D
 FROM php:8.5-cli

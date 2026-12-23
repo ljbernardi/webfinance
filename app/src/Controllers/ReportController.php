@@ -122,25 +122,26 @@ final class ReportController
         $names[] = $f['cartao'] === 'compra' ? 'Compras no cartão pela data da compra' : 'Compras no cartão pelo vencimento da fatura';
         $pdf->paragraph('Filtros: ' . implode('; ', $names) . '.');
         $t = $r['totals'];
+        $tones = ['Receitas' => 'receita', 'Despesas' => 'despesa'];
         $pdf->title('Totais');
-        $pdf->table(['Receitas' => -45, 'Despesas' => -45, 'Receitas menos despesas' => -52, 'Lançamentos' => -40], [[$m($t['inflow']), $m($t['outflow']), $m($t['inflow'] - $t['outflow']), (string) $t['n']]]);
+        $pdf->table(['Receitas' => -45, 'Despesas' => -45, 'Receitas menos despesas' => -52, 'Lançamentos' => -40], [[$m($t['inflow']), $m($t['outflow']), $m($t['inflow'] - $t['outflow']), (string) $t['n']]], tones: $tones);
         if ($t['pending_in'] || $t['pending_out']) {
             $pdf->paragraph('Inclui pendentes: ' . $m($t['pending_in']) . ' a receber e ' . $m($t['pending_out']) . ' a pagar.');
         }
         if (count($r['months']) > 1) {
             $pdf->title('Por mês');
-            $pdf->table(['Mês' => 62, 'Receitas' => -40, 'Despesas' => -40, 'Diferença' => -40], array_map(static fn (array $x): array => [Month::label($x['month']), $m($x['inflow']), $m($x['outflow']), $m($x['inflow'] - $x['outflow'])], $r['months']));
+            $pdf->table(['Mês' => 62, 'Receitas' => -40, 'Despesas' => -40, 'Diferença' => -40], array_map(static fn (array $x): array => [Month::label($x['month']), $m($x['inflow']), $m($x['outflow']), $m($x['inflow'] - $x['outflow'])], $r['months']), tones: $tones);
         }
         foreach (['despesa' => 'Despesas por categoria', 'receita' => 'Receitas por categoria'] as $k => $label) {
             if ($list = array_values(array_filter($r['categories'], static fn (array $c): bool => $c['kind'] === $k))) {
                 $pdf->title($label);
-                $pdf->table(['Categoria' => 102, 'Lançamentos' => -30, 'Total' => -50], array_map(static fn (array $c): array => [$c['category'], (string) $c['n'], $m($c['cents'])], $list));
+                $pdf->table(['Categoria' => 102, 'Lançamentos' => -30, 'Total' => -50], array_map(static fn (array $c): array => [$c['category'], (string) $c['n'], $m($c['cents'])], $list), tones: ['Total' => $k]);
             }
         }
         $pdf->title('Lançamentos');
         $pdf->table(['Data' => 20, 'Descrição' => 66, 'Categoria' => 34, 'Conta ou cartão' => 32, 'Valor' => -30], array_map(static fn (array $x): array => [
             self::br($x['day']), $x['description'] . ($x['parts'] ? " {$x['part']}/{$x['parts']}" : '') . ($x['paid'] ? '' : ' (pendente)'), $x['category'] ?? 'Juros de empréstimos', $x['account'] ?? $x['card'],
-            ($x['kind'] === 'receita' || $x['cents'] < 0 ? '+ ' : '- ') . $m(abs($x['cents']))], $rows));
+            ($x['kind'] === 'receita' || $x['cents'] < 0 ? '+ ' : '- ') . $m(abs($x['cents']))], $rows), tones: ['Valor' => 'sinal']);
         Download::send("relatorio-{$f['de']}-a-{$f['ate']}.pdf", 'application/pdf', $pdf->Output('S'));
     }
 
@@ -172,10 +173,10 @@ final class ReportController
         $pdf->paragraph('Apoio para preencher a declaração. Valem os informes de rendimentos e os recibos: o salário lançado aqui costuma ser o líquido, e só entra o que foi marcado como pago ou recebido.');
         $lines = static fn (array $l): array => [...array_map(static fn (array $x): array => [$x['category'], $x['name'], (string) $x['n'], $m($x['cents'])], $l), ['Total', '', '', $m(array_sum(array_column($l, 'cents')))]];
         $pdf->title('Recebido por mês');
-        $pdf->table(['Mês' => 122, 'Total' => -60], [...array_map(static fn (int $n): array => [ucfirst(Month::label(sprintf('%d-%02d-01', $y, $n))), $m(array_sum($t['months'][$n] ?? []))], range(1, 12)), ['Total', $m(array_sum(array_column($t['income'], 'cents')))]], true);
+        $pdf->table(['Mês' => 122, 'Total' => -60], [...array_map(static fn (int $n): array => [ucfirst(Month::label(sprintf('%d-%02d-01', $y, $n))), $m(array_sum($t['months'][$n] ?? []))], range(1, 12)), ['Total', $m(array_sum(array_column($t['income'], 'cents')))]], true, ['Total' => 'receita']);
         foreach (['Receitas por origem' => $t['income'], 'Gastos com saúde e educação' => $t['deduct']] as $label => $l) {
             $pdf->title($label);
-            $pdf->table(['Categoria' => 45, 'Descrição' => 82, 'Vezes' => -15, 'Total' => -40], $lines($l), true);
+            $pdf->table(['Categoria' => 45, 'Descrição' => 82, 'Vezes' => -15, 'Total' => -40], $lines($l), true, ['Total' => $l === $t['income'] ? 'receita' : 'despesa']);
         }
         foreach (['Bens e direitos' => $t['assets'], 'Dívidas' => $t['debts']] as $label => $l) {
             if ($l) {

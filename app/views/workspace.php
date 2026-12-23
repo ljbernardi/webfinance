@@ -1,4 +1,4 @@
-<?= tabs($w, 'espaco') ?>
+<?php place($w, 'espaco') ?>
 <h1>Pessoas e nome do espaço</h1>
 <p><?= e(KIND_NAMES[$w['kind']]) ?> · seu papel: <?= e(ROLE_NAMES[$w['role']]) ?><?php if ($admin): ?> · <a href="<?= u('espaco.registro', ['id' => $w['id']]) ?>">Registro de alterações</a><?php endif ?></p>
 
@@ -36,7 +36,7 @@
 </tbody></table></div>
 <?php endif ?>
 <h2>Convidar pessoa</h2>
-<form method="post" action="<?= u('espaco.convidar') ?>" class="card inline">
+<form method="post" action="<?= u('espaco.convidar') ?>" class="form inline">
   <?= csrf() ?><?= hidden('id', $w['id']) ?>
   <?= field('email', 'E-mail', 'email') ?>
   <?= select('role', 'Papel', ROLE_NAMES, 'editor') ?>
@@ -44,7 +44,7 @@
 </form>
 <p class="hint">Leitor só consulta. Editor também lança e altera valores. Administrador também gerencia pessoas.</p>
 <h2>Nome do espaço</h2>
-<form method="post" action="<?= u('espaco.salvar') ?>" class="card inline">
+<form method="post" action="<?= u('espaco.salvar') ?>" class="form inline">
   <?= csrf() ?><?= hidden('id', $w['id']) ?><?= hidden('version', $w['version']) ?>
   <?= field('name', 'Nome', 'text', 'required maxlength="80"', '', $w['name']) ?>
   <button class="btn alt">Salvar nome</button>

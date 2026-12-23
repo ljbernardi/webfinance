@@ -44,6 +44,10 @@ ACESSO
    Se o navegador travar ou o aparelho desligar de repente, use Segurança > "Encerrar os outros acessos".
    O navegador precisa estar com JavaScript ligado para perceber que a aba fechou.
 
+APARÊNCIA
+   No menu, abra Aparência para escolher a cor e o fundo claro ou escuro. Cada pessoa tem a sua escolha.
+   Em todos os temas, receitas ficam em azul, despesas em vermelho e investimentos em turquesa.
+
 BACKUP
    No espaço, abra Pessoas > Fazer backup (só administrador), escolha uma senha e guarde o arquivo
    fora da hospedagem. O sistema lembra quando passam 30 dias sem backup.

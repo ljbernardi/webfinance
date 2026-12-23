@@ -6,7 +6,7 @@
 <ul class="checks"><?php foreach ($checks as [$label, $ok, $info]): ?><li class="<?= $ok ? 'yes' : 'no' ?>"><strong><?= e($label) ?></strong>: <?= e($info) ?></li><?php endforeach ?></ul>
 <?php else: ?>
 <p>A hospedagem atende aos requisitos. Endereço do sistema: <code class="break"><?= e($url) ?></code></p>
-<form method="post" action="index.php" class="card" autocomplete="off">
+<form method="post" action="index.php" class="form" autocomplete="off">
   <fieldset><legend>1. Prove que a hospedagem é sua</legend>
     <?= field('key', 'Chave de instalação', 'text', 'required spellcheck="false"', 'No Gerenciador de Arquivos do cPanel, abra app/storage/chave-instalacao.php e copie a chave.', $old('key')) ?>
   </fieldset>

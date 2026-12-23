@@ -5,6 +5,9 @@ namespace Gf;
 
 final class View
 {
+    /** Espaço e seção da página atual, para o menu lateral. @var array{array<string,mixed>,string}|null */
+    public static ?array $place = null;
+
     /** @param array<string,mixed> $vars */
     public static function show(string $tpl, string $title, array $vars = [], int $status = 200): void
     {

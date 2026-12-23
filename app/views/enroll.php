@@ -7,7 +7,7 @@
   </li>
   <li>Digite o código que aparece no aplicativo.</li>
 </ol>
-<form method="post" action="<?= u('ativar.enviar') ?>" class="card">
+<form method="post" action="<?= u('ativar.enviar') ?>" class="form">
   <?= csrf() ?>
   <?= field('code', 'Código de seis números', 'text', 'required inputmode="numeric" autocomplete="one-time-code" maxlength="7" class="code"') ?>
   <button class="btn">Ativar e entrar</button>

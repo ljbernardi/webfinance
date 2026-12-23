@@ -191,3 +191,13 @@ if (report) {
   report.elements.periodo.addEventListener('change', sync);
   sync();
 }
+
+// Aparência: mostra o tema escolhido antes de salvar.
+const look = document.getElementById('aparencia');
+if (look) {
+  const dark = document.getElementById('escuro');
+  look.addEventListener('change', () => {
+    document.documentElement.dataset.tema = look.elements.tema.value;
+    dark.media = { auto: '(prefers-color-scheme: dark)', claro: 'not all', escuro: 'all' }[look.elements.modo.value];
+  });
+}

@@ -8,7 +8,7 @@
 <p>Este e-mail já tem uma conta.</p>
 <p><a class="btn" href="<?= u('entrar') ?>">Entrar para aceitar</a></p>
 <?php else: ?>
-<form method="post" action="<?= u('convite.cadastrar') ?>" class="card">
+<form method="post" action="<?= u('convite.cadastrar') ?>" class="form">
   <?= csrf() ?><?= hidden('t', $token) ?>
   <?= field('name', 'Seu nome', 'text', 'required maxlength="100" autocomplete="name"') ?>
   <?= field('password', 'Senha', 'password', 'required minlength="12" maxlength="200" autocomplete="new-password"', 'Pelo menos 12 caracteres. Uma frase com quatro palavras funciona bem.') ?>

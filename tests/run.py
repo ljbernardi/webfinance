@@ -537,6 +537,17 @@ tab(s1,'fechar',P('b'),T1);ok('trocar de página não desconecta',alive(s1));tab
 tab(s1,'fechar',P('d'),T1);tab(s1,'abrir',P('d'),T1);tab(s1,'fechar',P('c'),T1);ago(60,s1)
 ok('avisos fora de ordem não prendem a sessão; última aba fechada desconecta',not alive(s1))
 ok('sessão encerrada não volta com novo aviso',tab(s1,'abrir',P('e'),T1).st==403 and not alive(s1))
+# ---------- aparência
+unlock(); look=lambda t:(re.search(r'<html[^>]*data-tema="(\w+)"',t).group(1),re.search(r'id="escuro" media="([^"]+)"',t).group(1)); AP='index.php?r=aparencia'
+ok('tema inicial segue o aparelho',look(ana.get(AP).t)==('tinta','(prefers-color-scheme: dark)'),ana.t[:900])
+ana.post('aparencia.salvar',{'tema':'vinho','modo':'escuro'},AP); ok('escolhe tema e modo','Aparência salva' in ana.t and look(ana.t)==('vinho','all') and look(ana.get('index.php?r=mes&e=1').t)==('vinho','all'))
+ok('tema é de cada pessoa',look(edu.get('index.php?r=mes&e=1').t)==('tinta','(prefers-color-scheme: dark)'))
+z=C(); z.ck={'gf_tema':ana.ck.get('gf_tema','')}; ok('tela de entrada lembra o tema do navegador',look(z.get().t)==('vinho','all')); ok('página de erro mantém o tema',look(ana.get('index.php?r=naoexiste').t)==('vinho','all'))
+z.ck={'gf_tema':'"><script>x</script>.escuro'}; ok('tema forjado no cookie é ignorado',look(z.get().t)==('tinta','all') and '<script>x' not in z.t)
+for x in({'tema':'../x','modo':'claro'},{'tema':'mata','modo':'x'},{}): ana.post('aparencia.salvar',x,AP); ok(f'recusa aparência inválida {x}','Escolha um dos temas' in ana.t and look(ana.t)==('vinho','all'))
+ana.csrf(AP); ana.req('POST','index.php?r=aparencia.salvar',{'tema':'mata','modo':'claro','_csrf':'x'}); ok('trocar tema exige o código do formulário',ana.st==403 and sql(f"select theme from gf_users where id={uid[A]}")=='vinho'); ok('trocar tema exige login',C().req('GET',AP).st==303)
+ana.get('index.php?r=mes&e=1&mes=2025-03'); ok('receita e despesa têm classes de cor diferentes','class="in">+ R$' in ana.t and 'class="out">− R$' in ana.t); ana.get('index.php?r=mes&e=1&mes=2025-04'); ok('aplicação em investimento não usa a cor de despesa','class="inv">− R$' in ana.t)
+ok('fonte carrega do próprio site',"font-src 'self'" in ana.h['Content-Security-Policy'] and C().req('GET','assets/archivo.woff2').st==200)
 # ---------- conta
 ana.get('index.php?r=espaco.registro&id=1'); reg=ana.t
 while (m:=re.search(r'antes=(\d+)',ana.t)): ana.get('index.php?r=espaco.registro&id=1&antes='+m.group(1)); reg+=ana.t

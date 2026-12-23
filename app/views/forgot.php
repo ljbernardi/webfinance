@@ -1,7 +1,7 @@
 <h1>Recuperar senha</h1>
 <?php if ($mail): ?>
 <p>Enviaremos um link para criar uma nova senha. O código do aplicativo autenticador continua sendo pedido.</p>
-<form method="post" action="<?= u('esqueci.enviar') ?>" class="card">
+<form method="post" action="<?= u('esqueci.enviar') ?>" class="form">
   <?= csrf() ?>
   <?= field('email', 'E-mail', 'email', 'required autocomplete="username" autofocus') ?>
   <button class="btn">Enviar link</button>

@@ -1,14 +1,14 @@
-<?= tabs($w, 'investimentos') ?>
+<?php place($w, 'investimentos') ?>
 <h1>Investimentos</h1>
 <?php if ($list): ?>
 <?php $known = array_filter($list, static fn (array $i): bool => $i['current'] !== null && !$i['archived']); $missing = count(array_filter($list, static fn (array $i): bool => $i['current'] === null && !$i['archived'])); ?>
-<?php if ($known): ?><dl class="figures"><div class="main"><dt>Valor atual</dt><dd><?= money(array_sum(array_column($known, 'current'))) ?></dd></div><div><dt>Resultado</dt><dd><?= money(array_sum(array_column($known, 'gain'))) ?></dd></div></dl><?php endif ?>
+<?php if ($known): ?><dl class="figures"><div class="main"><dt>Valor atual</dt><dd class="inv"><?= money(array_sum(array_column($known, 'current'))) ?></dd></div><div><dt>Resultado</dt><dd class="inv"><?= money(array_sum(array_column($known, 'gain'))) ?></dd></div></dl><?php endif ?>
 <?php if ($missing): ?><p class="hint"><?= $missing === 1 ? '1 investimento está' : $missing . ' investimentos estão' ?> fora destes totais porque o valor atual ainda não foi informado.</p><?php endif ?>
-<div class="scroll"><table><thead><tr><th>Nome</th><th>Tipo</th><th>De quem</th><th class="num">Aplicado menos resgates</th><th class="num">Valor atual</th><th class="num">Resultado</th><th><span class="sr">Ações</span></th></tr></thead><tbody>
-<?php foreach ($list as $i): ?><tr><td><a href="<?= u('investimento', ['e' => $w['id'], 'id' => $i['id']]) ?>"><?= e($i['name']) ?></a><?= $i['archived'] ? ' <span class="tag">arquivado</span>' : '' ?></td><td><?= e(INVESTMENT_KINDS[$i['kind']]) ?></td><td><?= e($i['owner']) ?></td><td class="num"><?= money($i['net']) ?></td>
-<td class="num"><?= $i['current'] === null ? 'a informar' : money($i['current']) ?></td><td class="num"><?= $i['gain'] === null ? '' : money($i['gain']) ?></td><td class="acts"><?= $canEdit ? archiveButton($w, 'investimento', $i) : '' ?></td></tr><?php endforeach ?></tbody></table></div>
+<div class="scroll"><table><thead><tr><th>Nome</th><th class="extra">Tipo</th><th class="extra">De quem</th><th class="num">Aplicado menos resgates</th><th class="num">Valor atual</th><th class="num">Resultado</th><th><span class="sr">Ações</span></th></tr></thead><tbody>
+<?php foreach ($list as $i): ?><tr><td><a href="<?= u('investimento', ['e' => $w['id'], 'id' => $i['id']]) ?>"><?= e($i['name']) ?></a><?= $i['archived'] ? ' <span class="tag">arquivado</span>' : '' ?></td><td class="extra"><?= e(INVESTMENT_KINDS[$i['kind']]) ?></td><td class="extra"><?= e($i['owner']) ?></td><td class="num inv"><?= money($i['net']) ?></td>
+<td class="num inv"><?= $i['current'] === null ? 'a informar' : money($i['current']) ?></td><td class="num inv"><?= $i['gain'] === null ? '' : money($i['gain']) ?></td><td class="acts"><?= $canEdit ? archiveButton($w, 'investimento', $i) : '' ?></td></tr><?php endforeach ?></tbody></table></div>
 <?php else: ?><p>Nenhum investimento cadastrado.</p><?php endif ?>
 <?php if ($canEdit): ?><h2>Novo investimento</h2>
-<form method="post" action="<?= u('investimento.salvar') ?>" class="card"><?= csrf() ?><?= hidden('e', $w['id']) ?>
+<form method="post" action="<?= u('investimento.salvar') ?>" class="form"><?= csrf() ?><?= hidden('e', $w['id']) ?>
 <div class="pair"><?= field('name', 'Nome', 'text', 'required maxlength="60"') ?><?= select('kind', 'Tipo', INVESTMENT_KINDS) ?><?= field('owner', 'De quem é (opcional)', 'text', 'maxlength="60"') ?></div>
 <button class="btn">Salvar investimento</button></form><?php endif ?>
