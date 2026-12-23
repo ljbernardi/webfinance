@@ -6,9 +6,17 @@ namespace Gf;
 /** Sessão guardada no banco: o cookie leva um token aleatório, e o banco só conhece o resumo dele. */
 final class Session
 {
-    private const int IDLE = 7200;
-    private const int ABSOLUTE = 43200;
+    /** 8 horas a partir do login, com ou sem uso. */
+    private const int TTL = 28800;
     private const int PENDING = 900;
+
+    /**
+     * Condição SQL de sessão válida: dentro do prazo e com alguma página aberta. A folga de 30 segundos
+     * cobre a troca de página, em que a antiga fecha antes de a nova avisar que abriu. Sem JavaScript não
+     * há registro de páginas, e vale só o prazo.
+     */
+    public const string LIVE = 'expires_at > UTC_TIMESTAMP() AND COALESCE((SELECT MAX(COALESCE(p.closed_at, UTC_TIMESTAMP()))
+        FROM gf_session_pages p WHERE p.session_id = gf_sessions.id_hash), UTC_TIMESTAMP()) >= UTC_TIMESTAMP() - INTERVAL 30 SECOND';
 
     /** @var array<string,mixed>|null */
     private static ?array $row = null;
@@ -29,20 +37,20 @@ final class Session
     {
         $token = $_COOKIE[self::cookie()] ?? '';
         if (is_string($token) && strlen($token) === 43) {
-            self::$row = Db::one('SELECT * FROM gf_sessions WHERE id_hash = ? AND expires_at > UTC_TIMESTAMP()', [self::hash($token)]);
+            self::$row = Db::one('SELECT * FROM gf_sessions WHERE id_hash = ? AND ' . self::LIVE, [self::hash($token)]);
         }
         if (self::$row !== null) {
             self::$data = json_decode(self::$row['data'], true) ?: [];
             if (self::$row['user_id'] !== null && strtotime(self::$row['seen_at'] . ' UTC') < time() - 60) {
                 Db::run(
                     'UPDATE gf_sessions SET seen_at = UTC_TIMESTAMP(), ip = ?,
-                        expires_at = LEAST(UTC_TIMESTAMP() + INTERVAL ? SECOND, created_at + INTERVAL ? SECOND) WHERE id_hash = ?',
-                    [Request::ip(), self::IDLE, self::ABSOLUTE, self::$row['id_hash']]
+                        expires_at = created_at + INTERVAL ? SECOND WHERE id_hash = ?',
+                    [Request::ip(), self::TTL, self::$row['id_hash']]
                 );
             }
         }
         if (random_int(1, 100) === 1) {
-            Db::run('DELETE FROM gf_sessions WHERE expires_at < UTC_TIMESTAMP()');
+            Db::run('DELETE FROM gf_sessions WHERE NOT (' . self::LIVE . ')');
             Db::run('DELETE FROM gf_rate_limits WHERE reset_at < UTC_TIMESTAMP()');
             Db::run('DELETE FROM gf_password_resets WHERE expires_at < UTC_TIMESTAMP()');
         }
@@ -62,7 +70,7 @@ final class Session
     private static function create(?int $userId, ?int $pendingId): void
     {
         $token = Crypto::token();
-        $ttl = $userId !== null ? self::IDLE : self::PENDING;
+        $ttl = $userId !== null ? self::TTL : self::PENDING;
         self::$row = ['id_hash' => self::hash($token), 'user_id' => $userId, 'pending_user_id' => $pendingId];
         Db::run(
             'INSERT INTO gf_sessions VALUES (?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(), UTC_TIMESTAMP(), UTC_TIMESTAMP() + INTERVAL ? SECOND)',
@@ -137,6 +145,24 @@ final class Session
             self::set('csrf', Crypto::token());
         }
         return self::$data['csrf'];
+    }
+
+    /** Código do formulário de quem está conectado, sem tocar no banco. Vazio para os demais. */
+    public static function tabToken(): string
+    {
+        return self::userId() !== null ? (self::$data['csrf'] ?? '') : '';
+    }
+
+    /** Os avisos podem chegar fora de ordem: uma página que já fechou não volta a abrir. */
+    public static function pageOpened(string $page): void
+    {
+        Db::run('INSERT IGNORE INTO gf_session_pages VALUES (?, ?, NULL)', [self::idHash(), $page]);
+        Db::run('DELETE FROM gf_session_pages WHERE session_id = ? AND closed_at < UTC_TIMESTAMP() - INTERVAL 1 HOUR', [self::idHash()]);
+    }
+
+    public static function pageClosed(string $page): void
+    {
+        Db::run('INSERT INTO gf_session_pages VALUES (?, ?, UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE closed_at = UTC_TIMESTAMP()', [self::idHash(), $page]);
     }
 
     public static function checkCsrf(): void

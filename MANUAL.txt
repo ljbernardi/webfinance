@@ -35,6 +35,13 @@ CONFIGURAR O E-MAIL DEPOIS
      'smtp' => ['host' => 'mail.seudominio.com', 'port' => 465, 'security' => 'ssl',
                 'user' => 'conta@seudominio.com', 'pass' => 'senha', 'from' => 'conta@seudominio.com'],
 
+ACESSO
+   O login vale por 8 horas, com ou sem uso. Depois disso o sistema pede para entrar de novo.
+   Fechar a última aba do sistema desconecta. Com duas abas abertas, fechar uma mantém a outra.
+   Ir para outro site na mesma aba também desconecta, depois de uns 30 segundos.
+   Se o navegador travar ou o aparelho desligar de repente, use Segurança > "Encerrar os outros acessos".
+   O navegador precisa estar com JavaScript ligado para perceber que a aba fechou.
+
 BACKUP
    No espaço, abra Pessoas > Fazer backup (só administrador), escolha uma senha e guarde o arquivo
    fora da hospedagem. O sistema lembra quando passam 30 dias sem backup.

@@ -499,6 +499,27 @@ m=rest(xav,forge(lambda d_:None)); ok('quem não divide espaço não descobre pe
 rest(ana,forge(lambda d_:(d_.update(name='<img src=x>'),E0(d_).update(description='<img src=y>')))); ana.get('index.php'); ok('nome vindo do backup aparece como texto','<img src=x' not in ana.t and '&lt;img src=x' in ana.t)
 sql("update gf_entries set created_at=created_at - interval 40 day where workspace_id=1; update gf_audit set created_at=created_at - interval 40 day where action like 'backup.%'"); ana.get('index.php?r=mes&e=1'); t1='não tem backup' in ana.t; edu.get('index.php?r=mes&e=1'); ok('lembrete de backup só para administrador',t1 and 'não tem backup' not in edu.t)
 unlock()
+# ---------- duração da sessão e fechamento da aba
+P=lambda k:k*32
+def tab(cl,what,p,tok=None): return cl.req('POST','index.php?r=pagina.'+what,{'_csrf':cl.csrf() if tok is None else tok,'pagina':p})
+def ago(sec,cl): sql(f"update gf_session_pages set closed_at=closed_at-interval {sec} second where session_id='{hashlib.sha256(cl.ck['gf_sessao'].encode()).hexdigest()}'")
+def alive(cl): z=C();z.ck=dict(cl.ck);return z.get('index.php?r=inicio',False).st==200
+s1=full(L); s1.get('index.php?r=inicio'); T1=s1.csrf(); H1=hashlib.sha256(s1.ck['gf_sessao'].encode()).hexdigest()
+ok('sessão vale 8 horas desde o login',sql(f"select timestampdiff(second,created_at,expires_at) from gf_sessions where id_hash='{H1}'")=='28800')
+sql(f"update gf_sessions set created_at=created_at-interval 7 hour,seen_at=seen_at-interval 7 hour,expires_at=expires_at-interval 7 hour where id_hash='{H1}'"); ok('7 horas sem uso não desconecta',alive(s1))
+ok('usar o sistema não estica o prazo',sql(f"select timestampdiff(second,created_at,expires_at) from gf_sessions where id_hash='{H1}'")=='28800')
+sql(f"update gf_sessions set created_at=created_at-interval 61 minute,seen_at=utc_timestamp(),expires_at=expires_at-interval 61 minute where id_hash='{H1}'"); ok('depois de 8 horas pede login',not alive(s1))
+s1=full(L); s1.get('index.php?r=inicio'); T1=s1.csrf()
+ok('página carrega o aviso de aba','data-aba="'+T1+'"' in s1.t and 'data-aba=""' in C().get().t)
+ok('página de erro também mantém a sessão','data-aba="'+T1+'"' in s1.get('index.php?r=naoexiste').t)
+ok('aviso exige o código do formulário',tab(s1,'fechar',P('a'),'x').st==403 and tab(C(),'abrir',P('a'),'').st==403)
+ok('aviso com código inválido é recusado',tab(s1,'abrir',"a' or 1=1",T1).st==400 and tab(s1,'abrir','a'*33,T1).st==400)
+ok('registra a página',tab(s1,'abrir',P('a'),T1).st==204 and tab(s1,'abrir',P('b'),T1).st==204)
+tab(s1,'fechar',P('a'),T1);ago(60,s1);ok('com duas abas, fechar uma mantém a sessão',alive(s1))
+tab(s1,'fechar',P('b'),T1);ok('trocar de página não desconecta',alive(s1));tab(s1,'abrir',P('c'),T1);ago(60,s1);ok('página nova segura a sessão',alive(s1))
+tab(s1,'fechar',P('d'),T1);tab(s1,'abrir',P('d'),T1);tab(s1,'fechar',P('c'),T1);ago(60,s1)
+ok('avisos fora de ordem não prendem a sessão; última aba fechada desconecta',not alive(s1))
+ok('sessão encerrada não volta com novo aviso',tab(s1,'abrir',P('e'),T1).st==403 and not alive(s1))
 # ---------- conta
 ana.get('index.php?r=espaco.registro&id=1'); reg=ana.t
 while (m:=re.search(r'antes=(\d+)',ana.t)): ana.get('index.php?r=espaco.registro&id=1&antes='+m.group(1)); reg+=ana.t

@@ -3,6 +3,12 @@ declare(strict_types=1);
 
 use Gf\{App, Session};
 
+/** O endereço muda junto com o conteúdo, então o navegador nunca usa uma cópia antiga. */
+function asset(string $file): string
+{
+    return "assets/$file?v=" . hash_file('crc32b', dirname(__DIR__, 2) . "/assets/$file");
+}
+
 function e(mixed $v): string
 {
     return htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');

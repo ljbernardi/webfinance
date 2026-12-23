@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf;
 
-use Gf\Controllers\{AccountController, AssetsController, AuthController, BackupController, ImportController, InstallController, InviteController, LedgerController, RegistryController, ReportController, WorkspaceController};
+use Gf\Controllers\{AccountController, AssetsController, AuthController, BackupController, ImportController, InstallController, InviteController, LedgerController, RegistryController, ReportController, TabController, WorkspaceController};
 
 final class App
 {
@@ -28,6 +28,8 @@ final class App
         'convite' => ['GET', InviteController::class, 'show', 'public'],
         'convite.cadastrar' => ['POST', InviteController::class, 'register', 'public'],
         'convite.aceitar' => ['POST', InviteController::class, 'accept', 'user'],
+        'pagina.abrir' => ['POST', TabController::class, 'open', 'user'],
+        'pagina.fechar' => ['POST', TabController::class, 'close', 'user'],
         'inicio' => ['GET', WorkspaceController::class, 'index', 'user'],
         'espaco.criar' => ['POST', WorkspaceController::class, 'create', 'user'],
         'espaco' => ['GET', WorkspaceController::class, 'show', 'user'],
@@ -111,7 +113,7 @@ final class App
     private static function headers(): void
     {
         header_remove('X-Powered-By');
-        header("Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+        header("Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
         header('X-Content-Type-Options: nosniff');
         header('X-Frame-Options: DENY');
         header('Referrer-Policy: no-referrer');

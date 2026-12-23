@@ -1,4 +1,68 @@
 'use strict';
+// A sessão acaba quando a última aba do sistema fecha. Cada página avisa o servidor quando abre e quando
+// fecha, e cada aba usada no login guarda uma marca. Uma aba nova só entra se outra, ainda aberta, responder.
+(() => {
+  const token = document.body.dataset.aba;
+  if (token === undefined) return;
+  const MARK = 'gf-aba';
+  if (token === '') {
+    sessionStorage.setItem(MARK, '1');
+    return;
+  }
+  const channel = new BroadcastChannel(MARK);
+  const marked = () => sessionStorage.getItem(MARK) !== null;
+  const body = (page) => new URLSearchParams({ _csrf: token, pagina: page });
+  const leave = () => window.location.replace('index.php?r=entrar');
+  let page = null;
+  let answered = null;
+
+  const register = async () => {
+    const mine = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+    page = mine;
+    for (let i = 0; i < 4 && page === mine; i++) {
+      try {
+        const r = await fetch('index.php?r=pagina.abrir', { method: 'POST', body: body(mine), keepalive: true, redirect: 'manual' });
+        if (r.status === 403 && page === mine) leave();
+        if (r.status < 500 && r.status !== 0) return;
+      } catch { /* sem rede: tenta de novo */ }
+      await new Promise((done) => { setTimeout(done, 2000); });
+    }
+  };
+  const askOthers = () => new Promise((done) => {
+    answered = () => done(true);
+    for (const ms of [0, 400, 800]) setTimeout(() => channel.postMessage('alguem?'), ms);
+    setTimeout(() => done(false), 1500);
+  });
+  const start = async () => {
+    if (!marked()) {
+      document.body.hidden = true;
+      if (!await askOthers()) {
+        try {
+          await fetch('index.php?r=sair', { method: 'POST', body: body(''), redirect: 'manual' });
+        } finally {
+          leave();
+        }
+        return;
+      }
+      sessionStorage.setItem(MARK, '1');
+      document.body.hidden = false;
+    }
+    register();
+  };
+
+  channel.addEventListener('message', (ev) => {
+    if (ev.data === 'alguem?' && marked()) channel.postMessage('sim');
+    if (ev.data === 'sim' && answered) answered();
+  });
+  window.addEventListener('pagehide', () => {
+    if (page) navigator.sendBeacon('index.php?r=pagina.fechar', body(page));
+    page = null;
+  });
+  window.addEventListener('pageshow', (ev) => { if (ev.persisted) start(); });
+  if (document.prerendering) document.addEventListener('prerenderingchange', start, { once: true });
+  else start();
+})();
+
 document.addEventListener('submit', (ev) => {
   const msg = ev.target.dataset.confirm;
   if (msg && !window.confirm(msg)) ev.preventDefault();

@@ -12,7 +12,8 @@ final class View
         $flash = Config::installed() ? Session::takeFlash() : [];
         $content = self::part($tpl, $vars);
         http_response_code($status);
-        echo self::part('layout', compact('title', 'content', 'user', 'flash'));
+        $tab = Config::installed() ? Session::tabToken() : null;
+        echo self::part('layout', compact('title', 'content', 'user', 'flash', 'tab'));
     }
 
     /** @param array<string,mixed> $__vars */
@@ -29,10 +30,11 @@ final class View
         }
     }
 
-    /** Não usa sessão nem banco, porque pode ser chamada quando eles falharam. */
+    /** Não consulta o banco, porque pode ser chamada quando ele falhou. */
     public static function error(int $status, string $message): void
     {
         http_response_code($status);
-        echo self::part('layout', ['title' => 'Aviso', 'content' => self::part('error', compact('message')), 'user' => null, 'flash' => []]);
+        echo self::part('layout', ['title' => 'Aviso', 'content' => self::part('error', compact('message')), 'user' => null, 'flash' => [],
+            'tab' => Session::tabToken() ?: null]);
     }
 }

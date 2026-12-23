@@ -7,10 +7,10 @@
 <meta name="color-scheme" content="light dark">
 <title><?= e($title) ?> · Financeiro</title>
 <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
-<link rel="stylesheet" href="assets/app.css?v=<?= e(Gf\App::VERSION) ?>">
-<script src="assets/app.js?v=<?= e(Gf\App::VERSION) ?>" defer></script>
+<link rel="stylesheet" href="<?= asset('app.css') ?>">
+<script src="<?= asset('app.js') ?>" defer></script>
 </head>
-<body>
+<body<?= $tab === null ? '' : ' data-aba="' . e($tab) . '"' ?>>
 <a class="skip" href="#conteudo">Ir para o conteúdo</a>
 <header class="top"><div class="wrap">
   <a class="brand" href="index.php">Financeiro</a>
