@@ -22,8 +22,8 @@ final class RegistryController
     {
         $q = ['e' => $ws];
         try {
-            $fn();
-            Session::flash('ok', $ok);
+            $text = $fn();
+            Session::flash('ok', is_string($text) ? $text : $ok);
         } catch (UserError $e) {
             Session::flash('erro', $e->getMessage());
             if (Request::int('id') && Request::raw('toggle') === '') {
@@ -124,7 +124,7 @@ final class RegistryController
     {
         $w = $this->space('editor');
         $id = Request::int('id');
-        $this->act(static fn () => Ledger::saveRecurring($w['id'], $id), $w['id'], 'fixas', $id ? 'Conta fixa salva. A mudança vale a partir do mês que vem.' : 'Conta fixa criada.');
+        $this->act(static fn (): string => Ledger::saveRecurring($w['id'], $id), $w['id'], 'fixas', '');
     }
 
     public function toggleRecurring(): void

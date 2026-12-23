@@ -16,14 +16,24 @@ $card = static fn (array $i): string => u('fatura', ['e' => $w['id'], 'cartao' =
 <?php if ($empty && $canEdit): ?>
 <p class="note ok">Comece cadastrando uma conta com o saldo de hoje. <a href="<?= u('contas', ['e' => $w['id']]) ?>">Cadastrar conta</a></p>
 <?php endif ?>
+<?php $names = array_filter([
+    $f['conta'] ? array_column($accounts, 'name', 'id')[$f['conta']] ?? null : null,
+    $f['categoria'] ? array_column($categories, 'name', 'id')[$f['categoria']] ?? null : null,
+    $f['pessoa'] ? array_column($people, 'name', 'id')[$f['pessoa']] ?? null : null,
+]);
+$part = $f['categoria'] || $f['pessoa']; $others = $end - $start - $totals['in'] + $totals['out']; ?>
+<?php if ($names): ?><p>Valores de <strong><?= e(implode(', ', $names)) ?></strong>. <a href="<?= u('mes', ['e' => $w['id'], 'mes' => substr($m, 0, 7)]) ?>">Ver tudo</a></p><?php endif ?>
 <dl class="figures">
-  <div><dt>Saldo no início</dt><dd><?= money($start) ?></dd></div>
+  <?php if (!$part): ?><div><dt>Saldo no início</dt><dd><?= money($start) ?></dd></div><?php endif ?>
   <div><dt>Entradas</dt><dd class="plus"><?= money($totals['in']) ?></dd></div>
   <div><dt>Saídas</dt><dd><?= money($totals['out']) ?></dd></div>
-  <div class="main"><dt><?= $past ? 'Saldo no fim do mês' : 'Previsto para o fim do mês' ?></dt><dd class="<?= $end < 0 ? 'minus' : '' ?>"><?= money($end) ?></dd></div>
+  <?php if ($part): $r = $totals['in'] - $totals['out']; ?><div class="main"><dt>Entradas menos saídas</dt><dd class="<?= $r < 0 ? 'minus' : '' ?>"><?= money($r) ?></dd></div>
+  <?php else: ?><?php if ($f['conta'] && $others !== 0): ?><div><dt>Transferências, faturas e outros</dt><dd><?= money($others) ?></dd></div><?php endif ?>
+  <div class="main"><dt><?= $past ? 'Saldo no fim do mês' : 'Previsto para o fim do mês' ?></dt><dd class="<?= $end < 0 ? 'minus' : '' ?>"><?= money($end) ?></dd></div><?php endif ?>
 </dl>
-<?php if (!$past): ?><p class="hint">Saldo de hoje: <strong><?= money($today) ?></strong>. A previsão inclui o que está pendente e as faturas em aberto.</p><?php endif ?>
+<?php if (!$past && !$part): ?><p class="hint">Saldo de hoje: <strong><?= money($today) ?></strong>. <?= !$f['conta'] ? 'A previsão inclui o que está pendente e as faturas em aberto.' : 'A previsão inclui o que está pendente nesta conta.' . ($open > 0 ? ' As faturas em aberto (' . money($open) . ') ficam fora, porque ainda não têm conta de pagamento.' : '') ?></p><?php endif ?>
 
+<?php if ($oldBackup): ?><p class="note ok">Faz mais de 30 dias que este espaço não tem backup. <a href="<?= u('backup', ['e' => $w['id']]) ?>">Fazer backup agora</a></p><?php endif ?>
 <?php if ($late || $lateInvoices): ?>
 <div class="note bad"><p>De meses anteriores e ainda sem pagamento:</p><ul>
 <?php foreach ($lateInvoices as $i): ?><li><a href="<?= $card($i) ?>">Fatura <?= e($i['name']) ?>, <?= e(Month::label($i['month'])) ?></a>: <?= money($i['open']) ?></li><?php endforeach ?>

@@ -114,14 +114,26 @@ final class Ledger
         return Db::all(self::LIST . ' WHERE e.workspace_id = ? AND e.deleted_at IS NULL AND e.paid = 0 AND e.date < ? ORDER BY e.date, e.id', [$ws, Month::current()]);
     }
 
-    /** Entradas e saídas do mês. Transferências, pagamentos de fatura, investimentos, ajustes e o principal de empréstimos ficam fora; as compras do cartão entram no mês da fatura. */
-    public static function totals(int $ws, string $month): array
+    /**
+     * Entradas e saídas do mês. Transferências, pagamentos de fatura, investimentos, ajustes e o principal de
+     * empréstimos ficam fora; as compras do cartão entram no mês da fatura. Com filtro de conta, valem só os
+     * lançamentos dela, sem as compras do cartão.
+     */
+    public static function totals(int $ws, string $month, int $account = 0, int $category = 0, int $person = 0): array
     {
+        $more = '';
+        $args = [$ws, $month, Month::last($month), $month];
+        foreach (['account_id' => $account, 'category_id' => $category, 'person_id' => $person] as $col => $v) {
+            if ($v) {
+                $more .= " AND $col = ?";
+                $args[] = $v;
+            }
+        }
         $r = Db::one(
             "SELECT CAST(COALESCE(SUM(CASE WHEN type = 'receita' AND card_id IS NULL THEN amount_cents WHEN type = 'emp_entra' THEN interest_cents ELSE 0 END), 0) AS SIGNED) AS inflow,
                     CAST(COALESCE(SUM(CASE WHEN type = 'despesa' THEN amount_cents WHEN type = 'receita' AND card_id IS NOT NULL THEN -amount_cents WHEN type = 'emp_sai' THEN interest_cents ELSE 0 END), 0) AS SIGNED) AS outflow
-             FROM gf_entries WHERE workspace_id = ? AND deleted_at IS NULL AND ((account_id IS NOT NULL AND date BETWEEN ? AND ?) OR invoice_month = ?)",
-            [$ws, $month, Month::last($month), $month]
+             FROM gf_entries WHERE workspace_id = ? AND deleted_at IS NULL AND ((account_id IS NOT NULL AND date BETWEEN ? AND ?) OR invoice_month = ?)$more",
+            $args
         );
         return ['in' => (int) $r['inflow'], 'out' => (int) $r['outflow']];
     }
@@ -390,16 +402,48 @@ final class Ledger
                         || Db::value('SELECT 1 FROM gf_entries WHERE recurring_id = ? AND recurring_month = ?', [$r['id'], $m])) {
                         continue;
                     }
-                    self::insert($ws, [
-                        'type' => $r['type'], 'date' => $date, 'description' => $r['description'], 'amount_cents' => $r['amount_cents'],
-                        'account_id' => $r['account_id'], 'card_id' => $r['card_id'], 'category_id' => $r['category_id'], 'person_id' => $r['person_id'],
-                        'invoice_month' => $r['card_id'] !== null ? Month::invoice($date, $ref['closing_day'], $ref['due_day']) : null,
-                        'paid' => $r['card_id'] !== null ? 1 : 0, 'recurring_id' => $r['id'], 'recurring_month' => $m, 'updated_by' => $r['updated_by'],
-                    ]);
+                    self::occurrence($ws, $r, $ref, $m, $date);
                 }
                 Db::run('UPDATE gf_recurring SET generated_until = ? WHERE id = ?', [$target, $r['id']]);
             }
         });
+    }
+
+    /** Cria o lançamento de um mês da conta fixa. */
+    private static function occurrence(int $ws, array $r, array $ref, string $month, string $date): void
+    {
+        self::insert($ws, [
+            'type' => $r['type'], 'date' => $date, 'description' => $r['description'], 'amount_cents' => $r['amount_cents'],
+            'account_id' => $r['account_id'], 'card_id' => $r['card_id'], 'category_id' => $r['category_id'], 'person_id' => $r['person_id'],
+            'invoice_month' => $r['card_id'] !== null ? Month::invoice($date, $ref['closing_day'], $ref['due_day']) : null,
+            'paid' => $r['card_id'] !== null ? 1 : 0, 'recurring_id' => $r['id'], 'recurring_month' => $month, 'updated_by' => $r['updated_by'],
+        ]);
+    }
+
+    /**
+     * Refaz, com os dados novos, os lançamentos já criados com vencimento a partir de $from. Os pagos, os que estão
+     * em fatura com pagamento e os editados à mão (version acima de 1) ficam como estão.
+     *
+     * @return array{int,int} quantos mudaram e quantos foram mantidos
+     */
+    private static function reapply(int $ws, int $id, string $from): array
+    {
+        $r = self::item('fixa', $ws, $id);
+        $ref = $r['card_id'] !== null ? self::item('cartao', $ws, $r['card_id']) : self::item('conta', $ws, $r['account_id']);
+        $changed = $kept = 0;
+        foreach (Db::all('SELECT id, version, paid, card_id, invoice_month, recurring_month FROM gf_entries WHERE workspace_id = ? AND recurring_id = ? AND date >= ? AND deleted_at IS NULL ORDER BY date FOR UPDATE', [$ws, $id, $from]) as $e) {
+            $done = $e['card_id'] === null ? $e['paid']
+                : Db::value("SELECT 1 FROM gf_entries WHERE card_id = ? AND invoice_month = ? AND type = 'fatura' AND deleted_at IS NULL LIMIT 1", [$e['card_id'], $e['invoice_month']]);
+            if ($done || $e['version'] > 1) {
+                $kept++;
+                continue;
+            }
+            Db::run('DELETE FROM gf_entries WHERE id = ?', [$e['id']]);
+            $date = Month::day($e['recurring_month'], $r['day']);
+            self::occurrence($ws, $r, $ref, $e['recurring_month'], $r['account_id'] !== null ? max($date, $ref['opening_date']) : $date);
+            $changed++;
+        }
+        return [$changed, $kept];
     }
 
     /** Descarta os lançamentos futuros que ninguém tocou, para serem refeitos com os novos dados. */
@@ -410,9 +454,19 @@ final class Ledger
         Db::run('UPDATE gf_recurring SET generated_until = LEAST(generated_until, ?) WHERE id = ?', [$m, $id]);
     }
 
-    public static function saveRecurring(int $ws, int $id): void
+    /** @return string aviso do que mudou */
+    public static function saveRecurring(int $ws, int $id): string
     {
-        Db::tx(static function () use ($ws, $id): void {
+        $from = '';
+        if ($id) {
+            $from = Month::date(Request::text('from_date'));
+            if ($from > Month::last(Month::add(Month::current(), 12))) {
+                throw new UserError('A mudança pode começar em até 1 ano.');
+            }
+            // Os meses antes da data ainda precisam nascer com os valores antigos.
+            self::generate($ws, Month::of($from));
+        }
+        return Db::tx(static function () use ($ws, $id, $from): string {
             $old = $id ? self::item('fixa', $ws, $id, true) : null;
             $type = $old['type'] ?? (Request::text('type') === 'receita' ? 'receita' : 'despesa');
             $day = Request::int('day');
@@ -432,10 +486,16 @@ final class Ledger
                 $d += ['type' => $type, 'generated_until' => Month::add($start, -1)];
             }
             $new = self::saveItem('fixa', $ws, $id, Request::int('version'), $d);
-            if ($old) {
-                self::dropFuture($new);
+            $text = "{$d['description']}, R$ " . Money::plain($d['amount_cents']) . ", dia $day";
+            if (!$old) {
+                Audit::log('fixa.criada', Auth::user(), $ws, $text);
+                return 'Conta fixa criada.';
             }
-            Audit::log($old ? 'fixa.alterada' : 'fixa.criada', Auth::user(), $ws, "{$d['description']}, R$ " . Money::plain($d['amount_cents']) . ", dia $day");
+            [$changed, $kept] = self::reapply($ws, $new, $from);
+            $since = date('d/m/Y', (int) strtotime($from));
+            Audit::log('fixa.alterada', Auth::user(), $ws, "$text, a partir de $since (antes: R$ " . Money::plain($old['amount_cents']) . ", dia {$old['day']})");
+            return "Conta fixa salva. Vale a partir de $since. " . ($changed === 1 ? '1 lançamento já criado mudou.' : "$changed lançamentos já criados mudaram.")
+                . ($kept ? ' ' . ($kept === 1 ? '1 ficou como estava, porque já foi pago ou editado.' : "$kept ficaram como estavam, porque já foram pagos ou editados.") : '');
         });
     }
 

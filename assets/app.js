@@ -43,3 +43,13 @@ if (form) {
     });
   }
 }
+
+// Relatórios: mostra só os campos do tipo de período escolhido.
+const report = document.getElementById('relatorio');
+if (report) {
+  const sync = () => {
+    for (const el of report.querySelectorAll('[data-periodo]')) el.hidden = el.dataset.periodo !== report.elements.periodo.value;
+  };
+  report.elements.periodo.addEventListener('change', sync);
+  sync();
+}

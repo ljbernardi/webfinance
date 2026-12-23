@@ -67,9 +67,9 @@ function amount(array $en): string
 }
 
 /** Lista que junta contas e cartões, com prefixo c ou k. */
-function where(array $accounts, array $cards, string $current): string
+function where(array $accounts, array $cards, string $current, string $empty = 'Escolha', string $attrs = 'required'): string
 {
-    $o = '<option value="">Escolha</option>';
+    $o = '<option value="">' . e($empty) . '</option>';
     foreach (['Contas' => ['c', $accounts], 'Cartões' => ['k', $cards]] as $label => [$p, $list]) {
         if ($list) {
             $o .= "<optgroup label=\"$label\">";
@@ -79,7 +79,7 @@ function where(array $accounts, array $cards, string $current): string
             $o .= '</optgroup>';
         }
     }
-    return "<div class=\"field\"><label for=\"s-where\">Conta ou cartão</label><select id=\"s-where\" name=\"where\" required>$o</select></div>";
+    return "<div class=\"field\"><label for=\"s-where\">Conta ou cartão</label><select id=\"s-where\" name=\"where\" $attrs>$o</select></div>";
 }
 
 /** @return array<int|string,string> */
@@ -91,7 +91,7 @@ function options(array $list, string $empty = 'Escolha'): array
 function tabs(array $w, string $tab): string
 {
     $o = '<p class="crumb"><a href="' . u('inicio') . '">Espaços</a></p><p class="space">' . e($w['name']) . '</p><nav class="tabs" aria-label="' . e($w['name']) . '">';
-    foreach (['mes' => 'Mês', 'cartoes' => 'Cartões', 'contas' => 'Contas', 'fixas' => 'Contas fixas', 'emprestimos' => 'Empréstimos', 'investimentos' => 'Investimentos', 'categorias' => 'Categorias', 'espaco' => 'Pessoas'] as $r => $n) {
+    foreach (['mes' => 'Mês', 'relatorios' => 'Relatórios', 'cartoes' => 'Cartões', 'contas' => 'Contas', 'fixas' => 'Contas fixas', 'emprestimos' => 'Empréstimos', 'investimentos' => 'Investimentos', 'categorias' => 'Categorias', 'espaco' => 'Pessoas'] as $r => $n) {
         $o .= '<a href="' . u($r, [$r === 'espaco' ? 'id' : 'e' => $w['id']]) . '"' . ($r === $tab ? ' aria-current="page"' : '') . ">$n</a>";
     }
     return $o . '</nav>';
@@ -142,6 +142,8 @@ const ACTION_NAMES = [
     'investimento.valor' => 'Informou valor do investimento',
     'importacao.feita' => 'Importou planilha',
     'importacao.desfeita' => 'Desfez importação',
+    'backup.baixado' => 'Baixou backup',
+    'backup.restaurado' => 'Restaurou backup',
     'fixa.criada' => 'Criou conta fixa',
     'fixa.alterada' => 'Alterou conta fixa',
     'fixa.encerrada' => 'Encerrou conta fixa',

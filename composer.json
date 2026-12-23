@@ -4,11 +4,12 @@
   "type": "project",
   "require": {
     "php": ">=8.4",
-    "ext-pdo_mysql": "*",
-    "ext-openssl": "*",
     "ext-mbstring": "*",
+    "ext-openssl": "*",
+    "ext-pdo_mysql": "*",
+    "chillerlan/php-qrcode": "^6.0",
     "phpmailer/phpmailer": "^7.5",
-    "chillerlan/php-qrcode": "^6.0"
+    "setasign/fpdf": "^1.8.6"
   },
   "autoload": { "psr-4": { "Gf\\": "app/src/" } },
   "config": { "vendor-dir": "app/vendor", "platform": { "php": "8.4.1" }, "optimize-autoloader": true, "sort-packages": true }

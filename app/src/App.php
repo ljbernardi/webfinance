@@ -3,11 +3,11 @@ declare(strict_types=1);
 
 namespace Gf;
 
-use Gf\Controllers\{AccountController, AssetsController, AuthController, ImportController, InstallController, InviteController, LedgerController, RegistryController, WorkspaceController};
+use Gf\Controllers\{AccountController, AssetsController, AuthController, BackupController, ImportController, InstallController, InviteController, LedgerController, RegistryController, ReportController, WorkspaceController};
 
 final class App
 {
-    public const string VERSION = '0.3.0';
+    public const string VERSION = '0.4.0';
 
     /**
      * rota => [método, classe, função, acesso]. Acesso: public (qualquer um), pending (senha já
@@ -57,6 +57,14 @@ final class App
         'categorias' => ['GET', RegistryController::class, 'categories', 'user'],
         'categoria.salvar' => ['POST', RegistryController::class, 'saveCategory', 'user'],
         'cadastro.arquivar' => ['POST', RegistryController::class, 'archive', 'user'],
+        'relatorios' => ['GET', ReportController::class, 'show', 'user'],
+        'relatorios.csv' => ['GET', ReportController::class, 'csv', 'user'],
+        'relatorios.pdf' => ['GET', ReportController::class, 'pdf', 'user'],
+        'irpf' => ['GET', ReportController::class, 'tax', 'user'],
+        'irpf.pdf' => ['GET', ReportController::class, 'taxPdf', 'user'],
+        'backup' => ['GET', BackupController::class, 'show', 'user'],
+        'backup.baixar' => ['POST', BackupController::class, 'download', 'user'],
+        'backup.restaurar' => ['POST', BackupController::class, 'restore', 'user'],
         'emprestimos' => ['GET', AssetsController::class, 'loans', 'user'],
         'emprestimo' => ['GET', AssetsController::class, 'loan', 'user'],
         'emprestimo.criar' => ['POST', AssetsController::class, 'createLoan', 'user'],

@@ -35,10 +35,21 @@ CONFIGURAR O E-MAIL DEPOIS
      'smtp' => ['host' => 'mail.seudominio.com', 'port' => 465, 'security' => 'ssl',
                 'user' => 'conta@seudominio.com', 'pass' => 'senha', 'from' => 'conta@seudominio.com'],
 
+BACKUP
+   No espaço, abra Pessoas > Fazer backup (só administrador), escolha uma senha e guarde o arquivo
+   fora da hospedagem. O sistema lembra quando passam 30 dias sem backup.
+   O arquivo é de um espaço. Se você usa vários, baixe um de cada.
+   Para restaurar, abra Espaços > "Restaurar um backup" e envie o arquivo. Ele vira um espaço novo, e
+   nada do que existe muda. Convide as outras pessoas de novo. Funciona também em outra instalação.
+   Para guardar tudo de uma vez, com logins e registro de alterações, copie o banco pelo cPanel
+   ("Backup") junto com o arquivo app/config/config.php.
+
 ATUALIZAR
-   Faça uma cópia do banco (cPanel > "Backup") e da pasta app/config.
-   Extraia o ZIP novo por cima. O banco se atualiza sozinho no primeiro acesso.
-   O ZIP não contém config.php, então suas configurações ficam.
+   Faça antes uma cópia do banco (cPanel > "Backup") e da pasta app/config.
+   Envie o ZIP novo para a pasta acima de "financeiro" (em geral public_html) e extraia por cima,
+   aceitando substituir os arquivos. Se você renomeou a pasta, extraia em outro lugar e copie o conteúdo.
+   O banco se atualiza sozinho no primeiro acesso. O ZIP não contém config.php, então suas
+   configurações ficam. Apague o ZIP do servidor no fim.
 
 IMPORTAR A PLANILHA
    No espaço, abra Pessoas > Importar planilha (só administrador). O arquivo vai para uma prévia e

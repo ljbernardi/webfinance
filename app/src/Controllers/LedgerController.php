@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Db, HttpError, Ledger, Money, Month, RateLimit, Request, Session, UserError, View, Workspaces};
+use Gf\{App, Backup, Db, HttpError, Ledger, Money, Month, RateLimit, Request, Session, UserError, View, Workspaces};
 
 final class LedgerController
 {
@@ -47,16 +47,19 @@ final class LedgerController
         $open = array_sum(array_map(static fn (array $i): int => max(0, $i['open']), $all));
         $accounts = Ledger::items('conta', $w['id']);
         $f = ['conta' => Request::int('conta'), 'categoria' => Request::int('categoria'), 'pessoa' => Request::int('pessoa')];
+        // Com uma conta escolhida, os saldos são só dela. As faturas em aberto ainda não têm conta, então ficam fora.
+        $sum = static fn (string $until, bool $paid): int => array_sum($f['conta'] ? [Ledger::balances($w['id'], $until, $paid)[$f['conta']] ?? 0] : Ledger::balances($w['id'], $until, $paid));
+        $before = array_sum(array_map(static fn (array $i): int => $i['month'] < $m ? max(0, $i['open']) : 0, $all));
         $undo = Session::get('undo');
         if ($undo) {
             Session::set('undo', null);
         }
         View::show('month', $w['name'], [
             'w' => $w, 'tab' => 'mes', 'm' => $m, 'canEdit' => $w['role'] !== 'leitor',
-            'totals' => Ledger::totals($w['id'], $m),
-            'today' => array_sum(Ledger::balances($w['id'], Month::today(), true)),
-            'start' => array_sum(Ledger::balances($w['id'], Month::last(Month::add($m, -1)), $m <= $now)),
-            'end' => $m < $now ? array_sum(Ledger::balances($w['id'], $end, true)) : array_sum(Ledger::balances($w['id'], $end, false)) - $open,
+            'totals' => Ledger::totals($w['id'], $m, $f['conta'], $f['categoria'], $f['pessoa']),
+            'today' => $sum(Month::today(), true), 'open' => $open,
+            'start' => $sum(Month::last(Month::add($m, -1)), $m <= $now) - ($m > $now && !$f['conta'] ? $before : 0),
+            'end' => $m < $now ? $sum($end, true) : $sum($end, false) - ($f['conta'] ? 0 : $open),
             'past' => $m < $now,
             'balances' => Ledger::balances($w['id'], Month::today(), true),
             'invoices' => array_filter($all, static fn (array $i): bool => $i['month'] === $m),
@@ -65,6 +68,7 @@ final class LedgerController
             'rows' => Ledger::month($w['id'], $m, $f['conta'], $f['categoria'], $f['pessoa']),
             'accounts' => $accounts, 'categories' => Ledger::items('categoria', $w['id']), 'people' => $this->people($w['id']), 'f' => $f,
             'undo' => is_array($undo) && $undo[0] === $w['id'] ? $undo[1] : null,
+            'oldBackup' => $w['role'] === 'admin' && $m === $now && Backup::overdue($w['id']),
             'empty' => !array_filter($accounts, static fn (array $a): bool => !$a['archived']),
         ]);
     }

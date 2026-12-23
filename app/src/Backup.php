@@ -1,0 +1,177 @@
+<?php
+declare(strict_types=1);
+
+namespace Gf;
+
+/**
+ * Cópia de um espaço num arquivo só, com senha opcional. A restauração sempre cria um espaço novo e
+ * trata o arquivo como não confiável: só passam as colunas listadas, e todos os números de registro são refeitos.
+ */
+final class Backup
+{
+    private const string MAGIC = "GERENCIADOR-FINANCEIRO-BACKUP 1 ";
+    private const int MAX_FILE = 20_000_000;
+    private const int MAX_JSON = 60_000_000;
+    private const int MAX_ROWS = 100_000;
+    private const int ROUNDS = 600_000;
+
+    /** tabela => [colunas copiadas, colunas que apontam para outra tabela], na ordem em que são recriadas. */
+    private const array TABLES = [
+        'gf_categories' => [['type', 'name', 'archived', 'version'], []],
+        'gf_accounts' => [['name', 'kind', 'opening_cents', 'opening_date', 'archived', 'version'], []],
+        'gf_cards' => [['name', 'closing_day', 'due_day', 'limit_cents', 'archived', 'version'], []],
+        'gf_loans' => [['direction', 'name', 'note', 'archived', 'version'], []],
+        'gf_investments' => [['name', 'kind', 'owner', 'archived', 'version'], []],
+        'gf_investment_values' => [['date', 'value_cents'], ['investment_id' => 'gf_investments']],
+        'gf_recurring' => [['type', 'description', 'amount_cents', 'day', 'generated_until', 'active', 'version'],
+            ['account_id' => 'gf_accounts', 'card_id' => 'gf_cards', 'category_id' => 'gf_categories', 'person_id' => 'people']],
+        'gf_entries' => [['type', 'date', 'description', 'amount_cents', 'interest_cents', 'invoice_month', 'paid', 'group_key', 'part', 'parts', 'recurring_month', 'version'],
+            ['account_id' => 'gf_accounts', 'to_account_id' => 'gf_accounts', 'card_id' => 'gf_cards', 'category_id' => 'gf_categories', 'person_id' => 'people',
+                'recurring_id' => 'gf_recurring', 'loan_id' => 'gf_loans', 'investment_id' => 'gf_investments']],
+    ];
+
+    public static function last(int $ws): ?string
+    {
+        return Db::value("SELECT MAX(created_at) FROM gf_audit WHERE workspace_id = ? AND action IN ('backup.baixado', 'backup.restaurado')", [$ws]);
+    }
+
+    /** Há lançamentos feitos há mais de 30 dias e nenhum backup nesse tempo. */
+    public static function overdue(int $ws): bool
+    {
+        $last = self::last($ws);
+        return ($last === null || $last < gmdate('Y-m-d H:i:s', time() - 30 * 86400))
+            && (bool) Db::value('SELECT 1 FROM gf_entries WHERE workspace_id = ? AND created_at < UTC_TIMESTAMP() - INTERVAL 30 DAY LIMIT 1', [$ws]);
+    }
+
+    /** @return array<string,int> soma dos saldos, para conferir a restauração */
+    private static function sums(int $ws): array
+    {
+        return ['saldo' => array_sum(Ledger::balances($ws, '2099-12-31', false)), 'pago' => array_sum(Ledger::balances($ws, '2099-12-31', true)),
+            'lancamentos' => (int) Db::value('SELECT COUNT(*) FROM gf_entries WHERE workspace_id = ? AND deleted_at IS NULL', [$ws])];
+    }
+
+    public static function make(array $w, #[\SensitiveParameter] string $secret): string
+    {
+        // A transação garante um retrato único, mesmo com outra pessoa lançando ao mesmo tempo.
+        $data = Db::tx(static function () use ($w): array {
+            $d = ['name' => $w['name'], 'kind' => $w['kind'], 'app' => App::VERSION, 'date' => gmdate('c'), 'sums' => self::sums($w['id']),
+                'people' => array_column(Db::all('SELECT DISTINCT u.id, u.email FROM gf_users u JOIN gf_entries e ON e.person_id = u.id WHERE e.workspace_id = ?
+                    UNION SELECT u.id, u.email FROM gf_users u JOIN gf_recurring r ON r.person_id = u.id WHERE r.workspace_id = ?', [$w['id'], $w['id']]), 'email', 'id'), 'tables' => []];
+            foreach (self::TABLES as $t => [$cols, $refs]) {
+                $list = implode(', ', array_map(static fn (string $c): string => "t.$c", [...($t === 'gf_investment_values' ? [] : ['id']), ...$cols, ...array_keys($refs)]));
+                $d['tables'][$t] = Db::all("SELECT $list FROM $t t " . match ($t) {
+                    'gf_investment_values' => 'JOIN gf_investments i ON i.id = t.investment_id WHERE i.workspace_id = ? ORDER BY i.id, t.date',
+                    'gf_entries' => 'WHERE t.workspace_id = ? AND t.deleted_at IS NULL ORDER BY t.id',
+                    default => 'WHERE t.workspace_id = ? ORDER BY t.id',
+                }, [$w['id']]);
+            }
+            return $d;
+        });
+        $zip = gzencode(json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), 6);
+        if ($secret === '') {
+            return self::MAGIC . "aberto\n$zip";
+        }
+        [$salt, $iv, $tag] = [random_bytes(16), random_bytes(12), ''];
+        $ct = openssl_encrypt($zip, 'aes-256-gcm', hash_pbkdf2('sha256', $secret, $salt, self::ROUNDS, 32, true), OPENSSL_RAW_DATA, $iv, $tag, self::MAGIC);
+        return self::MAGIC . "cifrado\n$salt$iv$tag$ct";
+    }
+
+    /** @return array<string,mixed> */
+    private static function open(string $raw, #[\SensitiveParameter] string $secret): array
+    {
+        $bad = new UserError('Este arquivo não é um backup válido ou está incompleto.');
+        if (strlen($raw) > self::MAX_FILE || !str_starts_with($raw, self::MAGIC)) {
+            throw $bad;
+        }
+        $body = substr($raw, strlen(self::MAGIC));
+        if (str_starts_with($body, "cifrado\n")) {
+            if ($secret === '') {
+                throw new UserError('Este backup tem senha. Informe a senha escolhida ao baixar.');
+            }
+            $b = substr($body, 8);
+            $body = strlen($b) < 45 ? false : openssl_decrypt(substr($b, 44), 'aes-256-gcm', hash_pbkdf2('sha256', $secret, substr($b, 0, 16), self::ROUNDS, 32, true), OPENSSL_RAW_DATA, substr($b, 16, 12), substr($b, 28, 16), self::MAGIC);
+            if ($body === false) {
+                throw new UserError('A senha do backup está incorreta ou o arquivo foi alterado.');
+            }
+        } elseif (str_starts_with($body, "aberto\n")) {
+            $body = substr($body, 7);
+        } else {
+            throw $bad;
+        }
+        $json = @gzdecode($body, self::MAX_JSON);
+        $d = is_string($json) ? json_decode($json, true, 8) : null;
+        if (!is_array($d) || !is_string($d['name'] ?? null) || !in_array($d['kind'] ?? null, ['casa', 'negocio'], true) || !is_array($d['tables'] ?? null) || !is_array($d['people'] ?? null) || !is_array($d['sums'] ?? null)) {
+            throw $bad;
+        }
+        $n = 0;
+        foreach (self::TABLES as $t => $_) {
+            if (!is_array($d['tables'][$t] ?? null) || ($n += count($d['tables'][$t])) > self::MAX_ROWS) {
+                throw $bad;
+            }
+        }
+        return $d;
+    }
+
+    /** Cria um espaço novo a partir do arquivo. @return int id do espaço */
+    public static function restore(string $raw, #[\SensitiveParameter] string $secret, array $user): int
+    {
+        $d = self::open($raw, $secret);
+        $bad = new UserError('O backup tem dados inválidos, então nada foi restaurado.');
+        try {
+            return Db::tx(static function () use ($d, $user, $bad): int {
+                $name = trim((string) preg_replace('/[\p{Cc}\x{202A}-\x{202E}\x{2066}-\x{2069}]+/u', ' ', $d['name']));
+                Db::run('INSERT INTO gf_workspaces (name, kind, created_at) VALUES (?, ?, UTC_TIMESTAMP())', [mb_substr($name === '' ? 'Espaço' : $name, 0, 60) . ' (restaurado)', $d['kind']]);
+                $ws = Db::id();
+                Db::run("INSERT INTO gf_members VALUES (?, ?, 'admin', UTC_TIMESTAMP())", [$ws, $user['id']]);
+                $map = ['people' => []];
+                foreach ($d['people'] as $old => $email) {
+                    // Só reconhece quem já divide algum espaço com quem restaura, para não revelar outros usuários.
+                    $map['people'][$old] = is_string($email) ? Db::value('SELECT u.id FROM gf_users u WHERE u.email = ? AND (u.id = ? OR EXISTS (SELECT 1 FROM gf_members a JOIN gf_members b ON b.workspace_id = a.workspace_id WHERE a.user_id = u.id AND b.user_id = ?))', [$email, $user['id'], $user['id']]) : null;
+                }
+                foreach (self::TABLES as $t => [$cols, $refs]) {
+                    $own = $t !== 'gf_investment_values';
+                    $all = [...$cols, ...array_keys($refs), ...($own ? ['workspace_id', 'updated_by'] : [])];
+                    $sql = "INSERT INTO $t (" . implode(', ', $all) . ($own ? ', updated_at' : '') . ($t === 'gf_entries' ? ', created_at' : '') . ') VALUES (' . implode(', ', array_fill(0, count($all), '?')) . ($own ? ', UTC_TIMESTAMP()' : '') . ($t === 'gf_entries' ? ', UTC_TIMESTAMP()' : '') . ')';
+                    $st = Db::pdo()->prepare($sql);
+                    foreach ($d['tables'][$t] as $row) {
+                        $v = [];
+                        foreach ($cols as $c) {
+                            $x = is_array($row) && array_key_exists($c, $row) ? $row[$c] : throw $bad;
+                            $date = in_array($c, ['date', 'opening_date', 'invoice_month', 'generated_until', 'recurring_month'], true);
+                            if (!($x === null || is_int($x) || is_string($x)) || ($date && $x !== null && !preg_match('/^20\d\d-\d\d-\d\d$/D', (string) $x)) || (in_array($c, ['invoice_month', 'recurring_month'], true) && $x !== null && !str_ends_with((string) $x, '-01'))) {
+                                throw $bad;
+                            }
+                            $v[] = $x;
+                        }
+                        foreach ($refs as $c => $to) {
+                            $old = $row[$c] ?? null;
+                            if ($old !== null && (!is_int($old) || !array_key_exists($old, $map[$to]))) {
+                                throw $bad;
+                            }
+                            $v[] = $old === null ? null : $map[$to][$old];
+                        }
+                        $st->execute($own ? [...$v, $ws, $user['id']] : $v);
+                        if ($own) {
+                            if (!is_int($row['id'] ?? null) || isset($map[$t][$row['id']])) {
+                                throw $bad;
+                            }
+                            $map[$t][$row['id']] = Db::id();
+                        }
+                    }
+                    $map[$t] ??= [];
+                }
+                if (self::sums($ws) != $d['sums']) {
+                    throw $bad;
+                }
+                Audit::log('backup.restaurado', $user, $ws, count($d['tables']['gf_entries']) . ' lançamentos');
+                return $ws;
+            });
+        } catch (\PDOException $e) {
+            // Deadlock e queda de conexão são problemas do servidor; o resto é o banco recusando os dados.
+            if (in_array(substr((string) $e->getCode(), 0, 2), ['22', '23', '42'], true) || in_array($e->errorInfo[1] ?? 0, [4025, 1265, 1366, 1406, 1264, 1292, 1048], true)) {
+                throw $bad;
+            }
+            throw $e;
+        }
+    }
+}
