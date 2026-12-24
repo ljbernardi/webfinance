@@ -368,7 +368,8 @@ final class Ledger
             // A trava no cartão impede que duas pessoas paguem a mesma fatura ao mesmo tempo.
             $card = self::item('cartao', $ws, $cardId, true);
             $open = self::invoices($ws, $month, $month, $cardId)[0]['open'] ?? 0;
-            $account = self::item('conta', $ws, Request::int('from'));
+            $account = Db::one('SELECT * FROM gf_accounts WHERE id = ? AND workspace_id = ?', [Request::int('from'), $ws])
+                ?? throw new UserError('Selecione a conta para pagar a fatura.');
             $date = Month::date(Request::text('date'));
             $value = Money::parse(Request::text('amount'));
             if ($value > $open) {

@@ -236,6 +236,11 @@ f=fig(ana,'2025-05'); ok('compra no cartão conta como saída no mês da fatura'
 F=lambda m:f'index.php?r=fatura&e=1&cartao={k1}&mes={m}'
 pay=lambda cl,m,v,**x:P(cl,'fatura.pagar',{'cartao':k1,'mes':m,'from':a1,'date':'2025-05-17','amount':v,**x},page=F(m))
 pay(edu,'2025-05','700'); ok('não deixa pagar mais que a fatura','Falta pagar só R$ 660,79' in edu.t,edu.t)
+for nome,x in [('conta vazia',''),('conta inexistente','999999')]:
+    pay(edu,'2025-05','300',**{'from':x}); ok('fatura com '+nome+' pede a conta na mesma tela',edu.first==303 and edu.st==200 and 'Selecione a conta para pagar a fatura.' in edu.t and 'Registrar pagamento' in edu.t and D("select count(*) from gf_entries where type='fatura'")==0,(edu.first,edu.st,edu.t))
+ok('campo da conta é obrigatório na fatura',re.search(r'<select id="s-from" name="from" required',edu.t),edu.t)
+P(edu,'lancamento.criar',{'type':'transferencia','description':'sem contas','amount':'1','date':'2025-03-07','from':'','to':''}); ok('transferência sem conta mostra aviso',edu.first==422 and 'Escolha uma conta.' in edu.t,edu.first)
+P(edu,'fixa.salvar',{'type':'despesa','description':'sem conta','amount':'1','day':'1','where':'','category':cat('Diversos'),'start':MES}); ok('conta fixa sem conta mostra aviso',edu.st in(200,422) and 'Escolha uma conta ou um cartão.' in edu.t,(edu.first,edu.st))
 pay(edu,'2025-05','300'); ok('pagamento parcial','Pagamento registrado' in edu.t and '360,79' in edu.t)
 g=[(q,{'e':1,'cartao':k1,'mes':'2025-05','from':a1,'date':'2025-05-17','amount':'360,79','_csrf':q.csrf('index.php?r=contas&e=1')}) for q in(ana,edu)]
 with ThreadPoolExecutor(2) as p: list(p.map(lambda z:z[0].req('POST','index.php?r=fatura.pagar',z[1]),g))

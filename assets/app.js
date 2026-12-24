@@ -137,6 +137,13 @@
   else start();
 })();
 
+// Lista obrigatória deixada em branco: mostra o texto próprio dela no lugar do aviso padrão do navegador.
+document.addEventListener('invalid', (ev) => {
+  if (ev.target.dataset.missing && ev.target.validity.valueMissing) ev.target.setCustomValidity(ev.target.dataset.missing);
+}, true);
+document.addEventListener('change', (ev) => {
+  if (ev.target.dataset.missing) ev.target.setCustomValidity('');
+});
 document.addEventListener('submit', (ev) => {
   const msg = ev.target.dataset.confirm;
   if (msg && !window.confirm(msg)) ev.preventDefault();

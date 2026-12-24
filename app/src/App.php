@@ -7,7 +7,7 @@ use Gf\Controllers\{AccountController, AssetsController, AuthController, BackupC
 
 final class App
 {
-    public const string VERSION = '0.5.0';
+    public const string VERSION = '0.5.1';
 
     /**
      * rota => [método, classe, função, acesso]. Acesso: public (qualquer um), pending (senha já

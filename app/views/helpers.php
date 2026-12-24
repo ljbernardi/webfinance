@@ -43,13 +43,13 @@ function field(string $name, string $label, string $type = 'text', string $attrs
         . ($hint !== '' ? " aria-describedby=\"$id-h\"" : '') . '>' . ($hint !== '' ? "<p class=\"hint\" id=\"$id-h\">" . e($hint) . '</p>' : '') . '</div>';
 }
 
-function select(string $name, string $label, array $options, string $current = ''): string
+function select(string $name, string $label, array $options, string $current = '', string $attrs = ''): string
 {
     $o = '';
     foreach ($options as $k => $v) {
         $o .= '<option value="' . e($k) . '"' . ((string) $k === $current ? ' selected' : '') . '>' . e($v) . '</option>';
     }
-    return '<div class="field"><label for="s-' . e($name) . '">' . e($label) . '</label><select id="s-' . e($name) . '" name="' . e($name) . "\">$o</select></div>";
+    return '<div class="field"><label for="s-' . e($name) . '">' . e($label) . '</label><select id="s-' . e($name) . '" name="' . e($name) . "\" $attrs>$o</select></div>";
 }
 
 function money(int $cents): string
