@@ -118,4 +118,19 @@ final class Auth
         });
         return true;
     }
+
+    /** Para ações sem volta: exige a frase, já no idioma da tela, e a senha de quem está conectado. */
+    public static function confirm(string $phrase): void
+    {
+        $plain = static fn (string $s): string => mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $s)));
+        if ($plain(Request::text('phrase')) !== $plain($phrase)) {
+            throw new UserError('Para confirmar, escreva "{frase}" no campo de confirmação.', ['frase' => $phrase]);
+        }
+        $u = self::user();
+        RateLimit::hit('confirmar:' . $u['id'], 8, 900);
+        if (!Crypto::verifyPassword(Request::raw('current'), $u['password_hash'])) {
+            throw new UserError('Sua senha de acesso está incorreta.');
+        }
+        RateLimit::clear('confirmar:' . $u['id']);
+    }
 }

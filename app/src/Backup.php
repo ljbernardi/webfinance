@@ -50,23 +50,59 @@ final class Backup
             'lancamentos' => (int) Db::value('SELECT COUNT(*) FROM gf_entries WHERE workspace_id = ? AND deleted_at IS NULL', [$ws])];
     }
 
+    /** Conteúdo do espaço. Chame dentro de Db::tx, para ser um retrato único. @return array<string,mixed> */
+    private static function snapshot(array $w): array
+    {
+        $d = ['name' => $w['name'], 'kind' => $w['kind'], 'app' => App::VERSION, 'date' => gmdate('c'), 'sums' => self::sums($w['id']),
+            'people' => array_column(Db::all('SELECT DISTINCT u.id, u.email FROM gf_users u JOIN gf_entries e ON e.person_id = u.id WHERE e.workspace_id = ?
+                UNION SELECT u.id, u.email FROM gf_users u JOIN gf_recurring r ON r.person_id = u.id WHERE r.workspace_id = ?', [$w['id'], $w['id']]), 'email', 'id'), 'tables' => []];
+        foreach (self::TABLES as $t => [$cols, $refs]) {
+            $list = implode(', ', array_map(static fn (string $c): string => "t.$c", [...($t === 'gf_investment_values' ? [] : ['id']), ...$cols, ...array_keys($refs)]));
+            $d['tables'][$t] = Db::all("SELECT $list FROM $t t " . match ($t) {
+                'gf_investment_values' => 'JOIN gf_investments i ON i.id = t.investment_id WHERE i.workspace_id = ? ORDER BY i.id, t.date',
+                'gf_entries' => 'WHERE t.workspace_id = ? AND t.deleted_at IS NULL ORDER BY t.id',
+                default => 'WHERE t.workspace_id = ? ORDER BY t.id',
+            }, [$w['id']]);
+        }
+        return $d;
+    }
+
     public static function make(array $w, #[\SensitiveParameter] string $secret): string
     {
         // A transação garante um retrato único, mesmo com outra pessoa lançando ao mesmo tempo.
-        $data = Db::tx(static function () use ($w): array {
-            $d = ['name' => $w['name'], 'kind' => $w['kind'], 'app' => App::VERSION, 'date' => gmdate('c'), 'sums' => self::sums($w['id']),
-                'people' => array_column(Db::all('SELECT DISTINCT u.id, u.email FROM gf_users u JOIN gf_entries e ON e.person_id = u.id WHERE e.workspace_id = ?
-                    UNION SELECT u.id, u.email FROM gf_users u JOIN gf_recurring r ON r.person_id = u.id WHERE r.workspace_id = ?', [$w['id'], $w['id']]), 'email', 'id'), 'tables' => []];
-            foreach (self::TABLES as $t => [$cols, $refs]) {
-                $list = implode(', ', array_map(static fn (string $c): string => "t.$c", [...($t === 'gf_investment_values' ? [] : ['id']), ...$cols, ...array_keys($refs)]));
-                $d['tables'][$t] = Db::all("SELECT $list FROM $t t " . match ($t) {
-                    'gf_investment_values' => 'JOIN gf_investments i ON i.id = t.investment_id WHERE i.workspace_id = ? ORDER BY i.id, t.date',
-                    'gf_entries' => 'WHERE t.workspace_id = ? AND t.deleted_at IS NULL ORDER BY t.id',
-                    default => 'WHERE t.workspace_id = ? ORDER BY t.id',
-                }, [$w['id']]);
-            }
-            return $d;
-        });
+        return self::pack(Db::tx(static fn (): array => self::snapshot($w)), $secret);
+    }
+
+    /** Apaga tudo o que é do espaço e devolve antes o último backup, já conferido. Chame dentro de Db::tx. */
+    public static function takeOut(array $w): string
+    {
+        // Trava o conteúdo antes do retrato, para nada mudar entre a cópia e a exclusão.
+        $own = array_filter(array_keys(self::TABLES), static fn (string $t): bool => $t !== 'gf_investment_values');
+        foreach ($own as $t) {
+            Db::run("SELECT id FROM $t WHERE workspace_id = ? FOR UPDATE", [$w['id']])->fetchAll();
+        }
+        Db::run('SELECT v.date FROM gf_investment_values v JOIN gf_investments i ON i.id = v.investment_id WHERE i.workspace_id = ? FOR UPDATE', [$w['id']])->fetchAll();
+        $data = self::snapshot($w);
+        $raw = self::pack($data, '');
+        try {
+            $same = self::open($raw, '')['tables'] == $data['tables'];
+        } catch (UserError $e) {
+            throw new \RuntimeException('O último backup passa do tamanho que dá para restaurar.', 0, $e);
+        }
+        if (!$same) {
+            throw new \RuntimeException('O último backup não confere com o espaço.');
+        }
+        // Os lançamentos apontam para as contas e categorias, então a ordem é a inversa da criação.
+        foreach (array_reverse($own) as $t) {
+            Db::run("DELETE FROM $t WHERE workspace_id = ?", [$w['id']]);
+        }
+        Db::run('DELETE FROM gf_audit WHERE workspace_id = ?', [$w['id']]);
+        Db::run('DELETE FROM gf_workspaces WHERE id = ?', [$w['id']]);
+        return $raw;
+    }
+
+    private static function pack(array $data, #[\SensitiveParameter] string $secret): string
+    {
         $zip = gzencode(json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), 6);
         if ($secret === '') {
             return self::MAGIC . "aberto\n$zip";
@@ -122,6 +158,22 @@ final class Backup
         }
     }
 
+    /** Nome original com "_restaurado", no idioma de quem restaura, e um número se essa pessoa já vê um igual. */
+    private static function restoredName(string $name, array $user): string
+    {
+        // Restaurar o backup de um espaço já restaurado não repete o sufixo.
+        $name = preg_replace('/(_(restaurado|restored)(_\d+)?| \((restaurado|restored)\))+$/u', '', $name) ?: $name;
+        $used = array_map(mb_strtolower(...), array_column(Db::all('SELECT w.name FROM gf_workspaces w WHERE ? = 1 OR EXISTS
+            (SELECT 1 FROM gf_members m WHERE m.workspace_id = w.id AND m.user_id = ?)', [(int) $user['admin'], $user['id']]), 'name'));
+        for ($i = 1; ; $i++) {
+            $end = t('_restaurado') . ($i > 1 ? "_$i" : '');
+            $new = mb_substr($name, 0, 80 - mb_strlen($end)) . $end;
+            if (!in_array(mb_strtolower($new), $used, true)) {
+                return $new;
+            }
+        }
+    }
+
     /** Cria um espaço novo a partir do arquivo. @return int id do espaço */
     public static function restore(string $raw, #[\SensitiveParameter] string $secret, array $user): int
     {
@@ -130,13 +182,13 @@ final class Backup
         try {
             return Db::tx(static function () use ($d, $user, $bad): int {
                 $name = trim((string) preg_replace('/[\p{Cc}\x{202A}-\x{202E}\x{2066}-\x{2069}]+/u', ' ', $d['name']));
-                Db::run('INSERT INTO gf_workspaces (name, kind, created_at) VALUES (?, ?, UTC_TIMESTAMP())', [t('{nome} (restaurado)', ['nome' => mb_substr($name === '' ? t('Espaço') : $name, 0, 60)]), $d['kind']]);
+                Db::run('INSERT INTO gf_workspaces (name, kind, created_at) VALUES (?, ?, UTC_TIMESTAMP())', [self::restoredName($name === '' ? t('Espaço') : $name, $user), $d['kind']]);
                 $ws = Db::id();
                 Db::run("INSERT INTO gf_members VALUES (?, ?, 'admin', UTC_TIMESTAMP())", [$ws, $user['id']]);
                 $map = ['people' => []];
                 foreach ($d['people'] as $old => $email) {
-                    // Só reconhece quem já divide algum espaço com quem restaura, para não revelar outros usuários.
-                    $map['people'][$old] = is_string($email) ? Db::value('SELECT u.id FROM gf_users u WHERE u.email = ? AND (u.id = ? OR EXISTS (SELECT 1 FROM gf_members a JOIN gf_members b ON b.workspace_id = a.workspace_id WHERE a.user_id = u.id AND b.user_id = ?))', [$email, $user['id'], $user['id']]) : null;
+                    // Só reconhece quem já divide algum espaço com quem restaura, para não revelar outros usuários. O administrador do sistema já vê todos.
+                    $map['people'][$old] = is_string($email) ? Db::value('SELECT u.id FROM gf_users u WHERE u.email = ? AND (u.id = ? OR ? = 1 OR EXISTS (SELECT 1 FROM gf_members a JOIN gf_members b ON b.workspace_id = a.workspace_id WHERE a.user_id = u.id AND b.user_id = ?))', [$email, $user['id'], (int) $user['admin'], $user['id']]) : null;
                 }
                 foreach (self::TABLES as $t => [$cols, $refs]) {
                     $own = $t !== 'gf_investment_values';

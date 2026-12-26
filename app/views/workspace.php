@@ -56,3 +56,7 @@
 <p><?= h('Baixe uma cópia de tudo o que está neste espaço.') ?></p>
 <p><a class="btn alt" href="<?= u('backup', ['e' => $w['id']]) ?>"><?= h('Fazer backup') ?></a></p>
 <?php endif ?>
+<?php if (Gf\Auth::user()['admin']): ?>
+<h2><?= h('Apagar espaço') ?></h2>
+<p><a class="btn bad" href="<?= u('administracao.espaco', ['id' => $w['id']]) ?>"><?= h('Apagar este espaço') ?></a></p>
+<?php endif ?>

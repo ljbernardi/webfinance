@@ -67,6 +67,8 @@ O sistema precisa de internet. Nenhuma tela e nenhum dado financeiro ficam guard
 
 **Importar planilha.** No espaço, abra Pessoas > Importar planilha (só administrador). O arquivo vai para uma prévia e nada é gravado até você clicar em Importar. Na mesma página há "Desfazer importação", que apaga tudo o que veio da planilha, inclusive o que você corrigiu depois.
 
+**Apagar um espaço.** Só o administrador do sistema apaga, em Administração > Espaços do sistema. A tela mostra quem perde o acesso e pede a sua senha e a frase "confirmo que quero apagar o espaço" seguida do nome. Os lançamentos, o registro de alterações e os backups automáticos do espaço somem. Antes, o sistema guarda um último backup em `app/storage/backups` e, se ele falhar, nada é apagado. Esse backup não é removido com o tempo e aparece para o administrador do sistema em Espaços > "Restaurar um backup".
+
 **Pessoas.** O leitor só consulta. O editor também lança e altera valores. O administrador também convida pessoas, importa planilhas e faz backup.
 
 **Aparência e idioma.** Cada pessoa escolhe a cor, o fundo claro ou escuro e o idioma (português, inglês ou espanhol). Em todos os temas, receitas ficam em azul, despesas em vermelho e investimentos em turquesa.
@@ -102,7 +104,7 @@ Os arquivos ficam em `app/storage/backups`, fechada para a web, e não têm senh
 
 **Manual.** No espaço, abra Pessoas > Fazer backup (só administrador), escolha uma senha e guarde o arquivo fora da hospedagem. O arquivo é de um espaço: se você usa vários, baixe um de cada. O sistema lembra quando passam 30 dias sem nenhum backup, nem automático.
 
-Para restaurar, abra Espaços > "Restaurar um backup". A tela lista os backups guardados no servidor, dos espaços que você administra, e aceita também um arquivo do computador. Escolha um, digite a sua senha de acesso e escreva "restaurar backup" para confirmar. O backup vira um espaço novo, e nada do que existe muda. Convide as outras pessoas de novo. O arquivo funciona também em outra instalação.
+Para restaurar, abra Espaços > "Restaurar um backup". A tela lista os backups guardados no servidor, dos espaços que você administra, e aceita também um arquivo do computador. Escolha um, digite a sua senha de acesso e escreva "restaurar backup" para confirmar. O backup vira um espaço novo, com "_restaurado" no fim do nome, e nada do que existe muda. Convide as outras pessoas de novo. O arquivo funciona também em outra instalação.
 
 Para guardar tudo de uma vez, com logins e registro de alterações, copie o banco pelo cPanel ("Backup") junto com o arquivo `app/config/config.php`.
 

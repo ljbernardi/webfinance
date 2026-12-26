@@ -67,6 +67,8 @@ The system needs an internet connection. No screen and no financial data is stor
 
 **Import a spreadsheet.** In the space, open People > Import spreadsheet (administrators only). The file goes to a preview and nothing is saved until you click Import. The same page has "Undo import", which deletes everything that came from the spreadsheet, including what you corrected later.
 
+**Deleting a space.** Only the system administrator can delete one, in Administration > Spaces in the system. The screen shows who loses access and asks for your password and the phrase "I confirm that I want to delete the space" followed by its name. The entries, the change log and the automatic backups of that space are gone. Before that, the system stores one last backup in `app/storage/backups`, and if it fails, nothing is deleted. That backup is not removed over time, and the system administrator finds it in Spaces > "Restore a backup".
+
 **People.** Viewers can only look. Editors can also add and change entries. Administrators can also invite people, import spreadsheets and make backups.
 
 **Appearance and language.** Each person chooses the color, a light or dark background and the language (Portuguese, English or Spanish). In every theme, income is blue, expenses are red and investments are turquoise.
@@ -102,7 +104,7 @@ The files are in `app/storage/backups`, closed to the web, and have no password.
 
 **Manual.** In the space, open People > Back up (administrators only), choose a password and keep the file outside the hosting. Each file covers one space: if you use several, download one for each. The system reminds you after 30 days without any backup, automatic ones included.
 
-To restore, open Spaces > "Restore a backup". The screen lists the backups stored on the server for the spaces you administer, and also accepts a file from your computer. Pick one, enter your login password and type "restore backup" to confirm. The backup becomes a new space, and nothing that exists changes. Invite the other people again. The file also works on another installation.
+To restore, open Spaces > "Restore a backup". The screen lists the backups stored on the server for the spaces you administer, and also accepts a file from your computer. Pick one, enter your login password and type "restore backup" to confirm. The backup becomes a new space, with "_restored" at the end of its name, and nothing that exists changes. Invite the other people again. The file also works on another installation.
 
 To save everything at once, with sign-ins and the change log, copy the database in cPanel ("Backup") together with the file `app/config/config.php`.
 

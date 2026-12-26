@@ -123,6 +123,8 @@ td select.wide,td input.wide{min-width:11rem}
 .btn.alt,.btn.small{background:transparent;color:var(--ink);border-color:var(--edge)}
 .btn.alt:hover,.btn.small:hover{background:var(--tint);border-color:var(--ink);color:var(--ink)}
 .btn.small{font-size:.8125rem;font-weight:500;min-height:0;padding:.1rem .5rem}
+.btn.bad{background:transparent;color:var(--bad);border-color:var(--bad)}
+.btn.bad:hover{background:var(--bad);color:var(--bg)}
 .btn:disabled{opacity:.55}
 .link{font:inherit;background:none;border:0;padding:.2rem 0;color:var(--ink);text-decoration:underline;text-decoration-color:var(--mark);text-underline-offset:.2em;cursor:pointer}
 .link:hover{text-decoration-color:currentColor}

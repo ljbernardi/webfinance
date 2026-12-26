@@ -67,6 +67,8 @@ El sistema necesita internet. Ninguna pantalla y ningún dato financiero quedan 
 
 **Importar planilla.** En el espacio, abre Personas > Importar planilla (solo administradores). El archivo va a una vista previa y no se guarda nada hasta que pulses Importar. En la misma página está "Deshacer importación", que borra todo lo que vino de la planilla, incluso lo que corregiste después.
 
+**Borrar un espacio.** Solo el administrador del sistema puede borrarlo, en Administración > Espacios del sistema. La pantalla muestra quién pierde el acceso y pide tu contraseña y la frase "confirmo que quiero borrar el espacio" seguida del nombre. Los movimientos, el registro de cambios y las copias automáticas de ese espacio desaparecen. Antes, el sistema guarda una última copia en `app/storage/backups` y, si falla, no se borra nada. Esa copia no se elimina con el tiempo, y el administrador del sistema la encuentra en Espacios > "Restaurar una copia de seguridad".
+
 **Personas.** El lector solo consulta. El editor también agrega y cambia movimientos. El administrador también invita personas, importa planillas y hace copias de seguridad.
 
 **Apariencia e idioma.** Cada persona elige el color, el fondo claro u oscuro y el idioma (portugués, inglés o español). En todos los temas, los ingresos van en azul, los gastos en rojo y las inversiones en turquesa.
@@ -102,7 +104,7 @@ Los archivos están en `app/storage/backups`, cerrada para la web, y no tienen c
 
 **Manual.** En el espacio, abre Personas > Hacer copia de seguridad (solo administradores), elige una contraseña y guarda el archivo fuera del hosting. Cada archivo es de un espacio: si usas varios, descarga uno de cada uno. El sistema avisa cuando pasan 30 días sin ninguna copia, ni automática.
 
-Para restaurar, abre Espacios > "Restaurar una copia de seguridad". La pantalla muestra las copias guardadas en el servidor de los espacios que administras y también acepta un archivo del ordenador. Elige una, escribe tu contraseña de acceso y escribe "restaurar copia" para confirmar. La copia se convierte en un espacio nuevo, y nada de lo que existe cambia. Vuelve a invitar a las otras personas. El archivo también funciona en otra instalación.
+Para restaurar, abre Espacios > "Restaurar una copia de seguridad". La pantalla muestra las copias guardadas en el servidor de los espacios que administras y también acepta un archivo del ordenador. Elige una, escribe tu contraseña de acceso y escribe "restaurar copia" para confirmar. La copia se convierte en un espacio nuevo, con "_restaurado" al final del nombre, y nada de lo que existe cambia. Vuelve a invitar a las otras personas. El archivo también funciona en otra instalación.
 
 Para guardar todo de una vez, con accesos e historial de cambios, copia la base en cPanel ("Copia de seguridad") junto con el archivo `app/config/config.php`.
 

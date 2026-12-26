@@ -181,6 +181,7 @@ const ACTION_NAMES = [
     'senha.redefinida' => 'Redefiniu a senha',
     'senha.alterada' => 'Alterou a senha',
     'espaco.criado' => 'Criou o espaço',
+    'espaco.apagado' => 'Apagou o espaço',
     'espaco.renomeado' => 'Renomeou o espaço',
     'convite.enviado' => 'Convidou',
     'convite.cancelado' => 'Cancelou convite',

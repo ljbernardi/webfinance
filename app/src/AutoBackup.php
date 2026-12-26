@@ -62,26 +62,70 @@ final class AutoBackup
         return $out;
     }
 
+    /** Grava o arquivo com nome sorteado e devolve o nome. */
+    private static function write(string $prefix, string $body): string
+    {
+        if (!is_dir(self::dir()) && !@mkdir(self::dir(), 0700, true) && !is_dir(self::dir())) {
+            throw new \RuntimeException('Não foi possível criar app/storage/backups.');
+        }
+        $file = "$prefix-" . date('Y-m-d-Hi') . '-' . bin2hex(random_bytes(16)) . '.gfbackup';
+        $path = self::dir() . "/$file";
+        // Lê de volta para perceber disco cheio ou cota esgotada.
+        if (@file_put_contents($path, $body) !== strlen($body) || @hash_file('sha256', $path) !== hash('sha256', $body)) {
+            @unlink($path);
+            throw new \RuntimeException('O backup não coube na hospedagem ou não pôde ser gravado.');
+        }
+        @chmod($path, 0600);
+        return $file;
+    }
+
+    /**
+     * Apaga o espaço depois de guardar um último backup, que não entra no limite de quantidade. Se algo falhar,
+     * nada é apagado.
+     */
+    public static function deleteWorkspace(int $id, array $user): void
+    {
+        $file = null;
+        try {
+            $old = Db::tx(static function () use ($id, $user, &$file): array {
+                if ($file !== null) {
+                    @unlink(self::dir() . "/$file");
+                    $file = null;
+                }
+                $w = Db::one('SELECT id, name, kind FROM gf_workspaces WHERE id = ? FOR UPDATE', [$id]) ?? throw HttpError::notFound();
+                $old = array_column(Db::all('SELECT file FROM gf_backups WHERE workspace_id = ? FOR UPDATE', [$id]), 'file');
+                $body = Backup::takeOut($w);
+                $file = self::write("apagado-$id", $body);
+                Db::run('INSERT INTO gf_deleted_workspaces (name, file, bytes, user_id, created_at) VALUES (?, ?, ?, ?, UTC_TIMESTAMP())', [$w['name'], $file, strlen($body), $user['id']]);
+                Audit::log('espaco.apagado', $user, null, $w['name']);
+                return $old;
+            });
+        } catch (\Throwable $e) {
+            if ($file !== null) {
+                @unlink(self::dir() . "/$file");
+            }
+            throw $e;
+        }
+        foreach ($old as $f) {
+            @unlink(self::dir() . '/' . basename($f));
+        }
+    }
+
     private static function make(int $id): bool
     {
+        $file = null;
         try {
             $body = Backup::make(Db::one('SELECT id, name, kind FROM gf_workspaces WHERE id = ?', [$id]), '');
-            if (!is_dir(self::dir()) && !@mkdir(self::dir(), 0700, true) && !is_dir(self::dir())) {
-                throw new \RuntimeException('Não foi possível criar app/storage/backups.');
-            }
-            $file = "espaco-$id-" . date('Y-m-d-Hi') . '-' . bin2hex(random_bytes(16)) . '.gfbackup';
-            $path = self::dir() . "/$file";
-            // Lê de volta para perceber disco cheio ou cota esgotada.
-            if (@file_put_contents($path, $body) !== strlen($body) || @hash_file('sha256', $path) !== hash('sha256', $body)) {
-                @unlink($path);
-                throw new \RuntimeException('O backup não coube na hospedagem ou não pôde ser gravado.');
-            }
-            @chmod($path, 0600);
+            $file = self::write("espaco-$id", $body);
             Db::run('INSERT INTO gf_backups (workspace_id, file, bytes, created_at) VALUES (?, ?, ?, UTC_TIMESTAMP())', [$id, $file, strlen($body)]);
+            $file = null;
             Db::run('UPDATE gf_workspaces SET backup_at = UTC_TIMESTAMP(), backup_failed = 0 WHERE id = ?', [$id]);
             self::trim($id);
             return true;
         } catch (\Throwable $e) {
+            if ($file !== null) {
+                @unlink(self::dir() . "/$file");
+            }
             Log::error($e);
             Db::run('UPDATE gf_workspaces SET backup_failed = 1 WHERE id = ?', [$id]);
             return false;
@@ -104,20 +148,39 @@ final class AutoBackup
             static fn (array $b): bool => is_file(self::dir() . '/' . $b['file'])));
     }
 
-    /** Os de todos os espaços que a pessoa administra, do mais novo para o mais antigo. @return list<array<string,mixed>> */
-    public static function forAdmin(int $userId): array
+    /**
+     * Os de todos os espaços que a pessoa administra, do mais novo para o mais antigo. Quem administra o sistema
+     * vê também o último de cada espaço apagado, que vem sem workspace_id.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public static function forAdmin(array $user): array
     {
-        return array_values(array_filter(Db::all("SELECT b.id, b.workspace_id, w.name AS workspace, b.file, b.bytes, b.created_at FROM gf_backups b
+        $list = Db::all("SELECT b.id, b.workspace_id, w.name AS workspace, b.file, b.bytes, b.created_at FROM gf_backups b
             JOIN gf_workspaces w ON w.id = b.workspace_id JOIN gf_members m ON m.workspace_id = b.workspace_id
-            WHERE m.user_id = ? AND m.role = 'admin' ORDER BY b.created_at DESC, b.id DESC", [$userId]),
-            static fn (array $b): bool => is_file(self::dir() . '/' . $b['file'])));
+            WHERE m.user_id = ? AND m.role = 'admin'", [$user['id']]);
+        if ($user['admin']) {
+            array_push($list, ...Db::all('SELECT id, NULL AS workspace_id, name AS workspace, file, bytes, created_at FROM gf_deleted_workspaces'));
+        }
+        usort($list, static fn (array $a, array $b): int => [$b['created_at'], $b['id']] <=> [$a['created_at'], $a['id']]);
+        return array_values(array_filter($list, static fn (array $b): bool => is_file(self::dir() . '/' . $b['file'])));
+    }
+
+    /** Só para o administrador do sistema. */
+    public static function readDeleted(int $id): string
+    {
+        return self::load(Db::value('SELECT file FROM gf_deleted_workspaces WHERE id = ?', [$id]));
+    }
+
+    private static function load(?string $file): string
+    {
+        $body = $file === null ? false : @file_get_contents(self::dir() . '/' . basename($file));
+        return is_string($body) ? $body : throw HttpError::notFound();
     }
 
     public static function read(int $workspaceId, int $id): string
     {
-        $file = Db::value('SELECT file FROM gf_backups WHERE id = ? AND workspace_id = ?', [$id, $workspaceId]);
-        $body = $file === null ? false : @file_get_contents(self::dir() . '/' . basename($file));
-        return is_string($body) ? $body : throw HttpError::notFound();
+        return self::load(Db::value('SELECT file FROM gf_backups WHERE id = ? AND workspace_id = ?', [$id, $workspaceId]));
     }
 
     /** Chave do endereço que o agendamento chama. Ela só permite fazer os backups vencidos. */

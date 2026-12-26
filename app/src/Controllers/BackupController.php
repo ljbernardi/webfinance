@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Audit, Auth, AutoBackup, Backup, Crypto, Download, HttpError, RateLimit, Request, Session, UserError, View, Workspaces};
+use Gf\{App, Audit, Auth, AutoBackup, Backup, Download, HttpError, RateLimit, Request, Session, UserError, View, Workspaces};
 
 final class BackupController
 {
@@ -41,9 +41,10 @@ final class BackupController
     /** Lista dos guardados no servidor ou, já com um escolhido, a confirmação. */
     public function choose(): void
     {
-        $list = AutoBackup::forAdmin(Session::userId());
+        $list = AutoBackup::forAdmin(Auth::user());
         $id = Request::int('id');
-        $chosen = $id ? array_find($list, static fn (array $b): bool => $b['id'] === $id && $b['workspace_id'] === Request::int('e')) ?? throw HttpError::notFound() : null;
+        // Backup de espaço apagado vem sem o número do espaço.
+        $chosen = $id ? array_find($list, static fn (array $b): bool => $b['id'] === $id && (int) $b['workspace_id'] === Request::int('e')) ?? throw HttpError::notFound() : null;
         View::show('restaurar', t('Restaurar um backup'), ['list' => $list, 'chosen' => $chosen, 'file' => Request::query('arquivo') === '1']);
     }
 
@@ -51,35 +52,24 @@ final class BackupController
     public function restore(): void
     {
         $id = Request::int('id');
-        $w = $id ? Workspaces::access(Request::int('e'), 'admin') : null;
+        $e = Request::int('e');
+        if ($id && !$e && !Auth::user()['admin']) {
+            throw HttpError::notFound();
+        }
+        $w = $id && $e ? Workspaces::access($e, 'admin') : null;
         try {
-            $this->confirm();
+            Auth::confirm(t('restaurar backup'));
             RateLimit::hit('restaurar:' . Session::userId(), 10, 3600);
             if (function_exists('set_time_limit')) {
                 @set_time_limit(180);
             }
-            $new = Backup::restore($w ? AutoBackup::read($w['id'], $id) : $this->upload(), $w ? '' : Request::raw('secret'), Auth::user());
+            $new = Backup::restore($w ? AutoBackup::read($w['id'], $id) : ($id ? AutoBackup::readDeleted($id) : $this->upload()), $id ? '' : Request::raw('secret'), Auth::user());
             Session::flash('ok', t('Backup restaurado e conferido em um espaço novo.'));
             App::redirect('mes', ['e' => $new]);
-        } catch (UserError $e) {
-            Session::flash('erro', $e->getMessage());
-            App::redirect('restaurar', $w ? ['e' => $w['id'], 'id' => $id] : ['arquivo' => 1]);
+        } catch (UserError $x) {
+            Session::flash('erro', $x->getMessage());
+            App::redirect('restaurar', $id ? ['e' => $e, 'id' => $id] : ['arquivo' => 1]);
         }
-    }
-
-    /** Exige a frase no idioma da tela e a senha de quem está restaurando. */
-    private function confirm(): void
-    {
-        $typed = mb_strtolower((string) preg_replace('/\s+/u', ' ', Request::text('phrase')));
-        if ($typed !== t('restaurar backup')) {
-            throw new UserError('Para confirmar, escreva "restaurar backup" no campo de confirmação.');
-        }
-        $u = Auth::user();
-        RateLimit::hit('confirmar:' . $u['id'], 8, 900);
-        if (!Crypto::verifyPassword(Request::raw('current'), $u['password_hash'])) {
-            throw new UserError('Sua senha de acesso está incorreta.');
-        }
-        RateLimit::clear('confirmar:' . $u['id']);
     }
 
     private function upload(): string

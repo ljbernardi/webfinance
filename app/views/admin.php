@@ -30,6 +30,11 @@
 <div class="note"><p><code id="cron" class="break"><?= e($cron) ?></code></p><button class="btn alt" type="button" data-copy="cron"><?= h('Copiar comando') ?></button></div>
 <p class="hint"><?= $cronAt ? h('Última execução do agendamento: {data}.', ['data' => e(when($cronAt))]) : h('O agendamento ainda não rodou.') ?></p>
 
+<h2><?= h('Espaços do sistema') ?></h2>
+<?php if ($spaces): ?><div class="scroll"><table class="stack"><thead><tr><th><?= h('Espaço') ?></th><th class="num"><?= h('Pessoas') ?></th><th><span class="sr"><?= h('Ações') ?></span></th></tr></thead><tbody>
+<?php foreach ($spaces as $s): ?><tr><td><?= e($s['name']) ?></td><td class="num"><?= e($s['people']) ?></td><td class="acts"><a class="danger" href="<?= u('administracao.espaco', ['id' => $s['id']]) ?>" aria-label="<?= h('Apagar o espaço {espaco}', ['espaco' => e($s['name'])]) ?>"><?= h('Apagar') ?></a></td></tr>
+<?php endforeach ?></tbody></table></div><?php else: ?><p><?= h('Não há nenhum espaço no sistema.') ?></p><?php endif ?>
+
 <h2><?= h('Usuários do sistema') ?></h2>
 <div class="scroll"><table class="stack"><thead><tr><th><?= h('Nome') ?></th><th><?= h('E-mail') ?></th><th class="num"><?= h('Acessos abertos') ?></th><th><span class="sr"><?= h('Ações') ?></span></th></tr></thead><tbody>
 <?php foreach ($users as $p): ?>

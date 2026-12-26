@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Audit, Auth, AutoBackup, Db, HttpError, RateLimit, Request, Session, Settings, UserError, View};
+use Gf\{App, Audit, Auth, AutoBackup, Db, HttpError, Log, RateLimit, Request, Session, Settings, UserError, View};
 
 /** Painel de quem instalou o sistema. Ele não dá acesso ao conteúdo dos espaços dos outros. */
 final class AdminController
@@ -20,7 +20,8 @@ final class AdminController
         View::show('admin', t('Administração'), [
             'hours' => Settings::sessionHours(), 'keep' => Settings::keep(),
             'spaces' => Db::all('SELECT id, name, backup_every, backup_at, backup_failed, (SELECT COUNT(*) FROM gf_backups b WHERE b.workspace_id = w.id) AS n,
-                (SELECT COALESCE(SUM(bytes), 0) FROM gf_backups b WHERE b.workspace_id = w.id) AS bytes FROM gf_workspaces w ORDER BY name, id'),
+                (SELECT COALESCE(SUM(bytes), 0) FROM gf_backups b WHERE b.workspace_id = w.id) AS bytes,
+                (SELECT COUNT(*) FROM gf_members m WHERE m.workspace_id = w.id) AS people FROM gf_workspaces w ORDER BY name, id'),
             'users' => Db::all('SELECT id, name, email, admin, (SELECT COUNT(*) FROM gf_sessions WHERE user_id = u.id AND ' . Session::LIVE . ') AS sessions FROM gf_users u ORDER BY name, id'),
             'cron' => 'curl -fsS "' . App::fullUrl('tarefas', ['chave' => AutoBackup::key()]) . '"', 'cronAt' => Settings::get('agendamento_em'),
         ]);
@@ -97,6 +98,52 @@ final class AdminController
             }
             return $ok ? t('Backups feitos: {n}.', ['n' => $ok]) : t('Nenhum espaço tem lançamentos para copiar.');
         });
+    }
+
+    /** @return array<string,mixed> */
+    private static function target(): array
+    {
+        return Db::one('SELECT id, name FROM gf_workspaces WHERE id = ?', [Request::int('id')]) ?? throw HttpError::notFound();
+    }
+
+    private static function deletePhrase(array $w): string
+    {
+        return t('confirmo que quero apagar o espaço {nome}', ['nome' => $w['name']]);
+    }
+
+    /** Confirmação para apagar um espaço, que pode ser de outras pessoas. */
+    public function space(): void
+    {
+        $u = self::admin();
+        $w = self::target();
+        View::show('apagar', t('Apagar espaço'), ['w' => $w, 'me' => $u['id'], 'phrase' => self::deletePhrase($w),
+            'entries' => (int) Db::value('SELECT COUNT(*) FROM gf_entries WHERE workspace_id = ? AND deleted_at IS NULL', [$w['id']]),
+            'people' => Db::all('SELECT u.id, u.name, (SELECT COUNT(*) FROM gf_members x WHERE x.user_id = u.id AND x.workspace_id <> m.workspace_id) AS others
+                FROM gf_members m JOIN gf_users u ON u.id = m.user_id WHERE m.workspace_id = ? ORDER BY u.name', [$w['id']])]);
+    }
+
+    public function deleteSpace(): void
+    {
+        $u = self::admin();
+        $w = self::target();
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(180);
+        }
+        try {
+            Auth::confirm(self::deletePhrase($w));
+            AutoBackup::deleteWorkspace($w['id'], $u);
+            Session::flash('ok', t('Espaço {nome} apagado. O último backup está em Espaços > "Restaurar um backup".', ['nome' => $w['name']]));
+            App::redirect('administracao');
+        } catch (UserError | \RuntimeException $e) {
+            if ($e instanceof HttpError) {
+                throw $e;
+            }
+            if (!$e instanceof UserError) {
+                Log::error($e);
+            }
+            Session::flash('erro', $e instanceof UserError ? $e->getMessage() : t('Não foi possível fazer o último backup, então nada foi apagado. Veja se há espaço livre na hospedagem e o motivo em app/storage/logs.'));
+            App::redirect('administracao.espaco', ['id' => $w['id']]);
+        }
     }
 
     /** Para aparelho perdido: a pessoa precisa entrar de novo em todos. */

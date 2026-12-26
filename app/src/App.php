@@ -7,7 +7,7 @@ use Gf\Controllers\{AccountController, AdminController, AppController, AssetsCon
 
 final class App
 {
-    public const string VERSION = '0.7.3';
+    public const string VERSION = '0.7.4';
     /** Data desta versão, mostrada no rodapé. */
     public const string RELEASED = '2026-12-26';
 
@@ -42,6 +42,8 @@ final class App
         'administracao.sessao' => ['POST', AdminController::class, 'session', 'user'],
         'administracao.backups' => ['POST', AdminController::class, 'backups', 'user'],
         'administracao.backup-agora' => ['POST', AdminController::class, 'backupNow', 'user'],
+        'administracao.espaco' => ['GET', AdminController::class, 'space', 'user'],
+        'administracao.espaco-apagar' => ['POST', AdminController::class, 'deleteSpace', 'user'],
         'administracao.encerrar' => ['POST', AdminController::class, 'endSessions', 'user'],
         'tarefas' => ['GET', AdminController::class, 'cron', 'public'],
         'inicio' => ['GET', WorkspaceController::class, 'index', 'user'],
