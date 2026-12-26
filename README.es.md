@@ -23,7 +23,7 @@ Entrada en dos pasos obligatoria, sesiones guardadas en el servidor, límite de 
 
 ## Instalar
 
-Requisitos: PHP 8.4+, MariaDB 12.3.2+ y HTTPS. El código fuente no trae las bibliotecas, así que genera el ZIP con `tools/build.sh` (necesita Composer) y sigue el [manual](MANUAL.es.md).
+Requisitos: PHP 8.4+, MariaDB 12.3.2+ y HTTPS. El repositorio ya trae las bibliotecas. Instala con el Git de cPanel o con un ZIP (generado con `tools/build.sh`), siguiendo el [manual](MANUAL.es.md).
 
 ## Desarrollar
 
@@ -43,6 +43,8 @@ tools/build.sh && tests/run.sh
 ```
 
 Las pruebas instalan el ZIP en dos entornos (PHP 8.4 con MariaDB 12.3.2 y PHP 8.5 con MariaDB 10.11) y usan solo datos ficticios.
+
+Las bibliotecas están en `app/vendor`, dentro del repositorio. Para actualizarlas, cambia `composer.lock` con Composer, ejecuta `tools/bibliotecas.sh` e incluye `app/vendor` en el commit.
 
 Para traducir un texto nuevo, escríbelo en portugués dentro de `t()` o `h()` y agrega la línea en `app/textos.php`. `tests/idiomas.php` muestra lo que falta.
 

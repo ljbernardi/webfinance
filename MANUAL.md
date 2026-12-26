@@ -23,7 +23,10 @@ Você precisa de PHP 8.4 ou mais novo, MariaDB 12.3.2 ou mais novo e HTTPS ativo
 3. Adicione o usuário ao banco com "Todos os privilégios".
 4. Anote os três dados completos, com o prefixo da sua conta (por exemplo, `conta_financeiro`).
 
-**Arquivos.** No Gerenciador de Arquivos, entre em `public_html`, envie o ZIP e use "Extrair". Isso cria a pasta `public_html/financeiro`, que você pode renomear antes de instalar. Apague o ZIP do servidor depois de extrair.
+**Arquivos.** Há dois caminhos. Escolha um.
+
+- **ZIP:** no Gerenciador de Arquivos, entre em `public_html`, envie o ZIP e use "Extrair". Isso cria a pasta `public_html/financeiro`, que você pode renomear antes de instalar. Apague o ZIP do servidor depois de extrair.
+- **Git do cPanel:** abra "Git Version Control" e clique em "Create". Deixe "Clone a Repository" ligado, informe `https://github.com/ljbernardi/webfinance.git` em "Clone URL" e `public_html/financeiro` em "Repository Path". A pasta precisa estar vazia ou não existir. Por esse caminho o repositório precisa ser público, porque o cPanel só clona repositório privado com uma chave configurada por SSH.
 
 **Instalador.** Abra `https://seudominio/financeiro/`, copie a chave que está em `app/storage/chave-instalacao.php` e preencha o formulário. Ao terminar, o instalador se bloqueia. No primeiro acesso, ligue o aplicativo autenticador e guarde os códigos de recuperação.
 
@@ -105,15 +108,34 @@ Para guardar tudo de uma vez, com logins e registro de alterações, copie o ban
 
 ## 6. Atualizar
 
-1. Faça uma cópia do banco (cPanel > "Backup") e da pasta `app/config`.
-2. Envie o ZIP novo para a pasta acima de `financeiro` (em geral `public_html`) e extraia por cima, aceitando substituir os arquivos. Se você renomeou a pasta, extraia em outro lugar e copie o conteúdo.
-3. Abra o sistema. O banco se atualiza sozinho no primeiro acesso.
-4. Apague o ZIP do servidor.
+Antes de qualquer atualização, faça uma cópia do banco (cPanel > "Backup") e da pasta `app/config`. Suas configurações, os registros e os backups automáticos continuam onde estão, porque nem o ZIP nem o Git mexem neles.
 
-O ZIP não contém `config.php`, então suas configurações ficam.
+**Pelo Git do cPanel**
+
+1. Em "Git Version Control", clique em "Manage" no repositório.
+2. Na aba "Pull or Deploy", clique em "Update from Remote". Não precisa usar "Deploy HEAD Commit".
+3. Abra o sistema. O banco se atualiza sozinho no primeiro acesso.
+
+Não edite os arquivos do sistema no servidor, senão o Git pode recusar a atualização. O `app/config/config.php` pode ser editado.
+
+**Pelo ZIP**
+
+1. Envie o ZIP novo para a pasta acima de `financeiro` (em geral `public_html`) e extraia por cima, aceitando substituir os arquivos. Se você renomeou a pasta, extraia em outro lugar e copie o conteúdo.
+2. Abra o sistema. O banco se atualiza sozinho no primeiro acesso.
+3. Apague o ZIP do servidor.
+
+**Passar do ZIP para o Git, sem perder dados**
+
+1. Faça a cópia do banco e de `app/config`, como acima.
+2. No Gerenciador de Arquivos, mova a pasta `financeiro` para fora de `public_html` e mude o nome para `financeiro-antigo`.
+3. Clone o repositório em `public_html/financeiro`, o mesmo endereço de antes, como na [instalação](#1-instalar). Não preencha o instalador.
+4. Copie de `financeiro-antigo` para a pasta nova o arquivo `app/config/config.php` e, se existirem, as pastas `app/storage/backups` e `app/storage/logs`.
+5. Abra o sistema e entre com o mesmo login. Quando tudo estiver certo, apague `financeiro-antigo`.
 
 ## 7. Quando algo dá errado
 
 - **Perdi o celular e os códigos de recuperação.** No Gerenciador de Arquivos, crie o arquivo `app/storage/redefinir-2fa.txt` contendo só o e-mail da conta. Entre com sua senha: o sistema apaga o arquivo e pede para ligar o autenticador de novo.
+- **"Arquivos incompletos".** Falta a pasta `app/vendor`. Se usa o Git do cPanel, clique em "Update from Remote" (a partir da versão 0.7.1 ela vem no repositório). Se usa o ZIP, envie e extraia o arquivo inteiro de novo.
+- **O instalador apareceu em um sistema que já funcionava.** Falta o arquivo `app/config/config.php`. Copie-o da pasta antiga ou da sua cópia, e não instale de novo.
 - **Apareceu um código de erro.** Procure o código nos arquivos de `app/storage/logs`.
 - **O código do autenticador não funciona.** Confira se o relógio do celular está no horário automático.

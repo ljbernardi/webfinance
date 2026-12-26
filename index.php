@@ -9,7 +9,7 @@ if (PHP_VERSION_ID < 80400) {
 if (!is_file(__DIR__ . '/app/vendor/autoload.php')) {
     http_response_code(500);
     header('Content-Type: text/plain; charset=utf-8');
-    exit('Arquivos incompletos. Envie o ZIP de instalação inteiro, e não só o código-fonte.');
+    exit('Arquivos incompletos. Falta a pasta app/vendor. Envie o ZIP inteiro ou, se usa o Git do cPanel, clique em Update from Remote.');
 }
 require __DIR__ . '/app/vendor/autoload.php';
 

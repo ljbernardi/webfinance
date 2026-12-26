@@ -3,3 +3,7 @@ DirectoryIndex index.php
 <FilesMatch "(^\.|\.(md|json|lock|sql|log|txt|dist)$)">
     Require all denied
 </FilesMatch>
+# Quando a pasta é um clone do git.
+<IfModule mod_alias.c>
+    RedirectMatch 404 "/\.git(/|$)"
+</IfModule>

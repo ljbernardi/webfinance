@@ -23,7 +23,10 @@ Necesitas PHP 8.4 o más nuevo, MariaDB 12.3.2 o más nuevo y HTTPS activo en el
 3. Agrega el usuario a la base con "Todos los privilegios".
 4. Anota los tres datos completos, con el prefijo de tu cuenta (por ejemplo, `cuenta_finanzas`).
 
-**Archivos.** En el Administrador de archivos, entra en `public_html`, sube el ZIP y usa "Extraer". Eso crea la carpeta `public_html/financeiro`, que puedes renombrar antes de instalar. Borra el ZIP del servidor después de extraerlo.
+**Archivos.** Hay dos caminos. Elige uno.
+
+- **ZIP:** en el Administrador de archivos, entra en `public_html`, sube el ZIP y usa "Extraer". Eso crea la carpeta `public_html/financeiro`, que puedes renombrar antes de instalar. Borra el ZIP del servidor después de extraerlo.
+- **Git de cPanel:** abre "Git Version Control" y haz clic en "Create". Deja "Clone a Repository" activado, escribe `https://github.com/ljbernardi/webfinance.git` en "Clone URL" y `public_html/financeiro` en "Repository Path". La carpeta debe estar vacía o no existir. Por este camino el repositorio tiene que ser público, porque cPanel solo clona uno privado con una clave configurada por SSH.
 
 **Instalador.** Abre `https://tudominio/financeiro/?idioma=es`, copia la clave que está en `app/storage/chave-instalacao.php` y completa el formulario. Al terminar, el instalador se bloquea. En el primer acceso, activa la aplicación autenticadora y guarda los códigos de recuperación.
 
@@ -105,15 +108,34 @@ Para guardar todo de una vez, con accesos e historial de cambios, copia la base 
 
 ## 6. Actualizar
 
-1. Haz una copia de la base (cPanel > "Copia de seguridad") y de la carpeta `app/config`.
-2. Sube el ZIP nuevo a la carpeta que contiene `financeiro` (en general `public_html`) y extráelo encima, aceptando reemplazar los archivos. Si renombraste la carpeta, extráelo en otro lugar y copia el contenido.
-3. Abre el sistema. La base se actualiza sola en el primer acceso.
-4. Borra el ZIP del servidor.
+Antes de cualquier actualización, haz una copia de la base de datos (cPanel > "Backup") y de la carpeta `app/config`. Tu configuración, los registros y los backups automáticos se quedan donde están, porque ni el ZIP ni Git los tocan.
 
-El ZIP no contiene `config.php`, así que tu configuración se mantiene.
+**Con el Git de cPanel**
+
+1. En "Git Version Control", haz clic en "Manage" en el repositorio.
+2. En la pestaña "Pull or Deploy", haz clic en "Update from Remote". No hace falta usar "Deploy HEAD Commit".
+3. Abre el sistema. La base de datos se actualiza sola en el primer acceso.
+
+No edites los archivos del sistema en el servidor, o Git puede rechazar la actualización. `app/config/config.php` sí se puede editar.
+
+**Con el ZIP**
+
+1. Sube el ZIP nuevo a la carpeta que contiene `financeiro` (en general `public_html`) y extráelo encima, aceptando reemplazar los archivos. Si renombraste la carpeta, extráelo en otro lugar y copia el contenido.
+2. Abre el sistema. La base de datos se actualiza sola en el primer acceso.
+3. Borra el ZIP del servidor.
+
+**Pasar del ZIP a Git sin perder datos**
+
+1. Haz la copia de la base de datos y de `app/config`, como arriba.
+2. En el Administrador de archivos, mueve la carpeta `financeiro` fuera de `public_html` y cámbiale el nombre a `financeiro-antigo`.
+3. Clona el repositorio en `public_html/financeiro`, la misma dirección de antes, como en [Instalar](#1-instalar). No rellenes el instalador.
+4. Copia de `financeiro-antigo` a la carpeta nueva el archivo `app/config/config.php` y, si existen, las carpetas `app/storage/backups` y `app/storage/logs`.
+5. Abre el sistema y entra con el mismo usuario. Cuando todo esté bien, borra `financeiro-antigo`.
 
 ## 7. Cuando algo sale mal
 
 - **Perdí el celular y los códigos de recuperación.** En el Administrador de archivos, crea el archivo `app/storage/redefinir-2fa.txt` solo con el correo de la cuenta. Entra con tu contraseña: el sistema borra el archivo y pide activar el autenticador de nuevo.
+- **"Arquivos incompletos" (archivos incompletos).** Falta la carpeta `app/vendor`. Con el Git de cPanel, haz clic en "Update from Remote" (desde la versión 0.7.1 viene en el repositorio). Con el ZIP, sube y extrae el archivo completo otra vez.
+- **El instalador aparece en un sistema que ya funcionaba.** Falta el archivo `app/config/config.php`. Cópialo de la carpeta antigua o de tu copia, y no instales de nuevo.
 - **Apareció un código de error.** Busca el código en los archivos de `app/storage/logs`.
 - **El código del autenticador no funciona.** Revisa que el reloj del celular esté en hora automática.

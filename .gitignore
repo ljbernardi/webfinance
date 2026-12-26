@@ -1,4 +1,3 @@
-/app/vendor/
 /app/config/config.php
 /app/storage/*
 !/app/storage/.htaccess
@@ -9,3 +8,4 @@
 *.sql
 *.log
 .env*
+!/app/vendor/**

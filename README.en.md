@@ -23,7 +23,7 @@ Mandatory two-step sign-in, sessions kept on the server, attempt limits, a stric
 
 ## Install
 
-Requirements: PHP 8.4+, MariaDB 12.3.2+ and HTTPS. The source code doesn't include the libraries, so build the ZIP with `tools/build.sh` (needs Composer) and follow the [manual](MANUAL.en.md).
+Requirements: PHP 8.4+, MariaDB 12.3.2+ and HTTPS. The repository already includes the libraries. Install with cPanel Git or with a ZIP (built with `tools/build.sh`), following the [manual](MANUAL.en.md).
 
 ## Develop
 
@@ -43,6 +43,8 @@ tools/build.sh && tests/run.sh
 ```
 
 The tests install the ZIP in two environments (PHP 8.4 with MariaDB 12.3.2 and PHP 8.5 with MariaDB 10.11) and use only made-up data.
+
+The libraries live in `app/vendor`, inside the repository. To update them, change `composer.lock` with Composer, run `tools/bibliotecas.sh` and commit `app/vendor`.
 
 To translate a new text, write it in Portuguese inside `t()` or `h()` and add the line to `app/textos.php`. `tests/idiomas.php` shows what is missing.
 

@@ -23,7 +23,10 @@ You need PHP 8.4 or newer, MariaDB 12.3.2 or newer and HTTPS on your domain. Not
 3. Add the user to the database with "All Privileges".
 4. Write down all three in full, with your account's prefix (for example, `account_finance`).
 
-**Files.** In File Manager, open `public_html`, upload the ZIP and use "Extract". This creates the folder `public_html/financeiro`, which you can rename before installing. Delete the ZIP from the server afterwards.
+**Files.** There are two ways. Pick one.
+
+- **ZIP:** in File Manager, open `public_html`, upload the ZIP and use "Extract". This creates the folder `public_html/financeiro`, which you can rename before installing. Delete the ZIP from the server afterwards.
+- **cPanel Git:** open "Git Version Control" and click "Create". Leave "Clone a Repository" on, enter `https://github.com/ljbernardi/webfinance.git` as the "Clone URL" and `public_html/financeiro` as the "Repository Path". The folder must be empty or not exist yet. This way needs a public repository, because cPanel only clones a private one with a key set up over SSH.
 
 **Installer.** Open `https://yourdomain/financeiro/?idioma=en`, copy the key from `app/storage/chave-instalacao.php` and fill in the form. The installer locks itself when it finishes. The first time you sign in, set up the authenticator app and save the recovery codes.
 
@@ -105,15 +108,34 @@ To save everything at once, with sign-ins and the change log, copy the database 
 
 ## 6. Update
 
-1. Copy the database (cPanel > "Backup") and the `app/config` folder.
-2. Upload the new ZIP to the folder above `financeiro` (usually `public_html`) and extract it over the old files, accepting the replacement. If you renamed the folder, extract it somewhere else and copy the contents.
-3. Open the system. The database updates itself on the first visit.
-4. Delete the ZIP from the server.
+Before any update, copy the database (cPanel > "Backup") and the `app/config` folder. Your settings, logs and automatic backups stay where they are, because neither the ZIP nor Git touches them.
 
-The ZIP doesn't include `config.php`, so your settings stay.
+**With cPanel Git**
+
+1. In "Git Version Control", click "Manage" on the repository.
+2. On the "Pull or Deploy" tab, click "Update from Remote". You don't need "Deploy HEAD Commit".
+3. Open the system. The database updates itself on the first visit.
+
+Don't edit the system's files on the server, or Git may refuse the update. You can edit `app/config/config.php`.
+
+**With the ZIP**
+
+1. Upload the new ZIP to the folder above `financeiro` (usually `public_html`) and extract it over the old files, accepting the replacement. If you renamed the folder, extract it somewhere else and copy the contents.
+2. Open the system. The database updates itself on the first visit.
+3. Delete the ZIP from the server.
+
+**Moving from the ZIP to Git without losing data**
+
+1. Copy the database and `app/config`, as above.
+2. In File Manager, move the `financeiro` folder out of `public_html` and rename it to `financeiro-antigo`.
+3. Clone the repository into `public_html/financeiro`, the same address as before, as in [Install](#1-install). Don't fill in the installer.
+4. Copy `app/config/config.php` from `financeiro-antigo` to the new folder and, if they exist, the folders `app/storage/backups` and `app/storage/logs`.
+5. Open the system and sign in with the same login. Once everything looks right, delete `financeiro-antigo`.
 
 ## 7. When something goes wrong
 
 - **I lost my phone and the recovery codes.** In File Manager, create the file `app/storage/redefinir-2fa.txt` containing only the account's email. Sign in with your password: the system deletes the file and asks you to set up the authenticator again.
+- **"Arquivos incompletos" (incomplete files).** The `app/vendor` folder is missing. With cPanel Git, click "Update from Remote" (from version 0.7.1 on, it comes in the repository). With the ZIP, upload and extract the whole file again.
+- **The installer shows up on a system that was already working.** The file `app/config/config.php` is missing. Copy it from the old folder or from your copy, and don't install again.
 - **An error code appeared.** Look for the code in the files under `app/storage/logs`.
 - **The authenticator code doesn't work.** Check that your phone's clock is set automatically.
