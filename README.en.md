@@ -11,7 +11,8 @@ Money management for a home or a small business, for two or more people at the s
 - Loans you gave or took, and investments.
 - Reports with filters, CSV and PDF export and a summary for the Brazilian income tax (IRPF).
 - Import from a monthly Excel spreadsheet, with preview and undo.
-- Password-protected backup for each space, and restore.
+- Automatic backup for each space (daily, weekly or monthly), manual backup with a password, and restore.
+- Administration panel with the length of the users' session, up to 42 days.
 - Separate spaces, with administrator, editor and viewer roles.
 - Works on phones and can be installed on the home screen (Android and iPhone).
 - Portuguese, English and Spanish, and eight color themes in light or dark, chosen by each person.

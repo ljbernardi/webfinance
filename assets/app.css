@@ -115,6 +115,7 @@ legend{font-weight:650;font-size:1.0625rem;padding:0;margin-bottom:.6rem}
 .pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:1rem;width:100%}
 .filters{display:flex;flex-wrap:wrap;gap:.5rem .75rem;align-items:end;margin-bottom:.9rem;max-width:46rem}
 .filters .field{flex:1 1 9rem;width:auto}
+.save{margin-top:1rem;max-width:24rem}
 .filters label{color:var(--soft);font-size:.8438rem;font-weight:400}
 td select.wide,td input.wide{min-width:11rem}
 .btn{display:inline-flex;align-items:center;justify-content:center;font:inherit;font-weight:600;background:var(--acc);color:var(--acc-ink);border:1px solid var(--acc);border-radius:2px;padding:.4rem .95rem;min-height:2.375rem;text-decoration:none;cursor:pointer}

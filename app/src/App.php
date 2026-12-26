@@ -3,11 +3,11 @@ declare(strict_types=1);
 
 namespace Gf;
 
-use Gf\Controllers\{AccountController, AppController, AssetsController, AuthController, BackupController, ImportController, InstallController, InviteController, LedgerController, RegistryController, ReportController, TabController, ThemeController, WorkspaceController};
+use Gf\Controllers\{AccountController, AdminController, AppController, AssetsController, AuthController, BackupController, ImportController, InstallController, InviteController, LedgerController, RegistryController, ReportController, TabController, ThemeController, WorkspaceController};
 
 final class App
 {
-    public const string VERSION = '0.6.0';
+    public const string VERSION = '0.7.0';
     /** Data desta versão, mostrada no rodapé. */
     public const string RELEASED = '2026-12-26';
 
@@ -38,6 +38,12 @@ final class App
         'idioma.salvar' => ['POST', ThemeController::class, 'saveLanguage', 'user'],
         'aparencia' => ['GET', ThemeController::class, 'show', 'user'],
         'aparencia.salvar' => ['POST', ThemeController::class, 'save', 'user'],
+        'administracao' => ['GET', AdminController::class, 'show', 'user'],
+        'administracao.sessao' => ['POST', AdminController::class, 'session', 'user'],
+        'administracao.backups' => ['POST', AdminController::class, 'backups', 'user'],
+        'administracao.backup-agora' => ['POST', AdminController::class, 'backupNow', 'user'],
+        'administracao.encerrar' => ['POST', AdminController::class, 'endSessions', 'user'],
+        'tarefas' => ['GET', AdminController::class, 'cron', 'public'],
         'inicio' => ['GET', WorkspaceController::class, 'index', 'user'],
         'espaco.criar' => ['POST', WorkspaceController::class, 'create', 'user'],
         'espaco' => ['GET', WorkspaceController::class, 'show', 'user'],
@@ -74,6 +80,8 @@ final class App
         'irpf.pdf' => ['GET', ReportController::class, 'taxPdf', 'user'],
         'backup' => ['GET', BackupController::class, 'show', 'user'],
         'backup.baixar' => ['POST', BackupController::class, 'download', 'user'],
+        'backup.guardado' => ['POST', BackupController::class, 'downloadStored', 'user'],
+        'backup.restaurar-guardado' => ['POST', BackupController::class, 'restoreStored', 'user'],
         'backup.restaurar' => ['POST', BackupController::class, 'restore', 'user'],
         'emprestimos' => ['GET', AssetsController::class, 'loans', 'user'],
         'emprestimo' => ['GET', AssetsController::class, 'loan', 'user'],
@@ -170,6 +178,19 @@ final class App
             return;
         }
         (new $class())->$fn();
+        if ($access === 'user' && $method === 'GET') {
+            self::afterPage();
+        }
+    }
+
+    /** A página já foi entregue, então um erro aqui só vai para o registro. */
+    private static function afterPage(): void
+    {
+        try {
+            AutoBackup::afterPage();
+        } catch (\Throwable $e) {
+            Log::error($e);
+        }
     }
 
     /** @param array<string,scalar> $q */

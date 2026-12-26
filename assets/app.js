@@ -3,6 +3,7 @@ const TEXTS = JSON.parse(document.body.dataset.textos);
 
 // A sessão acaba quando a última aba do sistema fecha. Cada página avisa o servidor quando abre e quando
 // fecha, e cada aba usada no login guarda uma marca. Uma aba nova só entra se outra, ainda aberta, responder.
+// Os usuários continuam conectados depois de fechar (data-fica); para eles, só o aviso de fim da sessão vale.
 (() => {
   const token = document.body.dataset.aba;
   if (token === undefined) return;
@@ -105,6 +106,10 @@ const TEXTS = JSON.parse(document.body.dataset.textos);
   document.addEventListener('visibilitychange', () => { if (!document.hidden && timer !== null) tick(); });
 
   const start = async () => {
+    if ('fica' in document.body.dataset) {
+      watch();
+      return;
+    }
     if (!marked()) {
       document.body.hidden = true;
       if (!await askOthers()) {

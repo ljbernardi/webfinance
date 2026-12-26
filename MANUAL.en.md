@@ -75,16 +75,29 @@ The system needs an internet connection. No screen and no financial data is stor
 
 ## 4. Access and security
 
-- You stay signed in for 8 hours, whether you use the system or not. With 10 minutes left, a notice appears with the button "Renew for 2 hours". It comes back 10 minutes before the end of each renewal, with no limit. Renewing doesn't erase what you are typing.
-- Closing the last tab signs you out. With two tabs open, closing one keeps the other. Going to another site in the same tab also signs you out, after about 30 seconds.
-- On a phone, switching apps doesn't sign you out. Closing the app from the recent apps list does. The iPhone may also close an app left in the background, and then you need to sign in again.
+There are two kinds of session. The **system administrator** is whoever installed it. **Users** are everyone else, including people who only administer a space.
+
+- **Users:** the session lasts the time set in Administration > Users' session (8 hours by default, at most 42 days) and continues after closing the system or the phone app. On a computer that other people use, click "Sign out" when you finish.
+- **System administrator:** the session lasts 8 hours, whether in use or not, and closing the last tab signs you out. With two tabs open, closing one keeps the other. Going to another site in the same tab also signs you out, after about 30 seconds. On a phone, switching apps doesn't sign you out, but closing the app from the recent apps list does. The iPhone may also close an app left in the background.
+- With 10 minutes left in any session, a notice appears with the button "Renew for 2 hours". It comes back 10 minutes before the end of each renewal, with no limit. Renewing doesn't erase what you are typing.
+- If someone loses their phone, the system administrator opens Administration > System users and clicks "End sessions".
 - If the browser crashes or the device suddenly turns off, use Security > "End the other sessions".
 - The browser needs JavaScript turned on.
 - `app/config/config.php` holds the database password and the key that protects the authenticator. Don't publish or send that file. Without it, a copy of the database can't restore the sign-ins.
 
 ## 5. Backup
 
-In the space, open People > Back up (administrators only), choose a password and keep the file outside the hosting. The system reminds you after 30 days without a backup. Each file covers one space: if you use several, download one for each.
+**Automatic.** The system administrator opens Administration > Automatic backup and chooses the frequency for each space: off, every day, every week (default) or every month. The system keeps the 10 most recent ones for each space, and you can change that number (1 to 60).
+
+The backup is made on the first visit after it is due. If no one signs in, nothing happens. To make it even without visits, schedule it in cPanel:
+
+1. In Administration > Scheduling in cPanel, click "Copy command".
+2. In cPanel, open "Cron Jobs" and choose "Once Per Day".
+3. Paste the command and save. The next day, the panel shows when the schedule ran.
+
+The files are in `app/storage/backups`, closed to the web, and have no password. The space's administrator downloads or restores them in People > Back up. They are on the same hosting as the system, so they don't protect you from losing the hosting account: download one from time to time and keep it somewhere else.
+
+**Manual.** In the space, open People > Back up (administrators only), choose a password and keep the file outside the hosting. Each file covers one space: if you use several, download one for each. The system reminds you after 30 days without any backup, automatic ones included.
 
 To restore, open Spaces > "Restore a backup" and upload the file. It becomes a new space, and nothing that exists changes. Invite the other people again. It also works on another installation.
 

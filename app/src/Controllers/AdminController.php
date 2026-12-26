@@ -1,0 +1,129 @@
+<?php
+declare(strict_types=1);
+
+namespace Gf\Controllers;
+
+use Gf\{App, Audit, Auth, AutoBackup, Db, HttpError, RateLimit, Request, Session, Settings, UserError, View};
+
+/** Painel de quem instalou o sistema. Ele não dá acesso ao conteúdo dos espaços dos outros. */
+final class AdminController
+{
+    private static function admin(): array
+    {
+        $u = Auth::user();
+        return $u['admin'] ? $u : throw HttpError::notFound();
+    }
+
+    public function show(): void
+    {
+        self::admin();
+        View::show('admin', t('Administração'), [
+            'hours' => Settings::sessionHours(), 'keep' => Settings::keep(),
+            'spaces' => Db::all('SELECT id, name, backup_every, backup_at, backup_failed, (SELECT COUNT(*) FROM gf_backups b WHERE b.workspace_id = w.id) AS n,
+                (SELECT COALESCE(SUM(bytes), 0) FROM gf_backups b WHERE b.workspace_id = w.id) AS bytes FROM gf_workspaces w ORDER BY name, id'),
+            'users' => Db::all('SELECT id, name, email, admin, (SELECT COUNT(*) FROM gf_sessions WHERE user_id = u.id AND ' . Session::LIVE . ') AS sessions FROM gf_users u ORDER BY name, id'),
+            'cron' => 'curl -fsS "' . App::fullUrl('tarefas', ['chave' => AutoBackup::key()]) . '"', 'cronAt' => Settings::get('agendamento_em'),
+        ]);
+    }
+
+    /** @param callable():string $fn devolve a mensagem de sucesso */
+    private function act(callable $fn): void
+    {
+        try {
+            Session::flash('ok', $fn());
+        } catch (UserError $e) {
+            Session::flash('erro', $e->getMessage());
+        }
+        App::redirect('administracao');
+    }
+
+    public function session(): void
+    {
+        $u = self::admin();
+        $this->act(static function () use ($u): string {
+            $unit = Request::text('unidade') === 'dias' ? 24 : 1;
+            $hours = Request::int('tempo') * $unit;
+            if ($hours < 1 || $hours > Settings::SESSION_MAX) {
+                throw new UserError('A duração da sessão precisa ser de 1 hora a 42 dias.');
+            }
+            Settings::set('sessao_horas', (string) $hours);
+            Session::shorten($hours);
+            Audit::log('sistema.sessao', $u, null, $unit === 24 ? t('{n} dias', ['n' => $hours / 24]) : t('{n} horas', ['n' => $hours]));
+            return t('Duração da sessão salva.');
+        });
+    }
+
+    public function backups(): void
+    {
+        $u = self::admin();
+        $this->act(static function () use ($u): string {
+            $keep = Request::int('guardar');
+            if ($keep < 1 || $keep > Settings::KEEP_MAX) {
+                throw new UserError('Guarde de 1 a 60 backups por espaço.');
+            }
+            $want = is_array($_POST['cada'] ?? null) ? $_POST['cada'] : [];
+            Db::tx(static function () use ($u, $want, $keep): void {
+                Settings::set('backups_guardados', (string) $keep);
+                foreach (Db::all('SELECT id, backup_every FROM gf_workspaces') as $w) {
+                    $new = $want[$w['id']] ?? $w['backup_every'];
+                    if (!is_string($new) || !isset(AutoBackup::EVERY[$new])) {
+                        throw new UserError('Escolha uma das frequências da lista.');
+                    }
+                    if ($new !== $w['backup_every']) {
+                        // Zera a espera, para a nova frequência valer logo.
+                        Db::run('UPDATE gf_workspaces SET backup_every = ?, backup_tried_at = NULL WHERE id = ?', [$new, $w['id']]);
+                        Audit::log('backup.frequencia', $u, $w['id'], t(AutoBackup::EVERY[$new]));
+                    }
+                }
+            });
+            foreach (Db::all('SELECT DISTINCT workspace_id FROM gf_backups') as $b) {
+                AutoBackup::trim($b['workspace_id']);
+            }
+            return t('Backup automático salvo.');
+        });
+    }
+
+    public function backupNow(): void
+    {
+        $u = self::admin();
+        RateLimit::hit('backup-todos:' . $u['id'], 10, 3600);
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(180);
+        }
+        $this->act(static function (): string {
+            [$ok, $failed] = AutoBackup::runAll();
+            if ($failed) {
+                throw new UserError('{n} backups falharam. Veja se há espaço livre na hospedagem e o motivo em app/storage/logs.', ['n' => $failed]);
+            }
+            return $ok ? t('Backups feitos: {n}.', ['n' => $ok]) : t('Nenhum espaço tem lançamentos para copiar.');
+        });
+    }
+
+    /** Para aparelho perdido: a pessoa precisa entrar de novo em todos. */
+    public function endSessions(): void
+    {
+        $u = self::admin();
+        $this->act(static function () use ($u): string {
+            $p = Auth::find(Request::int('user')) ?? throw HttpError::notFound();
+            Session::endAll($p['id'], Session::idHash());
+            Audit::log('login.encerrados_por_admin', $u, null, $p['name']);
+            return t('Os acessos de {pessoa} foram encerrados.', ['pessoa' => $p['name']]);
+        });
+    }
+
+    /** Endereço chamado pelo agendamento do cPanel. */
+    public function cron(): void
+    {
+        RateLimit::hit('tarefas:' . Request::ip(), 60, 3600);
+        if (!hash_equals(AutoBackup::key(), Request::query('chave'))) {
+            throw HttpError::notFound();
+        }
+        header('Content-Type: text/plain; charset=utf-8');
+        ignore_user_abort(true);
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(300);
+        }
+        Settings::set('agendamento_em', gmdate('Y-m-d H:i:s'));
+        AutoBackup::runDue(100);
+    }
+}

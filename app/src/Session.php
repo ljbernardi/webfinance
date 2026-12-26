@@ -6,7 +6,11 @@ namespace Gf;
 /** Sessão guardada no banco: o cookie leva um token aleatório, e o banco só conhece o resumo dele. */
 final class Session
 {
-    /** 8 horas a partir do login, com ou sem uso. Perto do fim, cada renovação soma 2 horas. */
+    /**
+     * O administrador do sistema tem 8 horas a partir do login, com ou sem uso, e sai ao fechar a última aba.
+     * Os usuários têm o prazo definido no painel e continuam conectados depois de fechar. Perto do fim, cada
+     * renovação soma 2 horas.
+     */
     private const int TTL = 28800;
     private const int RENEWAL = 7200;
     /** O aviso aparece faltando 10 minutos. O servidor aceita renovar um pouco antes, por causa de relógios diferentes. */
@@ -15,12 +19,12 @@ final class Session
     private const int PENDING = 900;
 
     /**
-     * Condição SQL de sessão válida: dentro do prazo e com alguma página aberta. A folga de 30 segundos
+     * Condição SQL de sessão válida: dentro do prazo e, para quem sai ao fechar, com alguma página aberta. A folga de 30 segundos
      * cobre a troca de página, em que a antiga fecha antes de a nova avisar que abriu. Sem JavaScript não
      * há registro de páginas, e vale só o prazo.
      */
-    public const string LIVE = 'expires_at > UTC_TIMESTAMP() AND COALESCE((SELECT MAX(COALESCE(p.closed_at, UTC_TIMESTAMP()))
-        FROM gf_session_pages p WHERE p.session_id = gf_sessions.id_hash), UTC_TIMESTAMP()) >= UTC_TIMESTAMP() - INTERVAL 30 SECOND';
+    public const string LIVE = 'expires_at > UTC_TIMESTAMP() AND (stays = 1 OR COALESCE((SELECT MAX(COALESCE(p.closed_at, UTC_TIMESTAMP()))
+        FROM gf_session_pages p WHERE p.session_id = gf_sessions.id_hash), UTC_TIMESTAMP()) >= UTC_TIMESTAMP() - INTERVAL 30 SECOND)';
 
     /** @var array<string,mixed>|null */
     private static ?array $row = null;
@@ -73,12 +77,14 @@ final class Session
     private static function create(?int $userId, ?int $pendingId): void
     {
         $token = Crypto::token();
-        $ttl = $userId !== null ? self::TTL : self::PENDING;
-        self::$row = ['id_hash' => self::hash($token), 'user_id' => $userId, 'pending_user_id' => $pendingId, 'seconds_left' => $ttl];
+        $stays = $userId !== null && !Auth::find($userId)['admin'];
+        $ttl = $stays ? Settings::sessionHours() * 3600 : ($userId !== null ? self::TTL : self::PENDING);
+        self::$row = ['id_hash' => self::hash($token), 'user_id' => $userId, 'pending_user_id' => $pendingId, 'seconds_left' => $ttl, 'stays' => (int) $stays];
         Db::run(
-            'INSERT INTO gf_sessions VALUES (?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(), UTC_TIMESTAMP(), UTC_TIMESTAMP() + INTERVAL ? SECOND)',
+            'INSERT INTO gf_sessions (id_hash, user_id, pending_user_id, data, ip, agent, stays, created_at, seen_at, expires_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP(), UTC_TIMESTAMP(), UTC_TIMESTAMP() + INTERVAL ? SECOND)',
             [self::$row['id_hash'], $userId, $pendingId, '{}', Request::ip(),
-                mb_substr(mb_scrub($_SERVER['HTTP_USER_AGENT'] ?? '', 'UTF-8'), 0, 200), $ttl]
+                mb_substr(mb_scrub($_SERVER['HTTP_USER_AGENT'] ?? '', 'UTF-8'), 0, 200), (int) $stays, $ttl]
         );
         self::sendCookie($token);
     }
@@ -86,7 +92,8 @@ final class Session
     private static function sendCookie(string $token): void
     {
         setcookie(self::cookie(), $token, [
-            'expires' => $token === '' ? 1 : 0,
+            // Sem data, o navegador apaga o cookie ao fechar.
+            'expires' => $token === '' ? 1 : (self::stays() ? time() + self::secondsLeft() : 0),
             'path' => Request::basePath(),
             'secure' => str_starts_with((string) Config::get('base_url'), 'https://'),
             'httponly' => true,
@@ -156,6 +163,18 @@ final class Session
         return self::userId() !== null ? (self::$data['csrf'] ?? '') : '';
     }
 
+    /** Continua conectado depois de fechar a última aba? */
+    public static function stays(): bool
+    {
+        return (bool) (self::$row['stays'] ?? false);
+    }
+
+    /** Um prazo menor vale também para quem já está conectado. */
+    public static function shorten(int $hours): void
+    {
+        Db::run('UPDATE gf_sessions SET expires_at = LEAST(expires_at, created_at + INTERVAL ? HOUR) WHERE stays = 1', [$hours]);
+    }
+
     public static function secondsLeft(): int
     {
         return (int) (self::$row['seconds_left'] ?? 0);
@@ -170,6 +189,9 @@ final class Session
             [self::RENEWAL, self::idHash(), self::RENEW_WINDOW]
         );
         self::$row['seconds_left'] = Db::value('SELECT TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), expires_at) FROM gf_sessions WHERE id_hash = ?', [self::idHash()]);
+        if (self::stays()) {
+            self::sendCookie($_COOKIE[self::cookie()]);
+        }
     }
 
     /** Os avisos podem chegar fora de ordem: uma página que já fechou não volta a abrir. */

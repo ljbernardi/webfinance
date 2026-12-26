@@ -35,10 +35,10 @@ final class Backup
         return Db::value("SELECT MAX(created_at) FROM gf_audit WHERE workspace_id = ? AND action IN ('backup.baixado', 'backup.restaurado')", [$ws]);
     }
 
-    /** Há lançamentos feitos há mais de 30 dias e nenhum backup nesse tempo. */
+    /** Há lançamentos feitos há mais de 30 dias e, nesse tempo, nenhum backup, nem automático. */
     public static function overdue(int $ws): bool
     {
-        $last = self::last($ws);
+        $last = max((string) self::last($ws), (string) Db::value('SELECT backup_at FROM gf_workspaces WHERE id = ?', [$ws])) ?: null;
         return ($last === null || $last < gmdate('Y-m-d H:i:s', time() - 30 * 86400))
             && (bool) Db::value('SELECT 1 FROM gf_entries WHERE workspace_id = ? AND created_at < UTC_TIMESTAMP() - INTERVAL 30 DAY LIMIT 1', [$ws]);
     }

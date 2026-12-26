@@ -11,7 +11,8 @@ Controle de finanças de casa ou de um pequeno negócio, para duas ou mais pesso
 - Empréstimos tomados e fornecidos, e investimentos.
 - Relatórios com filtros, exportação em CSV e PDF e resumo para o IRPF.
 - Importação de planilha mensal do Excel, com prévia e opção de desfazer.
-- Backup por espaço, com senha, e restauração.
+- Backup automático por espaço (diário, semanal ou mensal), backup manual com senha e restauração.
+- Painel de administração com a duração da sessão dos usuários, até 42 dias.
 - Espaços separados, com papéis de administrador, editor e leitor.
 - Funciona no celular e pode ser instalado na tela inicial (Android e iPhone).
 - Português, inglês e espanhol, e oito temas de cor em claro ou escuro, escolhidos por cada pessoa.

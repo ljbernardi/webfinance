@@ -27,7 +27,7 @@ $texts = array_map(t(...), ['ended' => 'Sessão encerrada', 'ending' => 'Sessão
 <link rel="stylesheet" href="<?= asset('escuro.css') ?>" id="escuro" media="<?= ['auto' => '(prefers-color-scheme: dark)', 'claro' => 'not all', 'escuro' => 'all'][$mode] ?>">
 <script src="<?= asset('app.js') ?>" defer></script>
 </head>
-<body<?= $user ? ($place ? ' class="placed"' : '') : ' class="door"' ?> data-textos="<?= e(json_encode($texts, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)) ?>"<?= $tab === null ? '' : ' data-aba="' . e($tab) . '"' ?><?php if ($tab): ?> data-resta="<?= e(Session::secondsLeft()) ?>" data-aviso="<?= e(Session::WARNING) ?>"<?php endif ?>>
+<body<?= $user ? ($place ? ' class="placed"' : '') : ' class="door"' ?> data-textos="<?= e(json_encode($texts, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)) ?>"<?= $tab === null ? '' : ' data-aba="' . e($tab) . '"' ?><?php if ($tab): ?> data-resta="<?= e(Session::secondsLeft()) ?>" data-aviso="<?= e(Session::WARNING) ?>"<?= Session::stays() ? ' data-fica' : '' ?><?php endif ?>>
 <a class="skip" href="#conteudo"><?= h('Ir para o conteúdo') ?></a>
 <?php if ($user): ?>
 <header class="side">
@@ -41,7 +41,7 @@ $texts = array_map(t(...), ['ended' => 'Sessão encerrada', 'ending' => 'Sessão
   </nav>
   <?php endif ?>
   <nav class="me" aria-label="<?= h('Sua conta') ?>"><p><?= e($user['name']) ?></p><ul>
-    <?php foreach (['inicio' => 'Espaços', 'aparencia' => 'Aparência e idioma', 'seguranca' => 'Segurança'] as $r => $n): ?><li><a href="<?= u($r) ?>"<?= $r === $route ? ' aria-current="page"' : '' ?>><?= h($n) ?></a></li><?php endforeach ?>
+    <?php foreach (['inicio' => 'Espaços', 'aparencia' => 'Aparência e idioma', 'seguranca' => 'Segurança'] + ($user['admin'] ? ['administracao' => 'Administração'] : []) as $r => $n): ?><li><a href="<?= u($r) ?>"<?= $r === $route ? ' aria-current="page"' : '' ?>><?= h($n) ?></a></li><?php endforeach ?>
     <li><form method="post" action="<?= u('sair') ?>"><?= csrf() ?><button><?= h('Sair') ?></button></form></li></ul>
   </nav>
   </div>

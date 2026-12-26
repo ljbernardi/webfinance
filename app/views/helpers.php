@@ -44,6 +44,12 @@ function when(string $utc): string
     return Lang::date($d->format('Y-m-d')) . $d->format(' H:i');
 }
 
+/** Tamanho de arquivo. */
+function size(int $bytes): string
+{
+    return $bytes < 1_000_000 ? Lang::number(max(1, (int) round($bytes / 1000))) . ' KB' : Lang::number($bytes / 1_000_000, 1) . ' MB';
+}
+
 /** Campo de formulário com rótulo e dica, que são traduzidos aqui. Senhas nunca voltam preenchidas. */
 function field(string $name, string $label, string $type = 'text', string $attrs = 'required', string $hint = '', string $value = ''): string
 {
@@ -165,6 +171,8 @@ const ACTION_NAMES = [
     'login.senha_errada' => 'Senha errada',
     'login.codigo_errado' => 'Código errado',
     'login.codigo_de_recuperacao' => 'Entrou com código de recuperação',
+    'login.encerrados_por_admin' => 'Encerrou os acessos de outra pessoa',
+    'sistema.sessao' => 'Mudou a duração da sessão',
     'login.outros_encerrados' => 'Encerrou os outros acessos',
     '2fa.ativada' => 'Ativou a verificação em duas etapas',
     '2fa.novos_codigos' => 'Gerou novos códigos de recuperação',
@@ -192,6 +200,7 @@ const ACTION_NAMES = [
     'importacao.feita' => 'Importou planilha',
     'importacao.desfeita' => 'Desfez importação',
     'backup.baixado' => 'Baixou backup',
+    'backup.frequencia' => 'Mudou o backup automático',
     'backup.restaurado' => 'Restaurou backup',
     'fixa.criada' => 'Criou conta fixa',
     'fixa.alterada' => 'Alterou conta fixa',

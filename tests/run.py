@@ -502,10 +502,11 @@ ana.get('index.php?r=emprestimos&e=1'); z1=re.findall(r'R\$ [\d.,]+',ana.t); ana
 ok('só quem restaurou entra no espaço novo',sql(f'select user_id,role from gf_members where workspace_id={rw}')==f'{uid[A]}\tadmin'); edu.req('GET',f'index.php?r=mes&e={rw}'); ok('editor do original não entra no restaurado',edu.st==404)
 m=rest(xav,forge(lambda d_:None)); ok('quem não divide espaço não descobre pessoas pelo e-mail',m and sql(f'select count(*) from gf_entries where workspace_id={m.group(1)} and person_id is not null')=='0')
 rest(ana,forge(lambda d_:(d_.update(name='<img src=x>'),E0(d_).update(description='<img src=y>')))); ana.get('index.php'); ok('nome vindo do backup aparece como texto','<img src=x' not in ana.t and '&lt;img src=x' in ana.t)
-sql("update gf_entries set created_at=created_at - interval 40 day where workspace_id=1; update gf_audit set created_at=created_at - interval 40 day where action like 'backup.%'"); ana.get('index.php?r=mes&e=1'); t1='não tem backup' in ana.t; edu.get('index.php?r=mes&e=1'); ok('lembrete de backup só para administrador',t1 and 'não tem backup' not in edu.t)
+sql("update gf_entries set created_at=created_at - interval 40 day where workspace_id=1; update gf_audit set created_at=created_at - interval 40 day where action like 'backup.%'; update gf_workspaces set backup_every='nao',backup_at=null where id=1"); ana.get('index.php?r=mes&e=1'); t1='não tem backup' in ana.t; edu.get('index.php?r=mes&e=1'); ok('lembrete de backup só para administrador',t1 and 'não tem backup' not in edu.t)
 unlock()
 # ---------- duração da sessão e fechamento da aba
 P=lambda k:k*32
+sql(f"update gf_users set admin=1 where id={uid[L]}")  # estas regras valem para quem administra o sistema
 def tab(cl,what,p,tok=None): return cl.req('POST','index.php?r=pagina.'+what,{'_csrf':cl.csrf() if tok is None else tok,'pagina':p})
 def ago(sec,cl): sql(f"update gf_session_pages set closed_at=closed_at-interval {sec} second where session_id='{hashlib.sha256(cl.ck['gf_sessao'].encode()).hexdigest()}'")
 def alive(cl): z=C();z.ck=dict(cl.ck);return z.get('index.php?r=inicio',False).st==200
@@ -542,6 +543,56 @@ tab(s1,'fechar',P('b'),T1);ok('trocar de página não desconecta',alive(s1));tab
 tab(s1,'fechar',P('d'),T1);tab(s1,'abrir',P('d'),T1);tab(s1,'fechar',P('c'),T1);ago(60,s1)
 ok('avisos fora de ordem não prendem a sessão; última aba fechada desconecta',not alive(s1))
 ok('sessão encerrada não volta com novo aviso',tab(s1,'abrir',P('e'),T1).st==403 and not alive(s1))
+sql(f"update gf_users set admin=0 where id={uid[L]}"); unlock()
+# ---------- painel de administração
+AD='index.php?r=administracao'; ok('quem instalou administra o sistema',sql('select id from gf_users where admin=1')==str(uid[A])); full_=lambda em:(unlock(),full(em))[1]
+ana.get(AD); ok('painel abre para quem instalou','Sessão dos usuários' in ana.t and AD.replace('&','&amp;') in ana.t)
+for who,cl in(('editor',edu),('leitor',lia),('administrador de outro espaço',xav)):
+    cl.get('index.php?r=inicio'); tk_=cl.csrf(); ok(f'{who} não vê o painel','administracao' not in cl.t and cl.req('GET',AD).st==404)
+    for rt,f in(('sessao',{'tempo':'9','unidade':'dias'}),('backups',{'guardar':'1'}),('backup-agora',{}),('encerrar',{'user':uid[A]})): ok(f'{who} não pode administracao.{rt}',cl.req('POST','index.php?r=administracao.'+rt,{**f,'_csrf':tk_}).st==404)
+ok('painel exige o código do formulário',ana.req('POST','index.php?r=administracao.sessao',{'tempo':'9','unidade':'dias','_csrf':'x'}).st==403 and sql('select count(*) from gf_settings')=='0')
+H=lambda cl:hashlib.sha256(cl.ck['gf_sessao'].encode()).hexdigest(); ttl=lambda cl:int(sql(f"select timestampdiff(second,created_at,expires_at) from gf_sessions where id_hash='{H(cl)}'")); age=lambda cl:re.search(r'expires=([^;]+)',next((x for x in cl.set if 'gf_sessao' in x),''),re.I)
+u1=login1(L); fresh(L); u1.post('codigo.enviar',{'code':totp(SEC[L])},follow=False); ck_=age(u1); u1.get('index.php?r=inicio')
+ok('usuário: 8 horas de padrão, sem sair ao fechar',ttl(u1)==28800 and 'data-fica' in u1.t and ck_,(ttl(u1),u1.set)); ok('administrador continua com a regra de fechar','data-fica' not in ana.get(AD).t)
+tk_=u1.csrf(); tab(u1,'abrir',P('a'),tk_); tab(u1,'fechar',P('a'),tk_); ago(3600,u1); ok('usuário continua conectado depois de fechar tudo',alive(u1))
+for bad in({'tempo':'43','unidade':'dias'},{'tempo':'1009','unidade':'horas'},{'tempo':'0','unidade':'dias'},{'tempo':'-1','unidade':'horas'},{'tempo':'x','unidade':'dias'},{}): ana.post('administracao.sessao',bad,AD); ok(f'recusa duração {bad}','1 hora a 42 dias' in ana.t and sql('select count(*) from gf_settings')=='0')
+ana.post('administracao.sessao',{'tempo':'42','unidade':'dias'},AD); ok('aceita 42 dias','Duração da sessão salva' in ana.t and ttl(u1)==28800); u2=full_(L); ok('novo login do usuário vale 42 dias',ttl(u2)==42*86400,ttl(u2))
+sql(f"update gf_sessions set created_at=created_at-interval 41 day,seen_at=seen_at-interval 41 day,expires_at=expires_at-interval 41 day where id_hash='{H(u2)}'"); ok('41 dias depois ainda está conectado',alive(u2))
+a2=full_(A); ok('administrador continua com 8 horas',ttl(a2)==28800 and sql(f"select stays from gf_sessions where id_hash='{H(a2)}'")=='0')
+ana.post('administracao.sessao',{'tempo':'10','unidade':'dias'},AD); ok('prazo menor derruba quem passou dele',not alive(u2) and alive(u1)); u2=full_(L)
+u2.get('index.php?r=inicio'); sql(f"update gf_sessions set expires_at=utc_timestamp()+interval 300 second where id_hash='{H(u2)}'"); u2.post('sessao.renovar',{},follow=False); ok('renovar estica também o cookie do usuário',7480<=json.loads(u2.t)['resta']<=7500 and age(u2),u2.set)
+ana.post('administracao.encerrar',{'user':uid[L]},AD); ok('administrador encerra os acessos de um usuário','foram encerrados' in ana.t and not alive(u1) and not alive(u2) and alive(ana)); lia=full_(L)
+# ---------- backup automático
+SB=ROOT+'app/storage/backups/'; files=lambda w:[f for f in sh(PHP,'ls',SB).stdout.split() if f.startswith(f'espaco-{w}-')]; nb=lambda w:int(sql(f'select count(*) from gf_backups where workspace_id={w}'))
+ok('padrão é semanal, e o primeiro acesso já faz',sql("select column_default from information_schema.columns where table_name='gf_workspaces' and column_name='backup_every'").strip("'")=='semana' and nb(xw)<=1)
+c=C().req('GET','index.php?r=tarefas'); d=C().req('GET','index.php?r=tarefas&chave='+'0'*40); ok('agendamento exige a chave',c.st==404 and d.st==404)
+ana.get(AD); url=html.unescape(re.search(r'<code id="cron"[^>]*>curl -fsS (.*?)</code>',ana.t).group(1)).strip('"'); CR='index.php'+url.split('index.php')[1]; ok('painel mostra o comando do agendamento',url.startswith('https://exemplo.test/financeiro/') and 'ainda não rodou' in ana.t,url)
+sql("delete from gf_backups; update gf_workspaces set backup_every='nao',backup_at=null,backup_tried_at=null"); c=C().req('GET',CR); ok('desligado não faz nada',c.st==200 and c.t=='' and sql('select count(*) from gf_backups')=='0'); ana.get(AD); ok('painel mostra que o agendamento rodou','Última execução do agendamento' in ana.t)
+def every(w,k): ana.post('administracao.backups',{f'cada[{w}]':k,'guardar':'3'},AD); return ana
+ok('salva a frequência do espaço','Backup automático salvo' in every(1,'dia').t and sql('select backup_every from gf_workspaces where id=1')=='dia' and sql("select count(*) from gf_audit where workspace_id=1 and action='backup.frequencia'")=='1')
+ok('recusa frequência fora da lista','frequências da lista' in every(1,'hora').t and sql('select backup_every from gf_workspaces where id=1')=='dia')
+for g in('0','61','x'): ana.post('administracao.backups',{'guardar':g},AD); ok('recusa guardar '+g,'de 1 a 60' in ana.t)
+C().req('GET',CR); time.sleep(.5); ok('backup diário é feito uma vez',nb(1)==1 and (C().req('GET',CR),nb(1))[1]==1,nb(1))
+def due(w,k,days,exp):
+    sql(f"update gf_workspaces set backup_every='{k}',backup_tried_at=null,backup_at=convert_tz(concat(date(convert_tz(utc_timestamp(),'+00:00','-03:00'))-interval {days} day,' 23:30:00'),'-03:00','+00:00') where id={w}"); n0=sql(f'select max(id) from gf_backups where workspace_id={w}'); C().req('GET',CR); time.sleep(.2)
+    ok(f'{k}: {days} dias depois {"faz" if exp else "não faz"}',(sql(f'select max(id) from gf_backups where workspace_id={w}')!=n0)==exp)
+due(1,'dia',1,True); due(1,'semana',6,False); due(1,'semana',7,True); due(1,'mes',0,False); due(1,'mes',32,True)
+ok('guarda só o limite e apaga o arquivo antigo',nb(1)==3 and len([f for f in files(1)])>=3 and all(sh(PHP,'ls',SB+f).returncode==0 for f in sql('select file from gf_backups where workspace_id=1').split()),(nb(1),files(1)))
+f1=sql('select file from gf_backups where workspace_id=1 order by id desc limit 1'); ok('nome sorteado e arquivo privado',re.fullmatch(r'espaco-1-[\d-]{15}-[0-9a-f]{32}\.gfbackup',f1) and sh(PHP,'stat','-c','%a',SB+f1).stdout.strip()=='600',f1)
+if KIND=='apache': c=C().req('GET','app/storage/backups/'+f1); ok('arquivo de backup não abre pela web',c.st in(403,404) and 'GERENCIADOR' not in c.t,c.st)
+sql("update gf_workspaces set backup_every='dia',backup_at=null,backup_tried_at=null where id=1"); n0=sql('select max(id) from gf_backups'); time.sleep(.2)
+with ThreadPoolExecutor(8) as p: list(p.map(lambda _:C().req('GET',CR).st,range(8)))
+time.sleep(1); ok('execuções ao mesmo tempo não repetem o backup',sql(f'select count(*) from gf_backups where id>{n0} and workspace_id=1')=='1')
+sql("update gf_workspaces set backup_at=null,backup_tried_at=null where id=1"); n0=sql('select max(id) from gf_backups'); ana.get('index.php?r=mes&e=1'); time.sleep(1.5); ok('sem agendamento, um acesso faz o backup vencido',ana.st==200 and sql(f'select count(*) from gf_backups where id>{n0} and workspace_id=1')=='1')
+BK='index.php?r=backup&e=1'; ana.get(BK); bid=sql('select max(id) from gf_backups where workspace_id=1'); ok('espaço lista os automáticos','Backups automáticos' in ana.t and ana.t.count('r=backup.guardado')==3 and 'Todo dia' in ana.t)
+b1=ana.post('backup.guardado',{'e':'1','id':bid},BK,follow=False); ok('baixa o automático','attachment' in (b1.h['Content-Disposition'] or '') and b1.t.startswith('GERENCIADOR-FINANCEIRO-BACKUP'))
+other=sql(f"select max(id) from gf_backups"); ana.csrf(BK); ana.req('POST','index.php?r=backup.guardado',{'e':rw,'id':bid,'_csrf':ana.csrf()}); ok('backup de um espaço não sai por outro',ana.st==404)
+for who,cl in(('editor',edu),('leitor',lia)): cl.get('index.php?r=inicio'); ok(f'{who} não baixa nem restaura automático',{cl.req('POST','index.php?r='+x,{'e':'1','id':bid,'_csrf':tk_}).st for tk_ in[cl.csrf()] for x in('backup.guardado','backup.restaurar-guardado')}=={403})
+xav.get('index.php?r=inicio'); ok('quem não é do espaço não alcança o backup',xav.req('POST','index.php?r=backup.guardado',{'e':'1','id':bid,'_csrf':xav.csrf()}).st==404)
+unlock(); n0=int(sql('select max(id) from gf_workspaces')); ana.post('backup.restaurar-guardado',{'e':'1','id':bid},BK); nw=sql('select max(id) from gf_workspaces'); ok('restaura o automático em um espaço novo','restaurado e conferido' in ana.t and int(nw)==n0+1 and fig(ana,MES,1)==fig(ana,MES,nw))
+ana.post('administracao.backup-agora',{},AD); ok('fazer agora copia todos os espaços com lançamentos','Backups feitos: '+sql('select count(distinct workspace_id) from gf_entries')+'.' in ana.t,re.findall(r'role="(?:alert|status)">([^<]+)',ana.t))
+sh(PHP,'sh','-c',f'mv {SB} {ROOT}app/storage/bk2; touch {ROOT}app/storage/backups; chown root {ROOT}app/storage/backups'); ana.post('administracao.backup-agora',{},AD); ok('falha de gravação aparece no painel','falharam' in ana.t and 'última tentativa falhou' in ana.t and sql('select min(backup_failed) from gf_workspaces where id=1')=='1'); ana.get(BK); ok('falha aparece no espaço','último backup automático falhou' in ana.t)
+sh(PHP,'sh','-c',f'rm {ROOT}app/storage/backups; mv {ROOT}app/storage/bk2 {ROOT}app/storage/backups; rm -f {ROOT}app/storage/logs/erros-*.php'); ana.post('administracao.backup-agora',{},AD); ok('volta a funcionar e limpa o aviso','Backups feitos' in ana.t and 'última tentativa falhou' not in ana.t); unlock()
 # ---------- aparência
 unlock(); look=lambda t:(re.search(r'<html[^>]*data-tema="(\w+)"',t).group(1),re.search(r'id="escuro" media="([^"]+)"',t).group(1)); AP='index.php?r=aparencia'
 ok('tema inicial segue o aparelho',look(ana.get(AP).t)==('tinta','(prefers-color-scheme: dark)'),ana.t[:900])
@@ -566,7 +617,7 @@ ana.get('index.php?r=relatorios&e=1&periodo=mes&mes=2025-03'); vals=lambda t:re.
 ana.post('idioma.salvar',{'idioma':'en'},LG); ok('troca para inglês',tag(ana)=='en' and 'Language saved.' in ana.t); edu.get('index.php?r=aparencia'); ok('o idioma é de cada pessoa',tag(edu)=='pt-BR')
 ana.get('index.php?r=relatorios&e=1&periodo=mes&mes=2025-03'); sw=lambda v:v.translate(str.maketrans('.,',',.')); ok('mesmos valores no formato inglês',vpt and [sw(v) for v in vpt]==vals(ana.t),(vpt[:5],vals(ana.t)[:5])); ok('mês em inglês','March 2025' in ana.t)
 cen=csv(ana); rows=lambda t:len(t.strip().splitlines()); ok('CSV em inglês usa vírgula e ponto decimal',rows(cpt)==rows(cen)>1 and cen.lstrip('\ufeff').splitlines()[0].count(',')>=5 and re.search(r'2025-03-\d\d',cen),cen[:300])
-for r in('mes','lancamento.novo','contas','cartoes','emprestimos','investimentos','fixas','categorias','relatorios','irpf','backup'):
+for r in('mes','lancamento.novo','contas','cartoes','emprestimos','investimentos','fixas','categorias','relatorios','irpf','backup','administracao'):
     ana.get(f'index.php?r={r}&e=1'); body=re.sub(r'<option.*?</option>|<td.*?</td>|<li>.*?</li>|<[^>]+>',' ',ana.t.split('<main')[1].split('</main>')[0],flags=re.S); ok('tela em inglês sem sobra: '+r,ana.st==200 and not re.search(r'\b(Salvar|Editar|Valor|Conta|Cartão|Nenhum\w*|Lançamento\w*|Despesas?|Receitas?|Data|Nome|Tipo)\b',body),body[:500])
 ana.post('idioma.salvar',{'idioma':'es'},LG); ok('troca para espanhol',tag(ana)=='es' and 'Idioma guardado.' in ana.t); ana.get('index.php?r=mes&e=1&mes=2025-03'); ok('mês em espanhol','arzo de 2025' in ana.t and 'Movimientos' in ana.t)
 MAIL.clear(); d=C(); d.get('index.php?r=esqueci&idioma=es'); d.post('esqueci.enviar',{'email':'nada@exemplo.test'}); ok('mensagem da recuperação no idioma','Si existe una cuenta' in d.t,d.t)

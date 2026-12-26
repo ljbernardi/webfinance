@@ -119,6 +119,7 @@ final class InstallController
             Migrator::migrate();
             Db::tx(static function () use ($name, $email, $space, $kind): void {
                 $id = Auth::create($name, $email, Request::raw('password'));
+                Db::run('UPDATE gf_users SET admin = 1 WHERE id = ?', [$id]);
                 $user = Auth::find($id);
                 Audit::log('sistema.instalado', $user);
                 Workspaces::create($space, $kind, $user);

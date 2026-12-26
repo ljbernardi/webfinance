@@ -75,16 +75,29 @@ O sistema precisa de internet. Nenhuma tela e nenhum dado financeiro ficam guard
 
 ## 4. Acesso e segurança
 
-- O login vale por 8 horas, com ou sem uso. Faltando 10 minutos, aparece um aviso com o botão "Renovar por 2 horas". Ele volta 10 minutos antes do fim de cada renovação, sem limite de vezes. Renovar não apaga o que você está digitando.
-- Fechar a última aba desconecta. Com duas abas abertas, fechar uma mantém a outra. Ir para outro site na mesma aba também desconecta, depois de uns 30 segundos.
-- No celular, trocar de aplicativo não desconecta. Fechar o app na lista de recentes desconecta. O iPhone também pode encerrar sozinho um app que ficou em segundo plano, e aí é preciso entrar de novo.
+Há dois tipos de sessão. **Administrador do sistema** é quem instalou. **Usuários** são todas as outras pessoas, inclusive quem administra só um espaço.
+
+- **Usuários:** a sessão dura o prazo definido em Administração > Sessão dos usuários (8 horas de padrão, no máximo 42 dias) e continua depois de fechar o sistema ou o app do celular. Em um computador que outras pessoas usam, clique em "Sair" no fim.
+- **Administrador do sistema:** a sessão dura 8 horas, com ou sem uso, e fechar a última aba desconecta. Com duas abas abertas, fechar uma mantém a outra. Ir para outro site na mesma aba também desconecta, depois de uns 30 segundos. No celular, trocar de aplicativo não desconecta, mas fechar o app na lista de recentes sim. O iPhone também pode encerrar sozinho um app que ficou em segundo plano.
+- Faltando 10 minutos para o fim de qualquer sessão, aparece um aviso com o botão "Renovar por 2 horas". Ele volta 10 minutos antes do fim de cada renovação, sem limite de vezes. Renovar não apaga o que você está digitando.
+- Se alguém perder o celular, o administrador do sistema abre Administração > Usuários do sistema e clica em "Encerrar acessos".
 - Se o navegador travar ou o aparelho desligar de repente, use Segurança > "Encerrar os outros acessos".
 - O navegador precisa estar com JavaScript ligado.
 - `app/config/config.php` guarda a senha do banco e a chave que protege o autenticador. Não publique nem envie esse arquivo. Sem ele, uma cópia do banco não restaura os logins.
 
 ## 5. Backup
 
-No espaço, abra Pessoas > Fazer backup (só administrador), escolha uma senha e guarde o arquivo fora da hospedagem. O sistema lembra quando passam 30 dias sem backup. O arquivo é de um espaço: se você usa vários, baixe um de cada.
+**Automático.** O administrador do sistema abre Administração > Backup automático e escolhe a frequência de cada espaço: desligado, todo dia, toda semana (padrão) ou todo mês. O sistema guarda os 10 mais recentes de cada espaço, e esse número pode mudar (de 1 a 60).
+
+O backup é feito no primeiro acesso depois do prazo. Se ninguém entrar, nada acontece. Para fazer mesmo sem acesso, agende no cPanel:
+
+1. Em Administração > Agendamento no cPanel, clique em "Copiar comando".
+2. No cPanel, abra "Cron Jobs" e escolha "Once Per Day".
+3. Cole o comando e salve. No dia seguinte, o painel mostra quando o agendamento rodou.
+
+Os arquivos ficam em `app/storage/backups`, fechada para a web, e não têm senha. Quem administra o espaço baixa ou restaura em Pessoas > Fazer backup. Eles estão na mesma hospedagem do sistema, então não protegem contra a perda da conta: baixe um de vez em quando e guarde em outro lugar.
+
+**Manual.** No espaço, abra Pessoas > Fazer backup (só administrador), escolha uma senha e guarde o arquivo fora da hospedagem. O arquivo é de um espaço: se você usa vários, baixe um de cada. O sistema lembra quando passam 30 dias sem nenhum backup, nem automático.
 
 Para restaurar, abra Espaços > "Restaurar um backup" e envie o arquivo. Ele vira um espaço novo, e nada do que existe muda. Convide as outras pessoas de novo. Funciona também em outra instalação.
 

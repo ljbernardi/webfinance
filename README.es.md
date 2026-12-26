@@ -11,7 +11,8 @@ Control de las finanzas del hogar o de un pequeño negocio, para dos o más pers
 - Préstamos otorgados y recibidos, e inversiones.
 - Informes con filtros, exportación en CSV y PDF y resumen para el impuesto de Brasil (IRPF).
 - Importación de una planilla mensual de Excel, con vista previa y opción de deshacer.
-- Copia de seguridad por espacio, con contraseña, y restauración.
+- Copia automática por espacio (diaria, semanal o mensual), copia manual con contraseña y restauración.
+- Panel de administración con la duración de la sesión de los usuarios, hasta 42 días.
 - Espacios separados, con roles de administrador, editor y lector.
 - Funciona en el celular y se puede instalar en la pantalla de inicio (Android y iPhone).
 - Portugués, inglés y español, y ocho temas de color en claro u oscuro, elegidos por cada persona.

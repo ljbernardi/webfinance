@@ -75,16 +75,29 @@ El sistema necesita internet. Ninguna pantalla y ningún dato financiero quedan 
 
 ## 4. Acceso y seguridad
 
-- La sesión dura 8 horas, con o sin uso. Cuando faltan 10 minutos, aparece un aviso con el botón "Renovar por 2 horas". Vuelve 10 minutos antes del final de cada renovación, sin límite de veces. Renovar no borra lo que estás escribiendo.
-- Cerrar la última pestaña cierra la sesión. Con dos pestañas abiertas, cerrar una mantiene la otra. Ir a otro sitio en la misma pestaña también cierra la sesión, después de unos 30 segundos.
-- En el celular, cambiar de aplicación no cierra la sesión. Cerrar la app en la lista de recientes sí. El iPhone también puede cerrar por su cuenta una app que quedó en segundo plano, y entonces hay que volver a entrar.
+Hay dos tipos de sesión. El **administrador del sistema** es quien lo instaló. Los **usuarios** son todas las demás personas, incluso quien administra solo un espacio.
+
+- **Usuarios:** la sesión dura el plazo definido en Administración > Sesión de los usuarios (8 horas por defecto, 42 días como máximo) y continúa después de cerrar el sistema o la app del celular. En una computadora que usan otras personas, pulsa "Cerrar sesión" al terminar.
+- **Administrador del sistema:** la sesión dura 8 horas, con o sin uso, y termina al cerrar la última pestaña. Con dos pestañas abiertas, cerrar una mantiene la otra. Ir a otro sitio en la misma pestaña también la termina, después de unos 30 segundos. En el celular, cambiar de aplicación no la cierra, pero cerrar la app en la lista de recientes sí. El iPhone también puede cerrar por su cuenta una app que quedó en segundo plano.
+- Cuando faltan 10 minutos para el final de cualquier sesión, aparece un aviso con el botón "Renovar por 2 horas". Vuelve 10 minutos antes del final de cada renovación, sin límite de veces. Renovar no borra lo que estás escribiendo.
+- Si alguien pierde el celular, el administrador del sistema abre Administración > Usuarios del sistema y pulsa "Cerrar sesiones".
 - Si el navegador falla o el dispositivo se apaga de repente, usa Seguridad > "Cerrar las otras sesiones".
 - El navegador necesita JavaScript activo.
 - `app/config/config.php` guarda la contraseña de la base y la clave que protege el autenticador. No publiques ni envíes ese archivo. Sin él, una copia de la base no restaura los accesos.
 
 ## 5. Copia de seguridad
 
-En el espacio, abre Personas > Hacer copia de seguridad (solo administradores), elige una contraseña y guarda el archivo fuera del hosting. El sistema avisa cuando pasan 30 días sin copia. Cada archivo es de un espacio: si usas varios, descarga uno de cada uno.
+**Automática.** El administrador del sistema abre Administración > Copia automática y elige la frecuencia de cada espacio: desactivada, todos los días, todas las semanas (por defecto) o todos los meses. El sistema guarda las 10 más recientes de cada espacio, y ese número se puede cambiar (de 1 a 60).
+
+La copia se hace en el primer acceso después del plazo. Si nadie entra, no pasa nada. Para hacerla aunque no haya accesos, prográmala en cPanel:
+
+1. En Administración > Programación en cPanel, pulsa "Copiar comando".
+2. En cPanel, abre "Cron Jobs" y elige "Once Per Day".
+3. Pega el comando y guarda. Al día siguiente, el panel muestra cuándo se ejecutó.
+
+Los archivos están en `app/storage/backups`, cerrada para la web, y no tienen contraseña. Quien administra el espacio los descarga o restaura en Personas > Hacer copia de seguridad. Están en el mismo hosting del sistema, así que no protegen contra la pérdida de la cuenta: descarga uno de vez en cuando y guárdalo en otro lugar.
+
+**Manual.** En el espacio, abre Personas > Hacer copia de seguridad (solo administradores), elige una contraseña y guarda el archivo fuera del hosting. Cada archivo es de un espacio: si usas varios, descarga uno de cada uno. El sistema avisa cuando pasan 30 días sin ninguna copia, ni automática.
 
 Para restaurar, abre Espacios > "Restaurar una copia de seguridad" y envía el archivo. Se convierte en un espacio nuevo, y nada de lo que existe cambia. Vuelve a invitar a las otras personas. También funciona en otra instalación.
 
