@@ -49,4 +49,6 @@ Nunca envie ao repositório `app/config/config.php`, planilhas ou cópias do ban
 
 Bibliotecas de terceiros e suas licenças: [LICENCAS.txt](LICENCAS.txt).
 
+Licença: [GPL-3.0](LICENSE).
+
 Desenvolvido por [bernardi.inf.br](https://bernardi.inf.br).

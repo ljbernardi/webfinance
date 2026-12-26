@@ -49,4 +49,6 @@ Nunca subas al repositorio `app/config/config.php`, planillas ni copias de la ba
 
 Bibliotecas de terceros y sus licencias: [LICENCAS.txt](LICENCAS.txt).
 
+Licencia: [GPL-3.0](LICENSE).
+
 Desarrollado por [bernardi.inf.br](https://bernardi.inf.br).

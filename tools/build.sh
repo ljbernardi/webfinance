@@ -6,7 +6,7 @@ V=$(sed -n "s/.*VERSION = '\(.*\)'.*/\1/p" app/src/App.php)
 rm -rf dist && mkdir -p dist/financeiro
 COMPOSER_ALLOW_SUPERUSER=1 composer install -q --no-dev --no-interaction --ignore-platform-req=php --optimize-autoloader
 cp -R index.php sw.js .htaccess assets app dist/financeiro/
-cp MANUAL.md MANUAL.en.md MANUAL.es.md LICENCAS.txt dist/financeiro/
+cp MANUAL.md MANUAL.en.md MANUAL.es.md LICENSE LICENCAS.txt dist/financeiro/
 rm -f dist/financeiro/app/config/config.php
 find dist/financeiro/app/storage -mindepth 1 ! -name .htaccess ! -name index.php -delete
 # Só o código das bibliotecas vai para o servidor.

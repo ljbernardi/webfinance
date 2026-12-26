@@ -49,4 +49,6 @@ Never commit `app/config/config.php`, spreadsheets or database copies. The `.git
 
 Third-party libraries and their licenses: [LICENCAS.txt](LICENCAS.txt).
 
+License: [GPL-3.0](LICENSE).
+
 Developed by [bernardi.inf.br](https://bernardi.inf.br).
