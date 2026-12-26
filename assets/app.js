@@ -1,0 +1,253 @@
+'use strict';
+const TEXTS = JSON.parse(document.body.dataset.textos);
+
+// A sessão acaba quando a última aba do sistema fecha. Cada página avisa o servidor quando abre e quando
+// fecha, e cada aba usada no login guarda uma marca. Uma aba nova só entra se outra, ainda aberta, responder.
+(() => {
+  const token = document.body.dataset.aba;
+  if (token === undefined) return;
+  const MARK = 'gf-aba';
+  if (token === '') {
+    sessionStorage.setItem(MARK, '1');
+    return;
+  }
+  const channel = new BroadcastChannel(MARK);
+  const marked = () => sessionStorage.getItem(MARK) !== null;
+  const body = (page) => new URLSearchParams({ _csrf: token, pagina: page });
+  const leave = () => window.location.replace('index.php?r=entrar');
+  let page = null;
+  let answered = null;
+
+  const register = async () => {
+    const mine = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+    page = mine;
+    for (let i = 0; i < 4 && page === mine; i++) {
+      try {
+        const r = await fetch('index.php?r=pagina.abrir', { method: 'POST', body: body(mine), keepalive: true, redirect: 'manual' });
+        if (r.status === 403 && page === mine) leave();
+        if (r.status < 500 && r.status !== 0) return;
+      } catch { /* sem rede: tenta de novo */ }
+      await new Promise((done) => { setTimeout(done, 2000); });
+    }
+  };
+  const askOthers = () => new Promise((done) => {
+    answered = () => done(true);
+    for (const ms of [0, 400, 800]) setTimeout(() => channel.postMessage('alguem?'), ms);
+    setTimeout(() => done(false), 1500);
+  });
+
+  // Aviso de fim da sessão. Quem decide o prazo é o servidor; aqui só se acompanha o relógio.
+  const box = document.getElementById('fim-sessao');
+  const [text, renew, login] = box.querySelectorAll('p, button, a');
+  const title = document.title;
+  const warnAt = Number(document.body.dataset.aviso) * 1000;
+  let deadline = Date.now() + Number(document.body.dataset.resta) * 1000;
+  let checked = 0;
+  let timer = null;
+  const show = (message, ended) => {
+    if (text.textContent !== message) text.textContent = message;
+    renew.hidden = ended;
+    login.hidden = !ended;
+    box.hidden = false;
+    document.title = (ended ? TEXTS.ended : TEXTS.ending) + ' · ' + title;
+  };
+  const end = () => {
+    clearInterval(timer);
+    timer = null;
+    show(TEXTS.over, true);
+  };
+  const paint = () => {
+    if (deadline - Date.now() > warnAt) {
+      box.hidden = true;
+      document.title = title;
+      return;
+    }
+    const at = new Date(deadline).toLocaleTimeString(document.documentElement.lang, { hour: '2-digit', minute: '2-digit' });
+    show(TEXTS.endsAt.replace('{hora}', at), false);
+  };
+  // Devolve falso se o servidor não respondeu.
+  const ask = async (route, options) => {
+    checked = Date.now();
+    const r = await fetch('index.php?r=' + route, { redirect: 'manual', ...options }).catch(() => null);
+    if (r && (r.type === 'opaqueredirect' || r.status === 403)) {
+      end();
+      return true;
+    }
+    if (!r || !r.ok) return false;
+    deadline = Date.now() + (await r.json()).resta * 1000;
+    paint();
+    return true;
+  };
+  const tick = async () => {
+    const left = deadline - Date.now();
+    if (left > warnAt) return;
+    // Outra aba pode ter renovado: confere com o servidor antes de avisar, a cada minuto e no fim.
+    if (Date.now() - checked > 60000 || left <= 0) {
+      if (await ask('sessao.tempo') || timer === null) return;
+    }
+    if (deadline <= Date.now()) end();
+    else paint();
+  };
+  const watch = () => {
+    if (timer !== null) return;
+    timer = setInterval(tick, 5000);
+    tick();
+  };
+  renew.addEventListener('click', async () => {
+    renew.disabled = true;
+    if (!await ask('sessao.renovar', { method: 'POST', body: body('') })) {
+      show(TEXTS.failed, false);
+    } else if (timer !== null) {
+      channel.postMessage({ fim: deadline });
+    }
+    renew.disabled = false;
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && timer !== null) tick(); });
+
+  const start = async () => {
+    if (!marked()) {
+      document.body.hidden = true;
+      if (!await askOthers()) {
+        try {
+          await fetch('index.php?r=sair', { method: 'POST', body: body(''), redirect: 'manual' });
+        } finally {
+          leave();
+        }
+        return;
+      }
+      sessionStorage.setItem(MARK, '1');
+      document.body.hidden = false;
+    }
+    register();
+    watch();
+  };
+
+  channel.addEventListener('message', (ev) => {
+    if (ev.data === 'alguem?' && marked()) channel.postMessage('sim');
+    if (ev.data === 'sim' && answered) answered();
+    if (ev.data.fim && timer !== null) {
+      deadline = ev.data.fim;
+      paint();
+    }
+  });
+  window.addEventListener('pagehide', () => {
+    if (page) navigator.sendBeacon('index.php?r=pagina.fechar', body(page));
+    page = null;
+  });
+  window.addEventListener('pageshow', (ev) => { if (ev.persisted) start(); });
+  if (document.prerendering) document.addEventListener('prerenderingchange', start, { once: true });
+  else start();
+})();
+
+// Lista obrigatória deixada em branco: mostra o texto próprio dela no lugar do aviso padrão do navegador.
+document.addEventListener('invalid', (ev) => {
+  if (ev.target.dataset.missing && ev.target.validity.valueMissing) ev.target.setCustomValidity(ev.target.dataset.missing);
+}, true);
+document.addEventListener('change', (ev) => {
+  if (ev.target.dataset.missing) ev.target.setCustomValidity('');
+});
+document.addEventListener('submit', (ev) => {
+  const msg = ev.target.dataset.confirm;
+  if (msg && !window.confirm(msg)) ev.preventDefault();
+});
+document.addEventListener('click', async (ev) => {
+  const btn = ev.target.closest('[data-copy]');
+  if (!btn) return;
+  const el = document.getElementById(btn.dataset.copy);
+  const items = [...el.querySelectorAll('code')].map((c) => c.textContent);
+  try {
+    await navigator.clipboard.writeText(items.length ? items.join('\n') : el.textContent);
+    btn.textContent = TEXTS.copied;
+  } catch {
+    window.getSelection().selectAllChildren(el);
+    btn.textContent = TEXTS.selected;
+  }
+});
+
+// Formulário de lançamento: mostra só os campos do cartão ou da conta e sugere a categoria já usada na mesma descrição.
+const form = document.getElementById('lancamento');
+if (form) {
+  const where = form.elements.where;
+  const category = form.elements.category;
+  const card = form.querySelector('[data-card]');
+  const account = form.querySelector('[data-account]');
+  if (where) {
+    const sync = () => {
+      const isCard = where.value.startsWith('k');
+      if (card) card.hidden = !isCard;
+      account.hidden = isCard;
+    };
+    where.addEventListener('change', sync);
+    sync();
+  }
+  if (category) {
+    const known = JSON.parse(form.dataset.suggest);
+    let touched = category.value !== '';
+    category.addEventListener('change', () => { touched = true; });
+    form.elements.description.addEventListener('input', (ev) => {
+      const id = known[ev.target.value];
+      if (!touched && id && category.querySelector(`option[value="${id}"]`)) category.value = String(id);
+    });
+  }
+}
+
+// Relatórios: mostra só os campos do tipo de período escolhido.
+const report = document.getElementById('relatorio');
+if (report) {
+  const sync = () => {
+    for (const el of report.querySelectorAll('[data-periodo]')) el.hidden = el.dataset.periodo !== report.elements.periodo.value;
+  };
+  report.elements.periodo.addEventListener('change', sync);
+  sync();
+}
+
+// A barra de status do celular acompanha a cor do menu.
+function paintBar() {
+  const side = document.querySelector('.side');
+  document.querySelector('meta[name=theme-color]').content = getComputedStyle(side).backgroundColor;
+}
+paintBar();
+
+// Aparência: mostra o tema escolhido antes de salvar.
+const look = document.getElementById('aparencia');
+if (look) {
+  const dark = document.getElementById('escuro');
+  look.addEventListener('change', () => {
+    document.documentElement.dataset.tema = look.elements.tema.value;
+    dark.media = { auto: '(prefers-color-scheme: dark)', claro: 'not all', escuro: 'all' }[look.elements.modo.value];
+    paintBar();
+  });
+}
+
+// Celular: nas tabelas largas cada linha vira um bloco, e cada valor leva o título da coluna.
+for (const table of document.querySelectorAll('table.stack')) {
+  const titles = [...table.querySelectorAll('thead th')].map((th) => (th.querySelector('.sr') ? '' : th.textContent.trim()));
+  for (const row of table.querySelectorAll('tbody tr, tfoot tr')) {
+    let i = 0;
+    for (const cell of row.cells) {
+      if (titles[i]) cell.dataset.label = titles[i];
+      i += cell.colSpan;
+    }
+  }
+}
+
+// O teclado numérico do celular não tem o sinal de mais, usado para somar valores no lançamento.
+const amount = form?.elements.amount;
+if (amount && window.matchMedia('(pointer: coarse)').matches) {
+  const box = document.createElement('div');
+  const plus = document.createElement('button');
+  box.className = 'plus';
+  plus.type = 'button';
+  plus.className = 'btn alt';
+  plus.textContent = '+';
+  plus.setAttribute('aria-label', TEXTS.plus);
+  amount.replaceWith(box);
+  box.append(amount, plus);
+  plus.addEventListener('click', () => {
+    amount.setRangeText('+', amount.selectionStart, amount.selectionEnd, 'end');
+    amount.focus();
+  });
+}
+
+// O sistema instalado abre sem a barra do navegador. O service worker só mostra a página "sem internet".
+if (navigator.serviceWorker && document.querySelector('link[rel=manifest]')) navigator.serviceWorker.register('sw.js').catch(() => {});

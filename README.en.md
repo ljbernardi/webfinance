@@ -1,0 +1,52 @@
+# Web Finance Manager
+
+[Português](README.md) · [Español](README.es.md)
+
+Money management for a home or a small business, for two or more people at the same time. Built with PHP and MariaDB for cPanel hosting, installed from the browser, without SSH.
+
+## What it does
+
+- Bank accounts, transfers and recurring entries, with the expected balance at month end.
+- Cards with statements, installments and limits.
+- Loans you gave or took, and investments.
+- Reports with filters, CSV and PDF export and a summary for the Brazilian income tax (IRPF).
+- Import from a monthly Excel spreadsheet, with preview and undo.
+- Password-protected backup for each space, and restore.
+- Separate spaces, with administrator, editor and viewer roles.
+- Works on phones and can be installed on the home screen (Android and iPhone).
+- Portuguese, English and Spanish, and eight color themes in light or dark, chosen by each person.
+
+## Security
+
+Mandatory two-step sign-in, sessions kept on the server, attempt limits, a strict content security policy (CSP) and a change log. No financial data is stored on the device.
+
+## Install
+
+Requirements: PHP 8.4+, MariaDB 12.3.2+ and HTTPS. The source code doesn't include the libraries, so build the ZIP with `tools/build.sh` (needs Composer) and follow the [manual](MANUAL.en.md).
+
+## Develop
+
+| Folder | Contents |
+| --- | --- |
+| `app/src` | Rules and controllers |
+| `app/views` | Screens |
+| `app/textos.php` | Translations (Portuguese, English, Spanish) |
+| `app/migrations` | Database changes, applied on the first visit |
+| `assets`, `sw.js` | Styles, scripts, icons and offline page |
+| `tests` | End-to-end tests |
+
+To test, with Docker, Composer and Python 3:
+
+```sh
+tools/build.sh && tests/run.sh
+```
+
+The tests install the ZIP in two environments (PHP 8.4 with MariaDB 12.3.2 and PHP 8.5 with MariaDB 10.11) and use only made-up data.
+
+To translate a new text, write it in Portuguese inside `t()` or `h()` and add the line to `app/textos.php`. `tests/idiomas.php` shows what is missing.
+
+Never commit `app/config/config.php`, spreadsheets or database copies. The `.gitignore` already excludes them.
+
+Third-party libraries and their licenses: [LICENCAS.txt](LICENCAS.txt).
+
+Developed by [bernardi.inf.br](https://bernardi.inf.br).

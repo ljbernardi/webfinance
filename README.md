@@ -1,0 +1,52 @@
+# Gerenciador Financeiro Web
+
+[English](README.en.md) · [Español](README.es.md)
+
+Controle de finanças de casa ou de um pequeno negócio, para duas ou mais pessoas ao mesmo tempo. Feito em PHP e MariaDB para hospedagem cPanel, com instalação pelo navegador, sem SSH.
+
+## O que faz
+
+- Contas bancárias, transferências e contas fixas, com saldo previsto para o fim do mês.
+- Cartões com fatura, parcelas e limite.
+- Empréstimos tomados e fornecidos, e investimentos.
+- Relatórios com filtros, exportação em CSV e PDF e resumo para o IRPF.
+- Importação de planilha mensal do Excel, com prévia e opção de desfazer.
+- Backup por espaço, com senha, e restauração.
+- Espaços separados, com papéis de administrador, editor e leitor.
+- Funciona no celular e pode ser instalado na tela inicial (Android e iPhone).
+- Português, inglês e espanhol, e oito temas de cor em claro ou escuro, escolhidos por cada pessoa.
+
+## Segurança
+
+Login em duas etapas obrigatório, sessões guardadas no servidor, limite de tentativas, política de conteúdo restrita (CSP) e registro de alterações. Nenhum dado financeiro fica guardado no aparelho.
+
+## Instalar
+
+Requisitos: PHP 8.4+, MariaDB 12.3.2+ e HTTPS. O código-fonte não traz as bibliotecas, então gere o ZIP com `tools/build.sh` (precisa de Composer) e siga o [manual](MANUAL.md).
+
+## Desenvolver
+
+| Pasta | Conteúdo |
+| --- | --- |
+| `app/src` | Regras e controladores |
+| `app/views` | Telas |
+| `app/textos.php` | Traduções (português, inglês, espanhol) |
+| `app/migrations` | Mudanças do banco, aplicadas no primeiro acesso |
+| `assets`, `sw.js` | Estilo, scripts, ícones e página sem internet |
+| `tests` | Testes de ponta a ponta |
+
+Para testar, com Docker, Composer e Python 3:
+
+```sh
+tools/build.sh && tests/run.sh
+```
+
+Os testes instalam o ZIP em dois ambientes (PHP 8.4 com MariaDB 12.3.2 e PHP 8.5 com MariaDB 10.11) e usam só dados fictícios.
+
+Para traduzir um texto novo, escreva-o em português dentro de `t()` ou `h()` e acrescente a linha em `app/textos.php`. O `tests/idiomas.php` aponta o que falta.
+
+Nunca envie ao repositório `app/config/config.php`, planilhas ou cópias do banco. O `.gitignore` já os exclui.
+
+Bibliotecas de terceiros e suas licenças: [LICENCAS.txt](LICENCAS.txt).
+
+Desenvolvido por [bernardi.inf.br](https://bernardi.inf.br).

@@ -1,0 +1,212 @@
+<?php
+declare(strict_types=1);
+
+use Gf\{App, Lang, Session};
+
+/** O endereço muda junto com o conteúdo, então o navegador nunca usa uma cópia antiga. */
+function asset(string $file): string
+{
+    return "assets/$file?v=" . hash_file('crc32b', dirname(__DIR__, 2) . "/assets/$file");
+}
+
+function e(mixed $v): string
+{
+    return htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+/**
+ * Texto traduzido para pôr direto no HTML. O texto pode ter marcação, porque vem do código. Os valores entram
+ * como estão, então passe por e(), u() ou money() tudo o que veio de fora.
+ */
+function h(string $text, array $args = []): string
+{
+    return t($text, $args);
+}
+
+function u(string $r, array $q = []): string
+{
+    return e(App::url($r, $q));
+}
+
+function csrf(): string
+{
+    return '<input type="hidden" name="_csrf" value="' . e(Session::csrf()) . '">';
+}
+
+function hidden(string $name, mixed $v): string
+{
+    return '<input type="hidden" name="' . e($name) . '" value="' . e($v) . '">';
+}
+
+function when(string $utc): string
+{
+    $d = new DateTimeImmutable($utc, new DateTimeZone('UTC'))->setTimezone(new DateTimeZone('America/Sao_Paulo'));
+    return Lang::date($d->format('Y-m-d')) . $d->format(' H:i');
+}
+
+/** Campo de formulário com rótulo e dica, que são traduzidos aqui. Senhas nunca voltam preenchidas. */
+function field(string $name, string $label, string $type = 'text', string $attrs = 'required', string $hint = '', string $value = ''): string
+{
+    $id = 'f-' . e($name);
+    $val = $type === 'password' ? '' : ' value="' . e($value) . '"';
+    return "<div class=\"field\"><label for=\"$id\">" . e(t($label)) . "</label><input id=\"$id\" name=\"" . e($name) . "\" type=\"$type\"$val $attrs"
+        . ($hint !== '' ? " aria-describedby=\"$id-h\"" : '') . '>' . ($hint !== '' ? "<p class=\"hint\" id=\"$id-h\">" . e(t($hint)) . '</p>' : '') . '</div>';
+}
+
+/** Lista de escolha. O rótulo é traduzido aqui; as opções chegam prontas, porque podem ser nomes digitados. */
+function select(string $name, string $label, array $options, string $current = '', string $attrs = ''): string
+{
+    $o = '';
+    foreach ($options as $k => $v) {
+        $o .= '<option value="' . e($k) . '"' . ((string) $k === $current ? ' selected' : '') . '>' . e($v) . '</option>';
+    }
+    return '<div class="field"><label for="s-' . e($name) . '">' . e(t($label)) . '</label><select id="s-' . e($name) . '" name="' . e($name) . "\" $attrs>$o</select></div>";
+}
+
+function money(int $cents): string
+{
+    return 'R$ ' . e(Gf\Money::plain($cents));
+}
+
+/** Dia e mês, com o ano só quando não é o da página. */
+function dayIn(string $date, string $year): string
+{
+    return str_starts_with($date, $year) ? '<span title="' . day($date) . '">' . Lang::dayMonth($date) . '</span>' : day($date);
+}
+
+function day(string $date): string
+{
+    return Lang::date($date);
+}
+
+function amount(array $en): string
+{
+    [$cls, $sign] = match ($en['type']) {
+        'receita' => ['in', '+ '],
+        'despesa' => ['out', '− '],
+        'resgate' => ['inv', '+ '],
+        'aplicacao' => ['inv', '− '],
+        'emp_entra', 'ajuste_entra' => ['', '+ '],
+        'transferencia' => ['', ''],
+        default => ['', '− '],
+    };
+    return '<span class="' . $cls . '">' . $sign . money($en['amount_cents']) . '</span>';
+}
+
+/** Lista que junta contas e cartões, com prefixo c ou k. */
+function where(array $accounts, array $cards, string $current, string $empty = 'Escolha', string $attrs = 'required'): string
+{
+    $o = '<option value="">' . e(t($empty)) . '</option>';
+    foreach (['Contas' => ['c', $accounts], 'Cartões' => ['k', $cards]] as $label => [$p, $list]) {
+        if ($list) {
+            $o .= "<optgroup label=\"" . e(t($label)) . '">';
+            foreach ($list as $i) {
+                $o .= "<option value=\"$p{$i['id']}\"" . ($current === $p . $i['id'] ? ' selected' : '') . '>' . e($i['name']) . '</option>';
+            }
+            $o .= '</optgroup>';
+        }
+    }
+    return "<div class=\"field\"><label for=\"s-where\">" . e(t('Conta ou cartão')) . "</label><select id=\"s-where\" name=\"where\" $attrs>$o</select></div>";
+}
+
+/** @return array<int|string,string> */
+function options(array $list, string $empty = 'Escolha'): array
+{
+    return ['' => t($empty)] + array_column($list, 'name', 'id');
+}
+
+/** Diz ao menu lateral em que espaço e seção a página está. */
+function place(array $w, string $section): void
+{
+    Gf\View::$place = [$w, $section];
+}
+
+/** Os doze meses do ano, para ir direto a qualquer um. $link recebe o mês no formato AAAA-MM-01. */
+function yearbar(string $m, callable $link, string $label, string $max = '2099-12-01'): string
+{
+    $y = (int) substr($m, 0, 4);
+    $o = '<nav class="year" aria-label="' . e(t($label)) . '"><a class="turn" href="' . $link($y - 1 . '-12-01') . '">‹ ' . $y - 1 . '</a><ol>';
+    for ($i = 1; $i <= 12; $i++) {
+        $x = sprintf('%d-%02d-01', $y, $i);
+        $n = Lang::short($i);
+        $o .= '<li>' . ($x > $max ? "<span>$n</span>" : '<a href="' . $link($x) . '" title="' . e(Gf\Month::label($x)) . '"' . ($x === $m ? ' aria-current="page"' : '') . ($x === Gf\Month::current() ? ' class="now"' : '') . ">$n</a>") . '</li>';
+    }
+    return $o . '</ol>' . ("$y-12-01" < $max ? '<a class="turn" href="' . $link($y + 1 . '-01-01') . '">' . $y + 1 . ' ›</a>' : '') . '</nav>';
+}
+
+/** Barra proporcional dentro de uma linha de tabela. */
+function bar(int $value, int $max, string $tone): string
+{
+    $w = $max > 0 ? round(max(0, $value) * 100 / $max, 1) : 0;
+    return '<svg class="bar ' . $tone . '" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true"><rect width="' . $w . '" height="1"/></svg>';
+}
+
+function archiveButton(array $w, string $what, array $i): string
+{
+    return '<form method="post" action="' . u('cadastro.arquivar') . '">' . csrf() . hidden('e', $w['id']) . hidden('what', $what) . hidden('id', $i['id']) . hidden('version', $i['version']) . hidden('toggle', 1)
+        . '<button class="link">' . h($i['archived'] ? 'Reativar' : 'Arquivar') . '</button></form>';
+}
+
+const SECTIONS = [
+    ['mes' => 'Mês', 'cartoes' => 'Cartões', 'fixas' => 'Contas fixas', 'relatorios' => 'Relatórios'],
+    ['contas' => 'Contas', 'investimentos' => 'Investimentos', 'emprestimos' => 'Empréstimos'],
+    ['categorias' => 'Categorias', 'espaco' => 'Pessoas'],
+];
+const ACCOUNT_KINDS = ['corrente' => 'Conta corrente', 'poupanca' => 'Poupança', 'dinheiro' => 'Dinheiro', 'outra' => 'Outra'];
+const INVESTMENT_KINDS = ['renda_fixa' => 'Renda fixa', 'acoes' => 'Ações e fundos imobiliários', 'fundo' => 'Fundo', 'previdencia' => 'Previdência', 'consorcio' => 'Consórcio', 'outro' => 'Outro'];
+const MOVE_NAMES = ['emp_sai' => 'Empréstimo', 'emp_entra' => 'Empréstimo', 'aplicacao' => 'Investimento', 'resgate' => 'Investimento', 'ajuste_sai' => 'Ajuste', 'ajuste_entra' => 'Ajuste'];
+const TYPE_NAMES = ['despesa' => 'Despesa', 'receita' => 'Receita', 'transferencia' => 'Transferência'];
+const ROLE_NAMES = ['admin' => 'Administrador', 'editor' => 'Editor', 'leitor' => 'Leitor'];
+const KIND_NAMES = ['casa' => 'Casa', 'negocio' => 'Negócio'];
+const ACTION_NAMES = [
+    'sistema.instalado' => 'Instalou o sistema',
+    'login.ok' => 'Entrou',
+    'login.saiu' => 'Saiu',
+    'login.senha_errada' => 'Senha errada',
+    'login.codigo_errado' => 'Código errado',
+    'login.codigo_de_recuperacao' => 'Entrou com código de recuperação',
+    'login.outros_encerrados' => 'Encerrou os outros acessos',
+    '2fa.ativada' => 'Ativou a verificação em duas etapas',
+    '2fa.novos_codigos' => 'Gerou novos códigos de recuperação',
+    '2fa.redefinida_por_arquivo' => 'Redefiniu a verificação pela hospedagem',
+    'senha.recuperacao_pedida' => 'Pediu recuperação de senha',
+    'senha.redefinida' => 'Redefiniu a senha',
+    'senha.alterada' => 'Alterou a senha',
+    'espaco.criado' => 'Criou o espaço',
+    'espaco.renomeado' => 'Renomeou o espaço',
+    'convite.enviado' => 'Convidou',
+    'convite.cancelado' => 'Cancelou convite',
+    'lancamento.criado' => 'Lançou',
+    'lancamento.alterado' => 'Alterou lançamento',
+    'lancamento.excluido' => 'Excluiu lançamento',
+    'lancamento.restaurado' => 'Restaurou lançamento',
+    'lancamento.pago' => 'Marcou como pago ou recebido',
+    'fatura.paga' => 'Pagou fatura',
+    'emprestimo.criado' => 'Criou empréstimo',
+    'emprestimo.alterado' => 'Alterou empréstimo',
+    'emprestimo.movimento' => 'Movimentou empréstimo',
+    'investimento.criado' => 'Criou investimento',
+    'investimento.alterado' => 'Alterou investimento',
+    'investimento.movimento' => 'Movimentou investimento',
+    'investimento.valor' => 'Informou valor do investimento',
+    'importacao.feita' => 'Importou planilha',
+    'importacao.desfeita' => 'Desfez importação',
+    'backup.baixado' => 'Baixou backup',
+    'backup.restaurado' => 'Restaurou backup',
+    'fixa.criada' => 'Criou conta fixa',
+    'fixa.alterada' => 'Alterou conta fixa',
+    'fixa.encerrada' => 'Encerrou conta fixa',
+    'fixa.reativada' => 'Reativou conta fixa',
+    'conta.criada' => 'Criou conta',
+    'conta.alterada' => 'Alterou conta',
+    'cartao.criado' => 'Criou cartão',
+    'cartao.alterado' => 'Alterou cartão',
+    'categoria.criada' => 'Criou categoria',
+    'categoria.alterada' => 'Alterou categoria',
+    'cadastro.arquivado' => 'Arquivou',
+    'cadastro.reativado' => 'Reativou',
+    'membro.entrou' => 'Entrou no espaço',
+    'membro.papel' => 'Mudou o papel',
+    'membro.removido' => 'Removeu',
+    'membro.saiu' => 'Saiu do espaço',
+];

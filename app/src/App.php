@@ -1,0 +1,192 @@
+<?php
+declare(strict_types=1);
+
+namespace Gf;
+
+use Gf\Controllers\{AccountController, AppController, AssetsController, AuthController, BackupController, ImportController, InstallController, InviteController, LedgerController, RegistryController, ReportController, TabController, ThemeController, WorkspaceController};
+
+final class App
+{
+    public const string VERSION = '0.6.0';
+    /** Data desta versão, mostrada no rodapé. */
+    public const string RELEASED = '2026-12-26';
+
+    /**
+     * rota => [método, classe, função, acesso]. Acesso: public (qualquer um), pending (senha já
+     * conferida, falta o código) ou user (login completo). Rota fora da lista não existe.
+     */
+    private const array ROUTES = [
+        'entrar' => ['GET', AuthController::class, 'loginForm', 'public'],
+        'entrar.enviar' => ['POST', AuthController::class, 'login', 'public'],
+        'codigo' => ['GET', AuthController::class, 'codeForm', 'pending'],
+        'codigo.enviar' => ['POST', AuthController::class, 'code', 'pending'],
+        'ativar' => ['GET', AuthController::class, 'enrollForm', 'pending'],
+        'ativar.enviar' => ['POST', AuthController::class, 'enroll', 'pending'],
+        'sair' => ['POST', AuthController::class, 'logout', 'public'],
+        'esqueci' => ['GET', AuthController::class, 'forgotForm', 'public'],
+        'esqueci.enviar' => ['POST', AuthController::class, 'forgot', 'public'],
+        'redefinir' => ['GET', AuthController::class, 'resetForm', 'public'],
+        'redefinir.enviar' => ['POST', AuthController::class, 'reset', 'public'],
+        'convite' => ['GET', InviteController::class, 'show', 'public'],
+        'convite.cadastrar' => ['POST', InviteController::class, 'register', 'public'],
+        'convite.aceitar' => ['POST', InviteController::class, 'accept', 'user'],
+        'pagina.abrir' => ['POST', TabController::class, 'open', 'user'],
+        'pagina.fechar' => ['POST', TabController::class, 'close', 'user'],
+        'sessao.tempo' => ['GET', TabController::class, 'time', 'user'],
+        'sessao.renovar' => ['POST', TabController::class, 'extend', 'user'],
+        'manifesto' => ['GET', AppController::class, 'manifest', 'public'],
+        'idioma.salvar' => ['POST', ThemeController::class, 'saveLanguage', 'user'],
+        'aparencia' => ['GET', ThemeController::class, 'show', 'user'],
+        'aparencia.salvar' => ['POST', ThemeController::class, 'save', 'user'],
+        'inicio' => ['GET', WorkspaceController::class, 'index', 'user'],
+        'espaco.criar' => ['POST', WorkspaceController::class, 'create', 'user'],
+        'espaco' => ['GET', WorkspaceController::class, 'show', 'user'],
+        'espaco.salvar' => ['POST', WorkspaceController::class, 'save', 'user'],
+        'espaco.convidar' => ['POST', WorkspaceController::class, 'invite', 'user'],
+        'espaco.cancelar-convite' => ['POST', WorkspaceController::class, 'cancelInvite', 'user'],
+        'espaco.papel' => ['POST', WorkspaceController::class, 'role', 'user'],
+        'espaco.remover' => ['POST', WorkspaceController::class, 'remove', 'user'],
+        'espaco.registro' => ['GET', WorkspaceController::class, 'audit', 'user'],
+        'mes' => ['GET', LedgerController::class, 'month', 'user'],
+        'lancamento.novo' => ['GET', LedgerController::class, 'newForm', 'user'],
+        'lancamento.criar' => ['POST', LedgerController::class, 'create', 'user'],
+        'lancamento' => ['GET', LedgerController::class, 'edit', 'user'],
+        'lancamento.salvar' => ['POST', LedgerController::class, 'save', 'user'],
+        'lancamento.excluir' => ['POST', LedgerController::class, 'delete', 'user'],
+        'lancamento.restaurar' => ['POST', LedgerController::class, 'restore', 'user'],
+        'lancamento.pagar' => ['POST', LedgerController::class, 'settle', 'user'],
+        'fatura' => ['GET', LedgerController::class, 'invoice', 'user'],
+        'fatura.pagar' => ['POST', LedgerController::class, 'pay', 'user'],
+        'contas' => ['GET', RegistryController::class, 'accounts', 'user'],
+        'conta.salvar' => ['POST', RegistryController::class, 'saveAccount', 'user'],
+        'cartoes' => ['GET', RegistryController::class, 'cards', 'user'],
+        'cartao.salvar' => ['POST', RegistryController::class, 'saveCard', 'user'],
+        'fixas' => ['GET', RegistryController::class, 'recurring', 'user'],
+        'fixa.salvar' => ['POST', RegistryController::class, 'saveRecurring', 'user'],
+        'fixa.alternar' => ['POST', RegistryController::class, 'toggleRecurring', 'user'],
+        'categorias' => ['GET', RegistryController::class, 'categories', 'user'],
+        'categoria.salvar' => ['POST', RegistryController::class, 'saveCategory', 'user'],
+        'cadastro.arquivar' => ['POST', RegistryController::class, 'archive', 'user'],
+        'relatorios' => ['GET', ReportController::class, 'show', 'user'],
+        'relatorios.csv' => ['GET', ReportController::class, 'csv', 'user'],
+        'relatorios.pdf' => ['GET', ReportController::class, 'pdf', 'user'],
+        'irpf' => ['GET', ReportController::class, 'tax', 'user'],
+        'irpf.pdf' => ['GET', ReportController::class, 'taxPdf', 'user'],
+        'backup' => ['GET', BackupController::class, 'show', 'user'],
+        'backup.baixar' => ['POST', BackupController::class, 'download', 'user'],
+        'backup.restaurar' => ['POST', BackupController::class, 'restore', 'user'],
+        'emprestimos' => ['GET', AssetsController::class, 'loans', 'user'],
+        'emprestimo' => ['GET', AssetsController::class, 'loan', 'user'],
+        'emprestimo.criar' => ['POST', AssetsController::class, 'createLoan', 'user'],
+        'emprestimo.salvar' => ['POST', AssetsController::class, 'saveLoan', 'user'],
+        'emprestimo.movimento' => ['POST', AssetsController::class, 'moveLoan', 'user'],
+        'investimentos' => ['GET', AssetsController::class, 'investments', 'user'],
+        'investimento' => ['GET', AssetsController::class, 'investment', 'user'],
+        'investimento.salvar' => ['POST', AssetsController::class, 'saveInvestment', 'user'],
+        'investimento.movimento' => ['POST', AssetsController::class, 'moveInvestment', 'user'],
+        'investimento.valor' => ['POST', AssetsController::class, 'setValue', 'user'],
+        'importar' => ['GET', ImportController::class, 'show', 'user'],
+        'importar.enviar' => ['POST', ImportController::class, 'upload', 'user'],
+        'importar.cancelar' => ['POST', ImportController::class, 'cancel', 'user'],
+        'importar.gravar' => ['POST', ImportController::class, 'run', 'user'],
+        'importar.desfazer' => ['POST', ImportController::class, 'undo', 'user'],
+        'seguranca' => ['GET', AccountController::class, 'show', 'user'],
+        'seguranca.senha' => ['POST', AccountController::class, 'password', 'user'],
+        'seguranca.codigos' => ['POST', AccountController::class, 'codes', 'user'],
+        'seguranca.encerrar' => ['POST', AccountController::class, 'endSessions', 'user'],
+    ];
+
+    public static function run(): void
+    {
+        ini_set('display_errors', '0');
+        error_reporting(E_ALL);
+        date_default_timezone_set('America/Sao_Paulo');
+        mb_internal_encoding('UTF-8');
+        set_error_handler(static function (int $no, string $msg, string $file, int $line): bool {
+            if (error_reporting() & $no) {
+                throw new \ErrorException($msg, 0, $no, $file, $line);
+            }
+            return true;
+        });
+        self::headers();
+        Lang::fromBrowser();
+        try {
+            self::dispatch();
+        } catch (HttpError $e) {
+            View::error($e->status, $e->getMessage());
+        } catch (\Throwable $e) {
+            View::error(500, t('Ocorreu um erro inesperado. Código para suporte: {codigo}', ['codigo' => Log::error($e)]));
+        }
+    }
+
+    private static function headers(): void
+    {
+        header_remove('X-Powered-By');
+        header("Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+        header('X-Content-Type-Options: nosniff');
+        header('X-Frame-Options: DENY');
+        header('Referrer-Policy: no-referrer');
+        header('Cross-Origin-Opener-Policy: same-origin');
+        header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
+        header('Cache-Control: no-store');
+        header('Content-Type: text/html; charset=utf-8');
+    }
+
+    private static function dispatch(): void
+    {
+        if (!Config::installed()) {
+            (new InstallController())->handle();
+            return;
+        }
+        if (str_starts_with((string) Config::get('base_url'), 'https://')) {
+            if (!Request::https()) {
+                header('Location: ' . Config::get('base_url'), true, 302);
+                return;
+            }
+            header('Strict-Transport-Security: max-age=15552000');
+        }
+        if (Migrator::pending()) {
+            Migrator::migrate();
+        }
+        Session::start();
+        Lang::fromUser(Auth::user());
+
+        $r = Request::query('r') ?: 'inicio';
+        $route = self::ROUTES[$r] ?? throw HttpError::notFound();
+        [$method, $class, $fn, $access] = $route;
+        if (Request::method() !== $method && !($method === 'GET' && Request::method() === 'HEAD')) {
+            header("Allow: $method");
+            throw new HttpError(405, 'Método não permitido.');
+        }
+        if ($method === 'POST') {
+            Session::checkCsrf();
+        }
+        if ($access === 'user' && Session::userId() === null) {
+            self::redirect(Session::pendingId() !== null ? 'codigo' : 'entrar');
+            return;
+        }
+        if ($access === 'pending' && Session::pendingId() === null) {
+            self::redirect(Session::userId() !== null ? 'inicio' : 'entrar');
+            return;
+        }
+        (new $class())->$fn();
+    }
+
+    /** @param array<string,scalar> $q */
+    public static function url(string $r, array $q = []): string
+    {
+        return 'index.php?' . http_build_query(['r' => $r] + $q);
+    }
+
+    /** @param array<string,scalar> $q */
+    public static function fullUrl(string $r, array $q = []): string
+    {
+        return Config::get('base_url') . self::url($r, $q);
+    }
+
+    /** @param array<string,scalar> $q */
+    public static function redirect(string $r, array $q = []): void
+    {
+        header('Location: ' . self::url($r, $q), true, 303);
+    }
+}

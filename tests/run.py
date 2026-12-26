@@ -1,0 +1,603 @@
+"""Testes de ponta a ponta contra o ZIP gerado. Uso: run.py <porta> <container-php> <container-db> <apache|embutido>"""
+import base64,hashlib,hmac,html,http.client,json,re,socket,socketserver,struct,subprocess,sys,threading,time,urllib.parse as U
+from concurrent.futures import ThreadPoolExecutor
+PORT,PHP,DB,KIND=int(sys.argv[1]),sys.argv[2],sys.argv[3],sys.argv[4]
+B='/financeiro/'; ROOT='/var/www/html/financeiro/'
+fails=[];n=0
+def ok(name,cond,info=''):
+    global n;n+=1
+    print(('ok   ' if cond else 'FALHA'),name,'' if cond else str(info)[:600],flush=True)
+    if not cond: fails.append(name)
+def sh(c,*a,inp=None): return subprocess.run(['docker','exec','-i',c,*a],input=inp,capture_output=True,text=True)
+def sql(q):
+    r=sh(DB,'mariadb','-N','-ugf','-psenha-teste','gf',inp=q); assert r.returncode==0,r.stderr
+    return r.stdout.strip()
+class C:
+    def __init__(s,proto='https'): s.ck={};s.proto=proto
+    def req(s,m,path,form=None,hdr=None):
+        h={'Host':'exemplo.test','X-Forwarded-Proto':s.proto,'User-Agent':'teste'}
+        if s.ck: h['Cookie']='; '.join(f'{k}={v}' for k,v in s.ck.items())
+        b=None
+        if form is not None: b=U.urlencode(form);h['Content-Type']='application/x-www-form-urlencoded'
+        h.update(hdr or {})
+        c=http.client.HTTPConnection('127.0.0.1',PORT,timeout=60);c.request(m,B+path,b,h);r=c.getresponse()
+        t=r.read().decode('utf8','replace');s.set=r.headers.get_all('Set-Cookie') or []
+        for x in s.set:
+            k,v=x.split(';')[0].split('=',1)
+            if v and v!='deleted': s.ck[k]=v
+            else: s.ck.pop(k,None)
+        s.st,s.h,s.t,s.loc=r.status,r.headers,t,r.headers.get('Location') or ''
+        return s
+    def get(s,p='',follow=True):
+        s.req('GET',p)
+        for _ in range(5):
+            if follow and s.st in(302,303) and s.loc.startswith('index.php'): s.req('GET',s.loc)
+        return s
+    def csrf(s,page=None):
+        if page is not None: s.get(page)
+        m=re.search(r'name="_csrf" value="([^"]+)"',s.t); return m.group(1) if m else ''
+    def post(s,r,form,page=None,follow=True):
+        f=dict(form); f.setdefault('_csrf',s.csrf(page)); s.req('POST','index.php?r='+r,f); s.first=s.st
+        if follow and s.st==303: s.get(s.loc)
+        return s
+def totp(sec,step=None):
+    k=base64.b32decode(sec);step=int(time.time())//30 if step is None else step
+    d=hmac.new(k,struct.pack('>Q',step),hashlib.sha1).digest();o=d[19]&15
+    return str((struct.unpack('>I',d[o:o+4])[0]&0x7fffffff)%10**6).zfill(6)
+# servidor SMTP mínimo
+MAIL=[]
+class S(socketserver.StreamRequestHandler):
+    def handle(s):
+        w=lambda x:s.wfile.write((x+'\r\n').encode()); w('220 teste');d=False;buf=[]
+        for l in s.rfile:
+            l=l.decode('utf8','replace').rstrip('\r\n')
+            if d:
+                if l=='.': MAIL.append('\n'.join(buf));d=False;buf=[];w('250 ok')
+                else: buf.append(l)
+            elif l.upper().startswith('DATA'): d=True;w('354 ok')
+            elif l.upper().startswith('QUIT'): w('221 ok');return
+            else: w('250 ok')
+def mailtext():
+    m=MAIL[-1]; b=m.split('\n\n',1)[1]
+    if 'base64' in m.split('\n\n',1)[0]: b=base64.b64decode(b).decode()
+    elif 'quoted-printable' in m: import quopri;b=quopri.decodestring(b).decode()
+    return b
+srv=socketserver.ThreadingTCPServer(('0.0.0.0',0),S);srv.daemon_threads=True;threading.Thread(target=srv.serve_forever,daemon=True).start()
+
+A,E,L,X='ana@exemplo.test','edu@exemplo.test','lia@exemplo.test','xavier@exemplo.test'
+PW={A:'girafa lenta come nuvem',E:'trator azul dorme cedo',L:'pedra canta sob chuva',X:'janela velha gosta milho'}
+NAME={A:'Ana Alves',E:'Edu Prado',L:'Lia Costa',X:'Xavier Luz'}
+SEC={}
+# ---------- instalador
+c=C('http').get(); ok('instalador recusa HTTP sem criptografia','HTTPS' in c.t and 'name="key"' not in c.t)
+c=C().get(); ok('instalador abre em HTTPS',c.st==200 and 'name="key"' in c.t,c.t)
+key=re.search(r'INSTALACAO: (\w+)',sh(PHP,'cat',ROOT+'app/storage/chave-instalacao.php').stdout).group(1)
+ok('chave não vaza na página nem na URL',key not in c.t and key not in C().get('app/storage/chave-instalacao.php').t)
+form=dict(key=key,db_host=DB,db_port='3306',db_name='gf',db_user='gf',db_pass='senha-teste',name=NAME[A],email=A,password=PW[A],password2=PW[A],space='Casa <b>x</b>',kind='casa',smtp_host='')
+c=C(); c.req('POST','index.php',{**form,'key':'0'*32}); ok('chave errada é recusada',c.st==422 and 'Chave de instala' in c.t)
+c.req('POST','index.php',{**form,'password':'123456789012','password2':'123456789012'}); ok('senha fraca é recusada na instalação',c.st==422)
+c.req('POST','index.php',{**form,'db_pass':'xq7-invalida'}); ok('erro de banco não mostra detalhes',c.st==422 and 'SQLSTATE' not in c.t and 'xq7-invalida' not in c.t,c.t)
+c.req('POST','index.php',form)
+if KIND!='apache':
+    ok('MariaDB antigo pede confirmação','accept_old' in c.t and sql("show tables")=='',c.t); c.req('POST','index.php',{**form,'accept_old':'1'})
+ok('instalação conclui','Instalação concluída' in c.t,c.t)
+c.req('POST','index.php',form); ok('instalador se bloqueia','Instalação concluída' not in c.t and c.st in(403,405,404),(c.st,c.t))
+ok('chave apagada e config privada',sh(PHP,'ls',ROOT+'app/storage/chave-instalacao.php').returncode!=0 and sh(PHP,'stat','-c','%a',ROOT+'app/config/config.php').stdout.strip()=='600')
+ip=json.loads(subprocess.run(['docker','inspect',PHP],capture_output=True,text=True).stdout)[0]['NetworkSettings']['Networks']; gw=list(ip.values())[0]['Gateway']
+def smtp(): 
+    sh(PHP,'php','-r',"$f='%sapp/config/config.php';$c=require $f;$c['smtp']=['host'=>'%s','port'=>%d,'security'=>'none','user'=>'','pass'=>'','from'=>'sis@exemplo.test'];file_put_contents($f,'<?php return '.var_export($c,true).';');"%(ROOT,gw,srv.server_address[1]))
+    time.sleep(5)  # o opcache pode levar alguns segundos para notar o arquivo novo
+# ---------- arquivos e cabeçalhos
+secret=sh(PHP,'php','-r',"echo (require '%sapp/config/config.php')['app_key'];"%ROOT).stdout
+paths=['app/config/config.php','app/src/App.php','app/migrations/001.php','app/vendor/autoload.php','app/views/login.php','app/storage/logs/erros-%s.php'%time.strftime('%Y-%m',time.gmtime())]
+if KIND=='apache': paths+=['app/vendor/composer/installed.json','MANUAL.md','.htaccess','app/','assets/','app/storage/']
+for p in paths:
+    c=C().req('GET',p); ok('arquivo interno não vaza: '+p,(KIND!='apache' or c.st in(403,404)) and secret not in c.t and 'SQLSTATE' not in c.t and '<?php' not in c.t and 'Index of' not in c.t,(c.st,c.t))
+c=C('http').req('GET','index.php'); ok('HTTP vira HTTPS',c.st==302 and c.loc.startswith('https://exemplo.test/'))
+c=C().get(); H=c.h
+ok('cabeçalhos de segurança',"default-src 'none'" in H['Content-Security-Policy'] and H['X-Frame-Options']=='DENY' and H['X-Content-Type-Options']=='nosniff' and 'max-age' in H['Strict-Transport-Security'] and H['Cache-Control']=='no-store' and not H['X-Powered-By'],H)
+ok('cookie protegido',all(x in c.set[0].lower() for x in('secure','httponly','samesite=lax','path=/financeiro/')) if c.set else 'gf_sessao' in c.ck,c.set)
+# ---------- login
+def unlock(): sql('delete from gf_rate_limits')
+def login1(em,pw=None,cl=None):
+    cl=cl or C(); return cl.post('entrar.enviar',{'email':em,'password':pw or PW[em]},'index.php?r=entrar')
+def enroll(cl,em):
+    SEC[em]=re.search(r'<code>([A-Z2-7 ]+)</code>',cl.t).group(1).replace(' ','')
+    cl.post('ativar.enviar',{'code':totp(SEC[em])}); return re.findall(r'<code>([A-Z2-7]{4}-[A-Z2-7]{4}-[A-Z2-7]{4})</code>',cl.t)
+def fresh(em): sql(f"update gf_users set totp_last_step=0 where email='{em}'")
+def full(em,pw=None):
+    cl=login1(em,pw); fresh(em); cl.post('codigo.enviar',{'code':totp(SEC[em])}); return cl
+c=login1(A,'senha errada aqui'); m1=re.search(r'role="alert">([^<]+)',c.t).group(1)
+c=login1('ninguem@exemplo.test','x'); ok('mensagem igual para conta inexistente',re.search(r'role="alert">([^<]+)',c.t).group(1)==m1)
+unlock()
+def t(em):
+    v=[]
+    for _ in range(4):
+        cl=C();cl.csrf('index.php?r=entrar');f={'_csrf':cl.csrf(),'email':em,'password':'errada errada'};s=time.time();cl.req('POST','index.php?r=entrar.enviar',f);v.append(time.time()-s)
+    return sorted(v)[1]
+a,b=t(A),t('nada@exemplo.test'); ok('tempo igual para conta inexistente',abs(a-b)<0.6*max(a,b) and min(a,b)>.08,(a,b)); unlock()
+c=C();c.csrf('index.php?r=entrar');c.req('POST','index.php?r=entrar.enviar',{'email':A,'password':PW[A],'_csrf':'x'}); ok('formulário forjado é recusado',c.st==403)
+c=C();c.csrf('index.php?r=entrar');old=c.ck['gf_sessao'];c.post('entrar.enviar',{'email':A,'password':PW[A]})
+ok('primeiro acesso exige ativar o autenticador','svg' in c.t and 'ativar' in c.t,c.t); ok('sessão muda no login',c.ck['gf_sessao']!=old)
+for r in('inicio','seguranca','espaco&id=1'): 
+    d=C();d.ck=dict(c.ck);d.req('GET','index.php?r='+r);ok('sem 2ª etapa não entra: '+r,d.st==303 and 'codigo' in d.loc,(d.st,d.loc))
+c.post('ativar.enviar',{'code':'000000'}); ok('código errado não ativa','incorreto' in c.t)
+RC=enroll(c,A); ok('ativa e mostra 10 códigos',len(RC)==10,c.t); c.get(); ok('entra no sistema','Meus espaços' in c.t)
+ok('nome com HTML aparece como texto','<b>x</b>' not in c.t and '&lt;b&gt;x' in c.t)
+ana=c
+ok('segredo do autenticador cifrado no banco',SEC[A] not in sql('select totp_secret from gf_users'))
+ok('token da sessão não fica no banco',ana.ck['gf_sessao'] not in sql('select * from gf_sessions'))
+c=login1(A); code=totp(SEC[A]); c.post('codigo.enviar',{'code':code}); ok('código já usado é recusado','já usado' in c.t,c.t)
+c=login1(A); ok('senha certa com 2FA pede código','r=codigo.enviar' in c.t); d=C();d.ck=dict(c.ck);d.req('GET','index.php?r=ativar');ok('não dá para reativar por cima',d.st==303)
+c.post('codigo.enviar',{'code':RC[0].lower()}); ok('código de recuperação entra','Meus espaços' in c.t,c.t)
+c=login1(A); c.post('codigo.enviar',{'code':RC[0]}); ok('código de recuperação só vale uma vez','incorreto' in c.t)
+# corrida: mesmo código em 8 sessões ao mesmo tempo
+unlock();S8=[]
+for _ in range(8): unlock();S8.append(login1(A))
+unlock();fresh(A);code=totp(SEC[A]);fs=[(x,{'code':code,'_csrf':x.csrf()}) for x in S8]
+with ThreadPoolExecutor(8) as p: r=list(p.map(lambda z:z[0].req('POST','index.php?r=codigo.enviar',z[1]).loc,fs))
+ok('mesmo código em 8 pedidos simultâneos entra só uma vez',sum('inicio' in x for x in r)==1,r); unlock()
+for i in range(6): c=login1(A,'errada errada %d'%i)
+ok('bloqueia após 5 senhas erradas',c.st==429 or c.first==429,(c.st,c.first)); c=login1(A); ok('bloqueio vale também para a senha certa',c.first==429); unlock()
+c=login1(A)
+for i in range(9): c.post('codigo.enviar',{'code':'%06d'%i},'index.php?r=codigo')
+ok('bloqueia após 8 códigos errados',c.first==429,c.first); unlock()
+for inj in["' OR '1'='1","ana@exemplo.test'-- ","\" OR 1=1#"]:
+    c=login1(inj,"' OR '1'='1"); ok('injeção de SQL no login: '+inj,'incorretos' in c.t)
+c=C();c.req('POST','index.php?r=entrar.enviar',{'email[]':'x','password[a]':'y'}); ok('campo em formato inesperado não quebra',c.st in(303,403),c.st)
+c=C().req('GET','index.php?r=nao.existe'); ok('rota inexistente',c.st==404); c.req('GET','index.php?r[]=a'); ok('rota em lista',c.st in(303,200,404),c.st)
+c=C().req('GET','index.php?r=espaco.remover&id=1&user=1'); ok('ação por link é recusada',c.st==405)
+# ---------- convites e permissões
+smtp()
+def invite(cl,wid,em,role):
+    cl.post('espaco.convidar',{'id':wid,'email':em,'role':role},f'index.php?r=espaco&id={wid}'); m=re.search(r'id="link" class="break">([^<]+)',cl.t)
+    return U.parse_qs(U.urlparse(html.unescape(m.group(1))).query)['t'][0] if m else None
+def register(tok,em):
+    cl=C();cl.post('convite.cadastrar',{'t':tok,'name':NAME[em],'password':PW[em],'password2':PW[em]},'index.php?r=convite&t='+tok);enroll(cl,em);return cl.get()
+tk=invite(ana,1,E,'editor'); ok('convite por e-mail',tk and len(MAIL)==1 and tk in mailtext().replace('=\n',''),MAIL[-1:])
+ok('token do convite não fica no banco',tk not in sql('select * from gf_invites'))
+edu=register(tk,E); ok('convidado cria conta e vê o espaço','Casa' in edu.t,edu.t)
+c=C().req('GET','index.php?r=convite&t='+tk); ok('convite usado não vale de novo',c.st==404)
+lia=register(invite(ana,1,L,'leitor'),L)
+# xavier tem espaço próprio; entra por convite e é removido
+xav=register(invite(ana,1,X,'editor'),X); xav.post('espaco.criar',{'name':'Loja do Xavier','kind':'negocio'},'index.php'); xw=re.search(r'espaco.registro&amp;id=(\d+)',xav.t).group(1)
+uid={e_:sql(f"select id from gf_users where email='{e_}'") for e_ in(A,E,L,X)}
+ana.post('espaco.remover',{'id':1,'user':uid[X]},'index.php?r=espaco&id=1'); ok('administrador remove pessoa','Pessoa removida' in ana.t)
+xav.get('index.php?r=espaco&id=1'); ok('removido perde o acesso na hora',xav.st==404)
+for who,cl in(('dona de outro espaço',ana),('editor',edu),('leitor',lia)):
+    cl.get('index.php?r=espaco&id='+xw); ok(f'{who} não vê espaço alheio',cl.st==404 and 'Xavier' not in cl.t)
+def deny(cl,who,r,f,codes):
+    cl.csrf('index.php?r=seguranca'); before=sql('select * from gf_members order by 1,2;select * from gf_workspaces;select id,workspace_id,email from gf_invites'); cl.post(r,f,follow=False)
+    ok(f'{who} não pode {r}',cl.st in codes and before==sql('select * from gf_members order by 1,2;select * from gf_workspaces;select id,workspace_id,email from gf_invites'),(cl.st,cl.t))
+pend=invite(ana,1,'novo@exemplo.test','leitor'); pid=sql("select id from gf_invites where email='novo@exemplo.test'")
+for cl,who,wid,cd in((edu,'editor',1,[403]),(lia,'leitor',1,[403]),(xav,'estranho',1,[404]),(ana,'administradora de outro espaço',xw,[404])):
+    deny(cl,who,'espaco.salvar',{'id':wid,'name':'invadido','version':1},cd)
+    deny(cl,who,'espaco.convidar',{'id':wid,'email':'z@exemplo.test','role':'admin'},cd)
+    deny(cl,who,'espaco.papel',{'id':wid,'user':uid[E],'role':'admin'},cd)
+    deny(cl,who,'espaco.remover',{'id':wid,'user':uid[A] if wid==1 else uid[X]},cd)
+    deny(cl,who,'espaco.cancelar-convite',{'id':wid,'invite':pid},cd)
+    cl.get(f'index.php?r=espaco.registro&id={wid}'); ok(f'{who} não lê o registro',cl.st in cd)
+deny(xav,'dono de outro espaço (convite cruzado)','espaco.cancelar-convite',{'id':xw,'invite':pid},[404])
+deny(xav,'dono de outro espaço (membro cruzado)','espaco.papel',{'id':xw,'user':uid[E],'role':'admin'},[404])
+edu.get('index.php?r=espaco&id=1'); ok('editor não vê e-mails dos outros',A not in edu.t and 'Ana Alves' in edu.t)
+deny(ana,'administradora com papel inventado','espaco.papel',{'id':1,'user':uid[E],'role':'dono'},[303])
+deny(ana,'última administradora saindo','espaco.remover',{'id':1,'user':uid[A]},[303])
+deny(ana,'última administradora se rebaixando','espaco.papel',{'id':1,'user':uid[A],'role':'leitor'},[303])
+lia.csrf('index.php?r=convite&t='+pend); lia.csrf('index.php?r=seguranca'); lia.post('convite.aceitar',{'t':pend},follow=False); ok('convite de outro e-mail é recusado',lia.st==403)
+# ---------- uso simultâneo
+ana.post('espaco.papel',{'id':1,'user':uid[E],'role':'admin'},'index.php?r=espaco&id=1')
+ana.get('index.php?r=espaco&id=1');edu.get('index.php?r=espaco&id=1');v=re.search(r'name="version" value="(\d+)"',ana.t).group(1)
+f=[(ana,{'id':1,'version':v,'name':'Casa da Ana','_csrf':ana.csrf()}),(edu,{'id':1,'version':v,'name':'Casa do Edu','_csrf':edu.csrf()})]
+with ThreadPoolExecutor(2) as p: list(p.map(lambda z:z[0].req('POST','index.php?r=espaco.salvar',z[1]),f))
+ana.get('index.php?r=espaco&id=1');edu.get('index.php?r=espaco&id=1'); msg=[('Nome salvo' in q.t,'Outra pessoa alterou' in q.t) for q in(ana,edu)]
+ok('duas edições simultâneas: uma salva e a outra é avisada',sorted(msg)==[(False,True),(True,False)],msg)
+bad=0
+for _ in range(6):
+    sql(f"update gf_members set role='admin' where workspace_id=1 and user_id in({uid[A]},{uid[E]})"); unlock()
+    f=[(ana,{'id':1,'user':uid[A],'role':'leitor','_csrf':ana.csrf('index.php?r=seguranca')}),(edu,{'id':1,'user':uid[E],'role':'leitor','_csrf':edu.csrf('index.php?r=seguranca')})]
+    with ThreadPoolExecutor(2) as p: st=list(p.map(lambda z:z[0].req('POST','index.php?r=espaco.papel',z[1]).st,f))
+    if sql("select count(*) from gf_members where workspace_id=1 and role='admin'")!='1' or 500 in st: bad+=1
+ok('dois administradores saindo juntos nunca deixam o espaço sem administrador',bad==0,bad)
+sql(f"update gf_members set role='admin' where workspace_id=1 and user_id={uid[A]};update gf_members set role='editor' where workspace_id=1 and user_id={uid[E]}")
+with ThreadPoolExecutor(12) as p: st=list(p.map(lambda i:(lambda q:(q.st,'Lia Costa' in q.t))((lambda z:(setattr(z,'ck',dict([ana,edu,lia][i%3].ck)),z.get('index.php?r=espaco&id=1'))[1])(C())),range(90)))
+ok('90 acessos de 3 pessoas ao mesmo tempo sem erro',all(s==(200,True) for s in st),set(st))
+# ---------- etapa 2: contas, cartões e lançamentos
+unlock()
+D=lambda s:int(sql(s) or 0)
+import datetime as DT
+TZ=DT.timezone(DT.timedelta(hours=-3));HOJE=DT.datetime.now(TZ).date();MES=HOJE.strftime('%Y-%m')
+def addm(m,k): y,mm=map(int,m.split('-'));t=y*12+mm-1+k;return f'{t//12}-{t%12+1:02d}'
+def P(cl,r,f,ws=1,page=None): return cl.post(r,{'e':ws,**f},page or f'index.php?r=contas&e={ws}')
+def fig(cl,m,ws=1):
+    cl.get(f'index.php?r=mes&e={ws}&mes={m}'); return [int(re.sub(r'\D','',x))*(-1 if '-' in x else 1) for x in re.findall(r'<dd class="[^"]*">([^<]+)|<dd>([^<]+)',cl.t) for x in[x[0] or x[1]]]
+cat=lambda n_,ws=1:sql(f"select id from gf_categories where workspace_id={ws} and name='{n_}'")
+P(edu,'conta.salvar',{'name':'Banco A','kind':'corrente','opening':'1.000,10','opening_date':'2025-01-01'}); ok('editor cria conta','Conta salva' in edu.t,edu.t)
+P(edu,'conta.salvar',{'name':'Carteira','kind':'dinheiro','opening':'-50','opening_date':'2025-01-01'})
+P(edu,'conta.salvar',{'name':'Banco A','kind':'corrente','opening':'0','opening_date':'2025-01-01'}); ok('nome repetido é recusado','Já existe' in edu.t)
+P(edu,'cartao.salvar',{'name':'Cartão X','closing_day':'10','due_day':'17','limit':'5000'})
+P(edu,'cartao.salvar',{'name':'Cartão Y','closing_day':'28','due_day':'5','limit':''})
+a1,a2=(sql(f"select id from gf_accounts where name='{x}'") for x in('Banco A','Carteira')); k1,k2=(sql(f"select id from gf_cards where name='{x}'") for x in('Cartão X','Cartão Y'))
+def lanca(cl,tipo,desc,val,data,onde,ct,ws=1,**x): return P(cl,'lancamento.criar',{'type':tipo,'description':desc,'amount':val,'date':data,'where':onde,'category':ct,'paid':'1',**x},ws)
+lanca(edu,'receita','Salário','3.000,00','2025-03-05','c'+a1,cat('Salário')); ok('lança receita','Lançamento salvo' in edu.t,edu.t)
+lanca(edu,'despesa','Mercado','70+138,50','2025-03-06','c'+a1,cat('Alimentação')); ok('soma no campo de valor',D("select amount_cents from gf_entries where description='Mercado'")==20850)
+P(edu,'lancamento.criar',{'type':'transferencia','description':'Saque','amount':'100','date':'2025-03-07','from':a1,'to':a2,'paid':'1'})
+f=fig(ana,'2025-03'); ok('transferência não conta como entrada nem saída',f==[95010,300000,20850,95010+300000-20850],f)
+b=dict(re.findall(r'<td>(Banco A|Carteira)</td><td class="num">R\$ (-?[\d.,]+)',ana.t)); ok('saldo por conta',b=={'Banco A':'3.691,60','Carteira':'50,00'},b)
+# faturas: datas ao redor do fechamento
+from decimal import Decimal
+def inv(d): return sql(f"select date_format(invoice_month,'%Y-%m') from gf_entries where description='{d}' order by id limit 1")
+for i,(k,dt,esp) in enumerate([(k1,'2025-04-09','2025-04'),(k1,'2025-04-10','2025-05'),(k2,'2025-01-27','2025-02'),(k2,'2025-02-27','2025-03'),(k2,'2025-02-28','2025-04'),(k2,'2025-12-30','2026-02')]):
+    lanca(edu,'despesa',f'fech{i}','1','%s'%dt,'k'+k,cat('Diversos')); ok(f'compra de {dt} cai na fatura {esp}',inv(f'fech{i}')==esp,inv(f'fech{i}'))
+sql("delete from gf_entries where description like 'fech%'")
+lanca(edu,'despesa','Geladeira','1.000,00','2025-05-02','k'+k1,cat('Habitação'),parts='3',first='1',amount_is='total')
+r=sql("select concat(part,':',amount_cents,':',date_format(invoice_month,'%Y-%m')) from gf_entries where description='Geladeira' order by part").split(); ok('parcelas fecham o total sem perder centavo',r==['1:33334:2025-05','2:33333:2025-06','3:33333:2025-07'],r)
+lanca(edu,'despesa','Celular','327,45','2025-05-02','k'+k1,cat('Diversos'),parts='5',first='4',amount_is='parcela'); r=sql("select concat(part,':',amount_cents,':',date_format(invoice_month,'%Y-%m')) from gf_entries where description='Celular' order by part").split(); ok('compra em andamento começa na parcela certa',r==['4:32745:2025-05','5:32745:2025-06'],r)
+f=fig(ana,'2025-05'); ok('compra no cartão conta como saída no mês da fatura',f[2]==33334+32745,f)
+F=lambda m:f'index.php?r=fatura&e=1&cartao={k1}&mes={m}'
+pay=lambda cl,m,v,**x:P(cl,'fatura.pagar',{'cartao':k1,'mes':m,'from':a1,'date':'2025-05-17','amount':v,**x},page=F(m))
+pay(edu,'2025-05','700'); ok('não deixa pagar mais que a fatura','Falta pagar só R$ 660,79' in edu.t,edu.t)
+for nome,x in [('conta vazia',''),('conta inexistente','999999')]:
+    pay(edu,'2025-05','300',**{'from':x}); ok('fatura com '+nome+' pede a conta na mesma tela',edu.first==303 and edu.st==200 and 'Selecione a conta para pagar a fatura.' in edu.t and 'Registrar pagamento' in edu.t and D("select count(*) from gf_entries where type='fatura'")==0,(edu.first,edu.st,edu.t))
+ok('campo da conta é obrigatório na fatura',re.search(r'<select id="s-from" name="from" required',edu.t),edu.t)
+P(edu,'lancamento.criar',{'type':'transferencia','description':'sem contas','amount':'1','date':'2025-03-07','from':'','to':''}); ok('transferência sem conta mostra aviso',edu.first==422 and 'Escolha uma conta.' in edu.t,edu.first)
+P(edu,'fixa.salvar',{'type':'despesa','description':'sem conta','amount':'1','day':'1','where':'','category':cat('Diversos'),'start':MES}); ok('conta fixa sem conta mostra aviso',edu.st in(200,422) and 'Escolha uma conta ou um cartão.' in edu.t,(edu.first,edu.st))
+pay(edu,'2025-05','300'); ok('pagamento parcial','Pagamento registrado' in edu.t and '360,79' in edu.t)
+g=[(q,{'e':1,'cartao':k1,'mes':'2025-05','from':a1,'date':'2025-05-17','amount':'360,79','_csrf':q.csrf('index.php?r=contas&e=1')}) for q in(ana,edu)]
+with ThreadPoolExecutor(2) as p: list(p.map(lambda z:z[0].req('POST','index.php?r=fatura.pagar',z[1]),g))
+ok('duas pessoas pagando a mesma fatura: só um pagamento vale',D("select sum(amount_cents) from gf_entries where type='fatura'")==66079)
+f=fig(ana,'2025-05'); ok('pagar a fatura não conta a saída de novo',f[2]==66079 and f[3]==f[0]-66079,f)
+# edição simultânea de lançamento
+mid=sql("select id from gf_entries where description='Mercado'"); ed=f'index.php?r=lancamento&e=1&id={mid}'
+def ef(cl,**x): cl.get(ed);v=re.search(r'name="version" value="(\d+)"',cl.t).group(1);return {'e':1,'id':mid,'version':v,'description':'Mercado','amount':'208,50','date':'2025-03-06','where':'c'+a1,'category':cat('Alimentação'),'paid':'1','_csrf':cl.csrf(),**x}
+g=[(ana,ef(ana,amount='111,11')),(edu,ef(edu,amount='222,22'))]
+with ThreadPoolExecutor(2) as p: st=list(p.map(lambda z:z[0].req('POST','index.php?r=lancamento.salvar',z[1]).st,g))
+lost=[z for z,s_ in zip(g,st) if s_==409]; ok('edição simultânea: uma salva e a outra é avisada',sorted(st)==[303,409],st)
+q,ff=lost[0]; ok('aviso mostra o valor salvo e mantém o digitado',('111,11' in q.t and '222,22' in q.t and 'salvou este lançamento' in q.t),q.t)
+v=re.search(r'name="version" value="(\d+)"',q.t).group(1); q.req('POST','index.php?r=lancamento.salvar',{**ff,'version':v,'_csrf':q.csrf()}); ok('depois do aviso dá para salvar por cima',q.st==303 and D(f'select amount_cents from gf_entries where id={mid}')==int(ff['amount'].replace(',','')))
+v=sql(f'select version from gf_entries where id={mid}'); P(edu,'lancamento.excluir',{'id':mid,'version':int(v)-1}); ok('não exclui o que outra pessoa acabou de mudar',sql(f'select deleted_at from gf_entries where id={mid}')=='NULL')
+P(edu,'lancamento.excluir',{'id':mid,'version':v}); ok('exclui e oferece desfazer','Desfazer' in edu.t and D(f'select count(*) from gf_entries where id={mid} and deleted_at is not null')==1)
+P(edu,'lancamento.restaurar',{'id':mid}); ok('desfaz a exclusão','restaurado' in edu.t)
+ge=sql("select id from gf_entries where description='Geladeira' and part=2"); edu.get(f'index.php?r=lancamento&e=1&id={ge}'); v=re.search(r'name="version" value="(\d+)"',edu.t).group(1)
+edu.post('lancamento.salvar',{'e':1,'id':ge,'version':v,'description':'Geladeira nova','amount':'300','date':'2025-05-02','where':'k'+k1,'category':cat('Habitação'),'invoice':'2025-06','scope':'proximas'}); r=sql("select concat(part,':',description,':',amount_cents) from gf_entries where description like 'Geladeira%' order by part").split('\n'); ok('altera esta parcela e as próximas',r==['1:Geladeira:33334','2:Geladeira nova:30000','3:Geladeira nova:30000'],r)
+# contas fixas
+P(edu,'fixa.salvar',{'type':'despesa','description':'Luz','amount':'200','day':'31','where':'c'+a1,'category':cat('Habitação'),'start':addm(MES,-1)}); ok('cria conta fixa','Conta fixa criada' in edu.t and 'Luz' in edu.t,edu.t)
+P(edu,'fixa.salvar',{'type':'despesa','description':'Streaming','amount':'44,90','day':'5','where':'k'+k1,'category':cat('Entretenimento'),'start':MES})
+cs=[]
+for i in range(9): z=C();z.ck=dict([ana,edu,lia][i%3].ck);cs.append(z)
+with ThreadPoolExecutor(9) as p: st=list(p.map(lambda z:z.req('GET',f'index.php?r=mes&e=1&mes={addm(MES,2)}').st,cs))
+ok('9 acessos simultâneos não duplicam conta fixa',set(st)=={200} and D("select count(*) from gf_entries where description='Luz'")==4 and D("select count(*) from gf_entries where description='Streaming'")==3,(st,sql("select description,count(*) from gf_entries where recurring_id is not null group by 1")))
+import calendar
+y,mm=map(int,addm(MES,2).split('-'));ok('dia 31 recua no mês curto',sql(f"select max(date) from gf_entries where description='Luz'")==f'{y}-{mm:02d}-{calendar.monthrange(y,mm)[1]}')
+ana.get('index.php?r=mes&e=1'); ok('pendente de mês anterior é avisado','ainda sem pagamento' in ana.t and 'Luz' in ana.t)
+hoje=lambda:sum(D(f"select coalesce(sum(if(type='receita',1,-1)*amount_cents),0) from gf_entries where account_id is not null and type<>'transferencia' and paid=1 and deleted_at is null and date<='{HOJE}'") for _ in[0])
+old=hoje(); lz=sql(f"select id from gf_entries where description='Luz' and recurring_month='{MES}-01'"); P(edu,'lancamento.pagar',{'id':lz,'version':1}); ok('marcar como pago muda o saldo de hoje',hoje()==old-20000 and sql(f'select date from gf_entries where id={lz}')<=str(HOJE))
+fx=sql("select id from gf_recurring where description='Luz'"); fv=sql(f'select version from gf_recurring where id={fx}')
+tb=sql(f"select id from gf_entries where description='Luz' and recurring_month='{addm(MES,1)}-01'"); P(edu,'lancamento.excluir',{'id':tb,'version':1})
+P(edu,'fixa.salvar',{'id':fx,'version':fv,'description':'Luz','amount':'250','day':'15','where':'c'+a1,'category':cat('Habitação'),'from_date':addm(MES,1)+'-01'},page=f'index.php?r=fixas&e=1'); edu.get(f'index.php?r=mes&e=1&mes={addm(MES,3)}')
+r=sql("select concat(date_format(recurring_month,'%Y-%m'),':',amount_cents) from gf_entries where description='Luz' and deleted_at is null order by 1").split(); ok('mudança vale do mês seguinte em diante e o mês excluído não volta',r==[f'{addm(MES,-1)}:20000',f'{MES}:20000',f'{addm(MES,2)}:25000',f'{addm(MES,3)}:25000'],r)
+P(edu,'cadastro.arquivar',{'what':'conta','id':a1,'version':1}); ok('conta em uso por conta fixa não arquiva','contas fixas ativas' in edu.t)
+P(edu,'fixa.alternar',{'id':fx}); edu.get(f'index.php?r=mes&e=1&mes={addm(MES,5)}'); ok('encerrar para de lançar',D(f"select count(*) from gf_entries where description='Luz' and deleted_at is null and recurring_month>'{MES}-01'")==0)
+P(edu,'cadastro.arquivar',{'what':'conta','id':a1,'version':1}); ok('conta com saldo não arquiva','não está zerado' in edu.t)
+# entradas inválidas
+base=dict(type='despesa',description='x',amount='1',date='2025-03-01',where='c'+a1,category=cat('Diversos'))
+n0=D('select count(*) from gf_entries')
+for nome,x in [('valor negativo',{'amount':'-5'}),('valor zero',{'amount':'0'}),('valor em texto',{'amount':'1e9'}),('valor enorme',{'amount':'999999999+999999999'}),('data impossível',{'date':'2025-02-30'}),('data antes da conta',{'date':'2024-12-31'}),('sem categoria',{'category':''}),('categoria de receita em despesa',{'category':cat('Salário')}),('sem conta',{'where':''}),('parcelas demais',{'where':'k'+k1,'parts':'500'}),('descrição vazia',{'description':' '}),('tipo fatura forjado',{'type':'fatura','where':'','category':''})]:
+    P(edu,'lancamento.criar',{**base,**x},page='index.php?r=lancamento.novo&e=1'); ok('recusa '+nome,edu.st==422 and D('select count(*) from gf_entries')==n0,(edu.st))
+ok('formulário volta preenchido depois do erro','name="description"' in edu.t)
+xss='<img src=x onerror=alert(1)>"\''; lanca(edu,'despesa',xss,'1','2025-03-08','c'+a1,cat('Diversos')); ana.get('index.php?r=mes&e=1&mes=2025-03'); u1=ana.t; ana.get('index.php?r=lancamento.novo&e=1'); ok('HTML na descrição aparece como texto','<img src=x' not in u1+ana.t and '&lt;img' in u1)
+# separação entre espaços e papéis
+P(xav,'conta.salvar',{'name':'Caixa da loja','kind':'corrente','opening':'0','opening_date':'2025-01-01'},ws=xw); xa=sql("select id from gf_accounts where name='Caixa da loja'"); xc=cat('Vendas',xw)
+P(xav,'cartao.salvar',{'name':'Cartão loja','closing_day':'1','due_day':'8'},ws=xw); xk=sql("select id from gf_cards where name='Cartão loja'")
+lanca(xav,'receita','Venda secreta','10','2025-03-01','c'+xa,xc,ws=xw); xe=sql("select id from gf_entries where description='Venda secreta'"); snap=lambda:sql('select * from gf_entries order by id;select * from gf_accounts;select * from gf_cards;select * from gf_categories;select * from gf_recurring')
+S0=snap()
+for x in({'where':'c'+xa},{'where':'k'+xk},{'category':xc},{'person':uid[X]}): P(edu,'lancamento.criar',{**base,**x}); ok('não usa cadastro de outro espaço: '+str(list(x)),snap()==S0 and edu.first==422,edu.first)
+P(edu,'lancamento.criar',{'type':'transferencia','description':'desvio','amount':'1','date':'2025-03-01','from':a1,'to':xa}); ok('não transfere para conta de outro espaço',snap()==S0)
+GET=['mes','contas','cartoes','fixas','categorias','lancamento.novo',f'lancamento&id={xe}',f'fatura&cartao={xk}']
+for rr in GET: edu.req('GET',f'index.php?r={rr}&e={xw}'); ok(f'estranho não abre {rr}',edu.st==404)
+edu.req('GET',f'index.php?r=lancamento&e=1&id={xe}'); ok('não abre lançamento alheio pelo próprio espaço',edu.st==404); edu.req('GET',f'index.php?r=fatura&e=1&cartao={xk}'); ok('não abre fatura alheia pelo próprio espaço',edu.st==404)
+W={'lancamento.criar':base,'lancamento.salvar':{**base,'id':mid,'version':1},'lancamento.excluir':{'id':mid,'version':99},'lancamento.restaurar':{'id':mid},'lancamento.pagar':{'id':mid,'version':1},'fatura.pagar':{'cartao':k1,'mes':'2025-06','from':a1,'date':'2025-06-01','amount':'1'},'conta.salvar':{'name':'z','kind':'corrente','opening':'1','opening_date':'2025-01-01'},'cartao.salvar':{'name':'z','closing_day':1,'due_day':9},'fixa.salvar':{'type':'despesa','description':'z','amount':'1','day':1,'where':'c'+a1,'category':cat('Diversos'),'start':MES},'fixa.alternar':{'id':fx},'categoria.salvar':{'name':'z','type':'despesa'},'cadastro.arquivar':{'what':'conta','id':a2,'version':1}}
+S0=snap()
+for rr,ff in W.items():
+    lia.csrf('index.php?r=seguranca'); lia.post(rr,{'e':1,**ff},follow=False); ok(f'leitor não pode {rr}',lia.st==403 and snap()==S0,lia.st)
+    xav.csrf('index.php?r=seguranca'); xav.post(rr,{'e':1,**ff},follow=False); ok(f'estranho não pode {rr}',xav.st==404 and snap()==S0,xav.st)
+for rr,ff in [('lancamento.salvar',{**base,'where':'c'+xa,'category':xc,'id':mid,'version':1}),('lancamento.excluir',{'id':mid,'version':2}),('lancamento.pagar',{'id':mid,'version':1}),('fatura.pagar',{'cartao':k1,'mes':'2025-06','from':xa,'date':'2025-06-01','amount':'1'}),('conta.salvar',{'id':a1,'version':1,'name':'z','kind':'corrente','opening':'1','opening_date':'2025-01-01'}),('cartao.salvar',{'id':k1,'version':1,'name':'z','closing_day':1,'due_day':9}),('fixa.alternar',{'id':fx}),('categoria.salvar',{'id':cat('Diversos'),'version':1,'name':'z'}),('cadastro.arquivar',{'what':'conta','id':a2,'version':1})]:
+    xav.csrf('index.php?r=seguranca'); xav.post(rr,{'e':xw,**ff},follow=False); ok(f'item alheio pelo próprio espaço: {rr}',snap()==S0 and xav.st in(404,303),xav.st)
+r=sh(DB,'mariadb','-ugf','-psenha-teste','gf',inp=f"insert into gf_entries(workspace_id,type,date,description,amount_cents,account_id,category_id,paid,created_at,updated_at) values(1,'despesa','2025-01-01','x',1,{xa},{cat('Diversos')},1,now(),now())"); ok('o próprio banco recusa misturar espaços','foreign key' in r.stderr.lower(),r.stderr)
+lia.get('index.php?r=mes&e=1&mes=2025-03'); ok('leitor consulta sem botões de edição',lia.st==200 and 'lancamento.novo' not in lia.t and 'Mercado' in lia.t)
+ana.get('index.php?r=mes&e=1&mes=2025-05&categoria='+cat('Habitação')); ok('filtro por categoria inclui compras do cartão','Geladeira' in ana.t and 'Celular' not in ana.t.split('Lançamentos</h2>')[1].split('</form>')[1])
+with ThreadPoolExecutor(6) as p:
+    cs=[]
+    for i in range(24): z=C();z.ck=dict([ana,edu][i%2].ck);z.tok=[ana,edu][i%2].csrf('index.php?r=contas&e=1') if i<2 else cs[i%2].tok;cs.append(z)
+    b0=D(f"select count(*) from gf_entries where description='sim'"); st=list(p.map(lambda z:z.req('POST','index.php?r=lancamento.criar',{**base,'e':1,'description':'sim','amount':'0,01','_csrf':z.tok}).st,cs))
+ok('24 lançamentos simultâneos de duas pessoas são todos gravados',set(st)=={303} and D("select count(*) from gf_entries where description='sim'")==24,st)
+unlock()
+# ---------- etapa 3: empréstimos, investimentos e importação (dados inventados)
+import io,zipfile
+c1=lambda t:re.sub(r'\s+',' ',html.unescape(re.sub(r'<[^>]+>',' ',t)))
+Lp=lambda i,ws=1:f'index.php?r=emprestimo&e={ws}&id={i}'
+new=dict(direction='fornecido',name='Bia Teste',amount='1.000,00',date='2025-03-10'); g0=fig(ana,'2025-03')
+P(edu,'emprestimo.criar',{**new,'from':a1}); l1=sql("select id from gf_loans where name='Bia Teste'"); ok('cria empréstimo fornecido','Empréstimo salvo' in edu.t and '1.000,00' in edu.t,edu.t)
+g=fig(ana,'2025-03'); ok('emprestar mexe no saldo, mas não é despesa',g[1:3]==g0[1:3] and g[3]==g0[3]-100000,(g0,g))
+move=lambda cl,i,v,**x:P(cl,'emprestimo.movimento',{'id':i,'move':'pagamento','amount':v,'date':'2025-03-20','from':a1,**x},page=Lp(i))
+move(edu,l1,'330',interest='30'); g=fig(ana,'2025-03'); ok('pagamento com juros: só os juros são entrada',g[1]==g0[1]+3000 and g[3]==g0[3]-100000+33000,g)
+edu.get(Lp(l1)); ok('juros não abatem a dívida','700,00' in edu.t); move(edu,l1,'700,01'); ok('não aceita receber mais que o devido','Falta pagar só R$ 700,00' in edu.t); move(edu,l1,'10',interest='11'); ok('juros não passam do pagamento','não podem passar' in edu.t)
+qs=[(q,{'e':1,'id':l1,'move':'pagamento','amount':'700','date':'2025-03-21','_csrf':q.csrf('index.php?r=contas&e=1')}) for q in(ana,edu)]
+with ThreadPoolExecutor(2) as p: list(p.map(lambda z:z[0].req('POST','index.php?r=emprestimo.movimento',z[1]),qs))
+ok('dois pagamentos simultâneos do mesmo empréstimo: só um vale',D(f"select sum(amount_cents-interest_cents) from gf_entries where loan_id={l1} and type='emp_entra'")==100000)
+ok('movimento sem conta não mexe no saldo',fig(ana,'2025-03')[3]==g0[3]-100000+33000)
+P(edu,'emprestimo.criar',{**new,'name':'Banco Teste','direction':'tomado','amount':'500','from':''}); l2=sql("select id from gf_loans where name='Banco Teste'"); move(edu,l2,'100',**{'from':''}); edu.get(Lp(l2)); ok('empréstimo tomado abate o que foi pago','400,00' in edu.t and 'pegou emprestado' in edu.t)
+mv=sql(f"select max(id) from gf_entries where loan_id={l2}"); edu.get(Lp(l2)); P(edu,'lancamento.excluir',{'id':mv,'version':1},page=Lp(l2)); ok('excluir o pagamento devolve a dívida','Movimento excluído' in edu.t and edu.t.count('500,00')>=2,edu.t)
+edu.req('GET',f'index.php?r=lancamento&e=1&id={sql(f"select min(id) from gf_entries where loan_id={l1}")}'); ok('movimento não abre no formulário comum',edu.st==404)
+for nome,x in[('valor vazio',{'amount':''}),('data futura',{'date':'2098-01-01'}),('conta de outro espaço',{'from':xa}),('sem nome',{'name':''})]: n0=D('select count(*) from gf_loans')+D('select count(*) from gf_entries'); P(edu,'emprestimo.criar',{**new,**x}); ok('empréstimo recusa '+nome,D('select count(*) from gf_loans')+D('select count(*) from gf_entries')==n0)
+P(edu,'investimento.salvar',{'name':'Tesouro Teste','kind':'renda_fixa','owner':'Ana'}); i1=sql("select id from gf_investments where name='Tesouro Teste'"); Ip=lambda i,ws=1:f'index.php?r=investimento&e={ws}&id={i}'
+inv3=lambda r,**x:P(edu,'investimento.'+r,{'id':i1,'date':'2025-04-01','from':a1,**x},page=Ip(i1)); g0=fig(ana,'2025-04')
+inv3('movimento',move='aplicacao',amount='1000'); g=fig(ana,'2025-04'); ok('aplicar tira da conta, mas não é despesa',g[1:3]==g0[1:3] and g[3]==g0[3]-100000,(g0,g))
+inv3('valor',amount='1.050,00',date='2025-04-30'); inv3('movimento',move='resgate',amount='50',date='2025-05-02'); inv3('movimento',move='aplicacao',amount='200',date='2025-05-03',**{'from':''}); t=c1(edu.t); ok('valor atual soma o que veio depois do último valor informado','1.200,00' in t and re.search(r'Resultado\s+R\$ 50,00',t),t)
+edu.get('index.php?r=investimentos&e=1'); ok('lista de investimentos mostra o total','1.200,00' in edu.t)
+xivs="insert into gf_investments(workspace_id,name,kind,updated_at) values(%s,'Segredo','outro',now());insert into gf_loans(workspace_id,direction,name,updated_at) values(%s,'fornecido','Segredo',now())"%(xw,xw); sql(xivs); xi=sql("select id from gf_investments where name='Segredo'"); xl=sql("select id from gf_loans where name='Segredo'")
+snap3=lambda:snap()+sql('select * from gf_loans;select * from gf_investments;select * from gf_investment_values;select id,status,md5(data) from gf_imports')
+S0=snap3()
+for r_ in('emprestimos','investimentos',f'emprestimo&id={xl}',f'investimento&id={xi}'): edu.req('GET',f'index.php?r={r_}&e={xw}'); ok(f'estranho não abre {r_.split("&")[0]}',edu.st==404)
+for r_ in(f'emprestimo&id={xl}',f'investimento&id={xi}'): edu.req('GET',f'index.php?r={r_}&e=1'); ok(f'{r_.split("&")[0]} alheio não abre pelo próprio espaço',edu.st==404)
+W3={'emprestimo.criar':new,'emprestimo.salvar':{'id':l1,'version':1,'name':'z'},'emprestimo.movimento':{'id':l1,'move':'mais','amount':'1','date':'2025-03-20'},'investimento.salvar':{'name':'z','kind':'outro'},'investimento.movimento':{'id':i1,'move':'aplicacao','amount':'1','date':'2025-03-20'},'investimento.valor':{'id':i1,'amount':'1','date':'2025-03-20'}}
+IMP={'importar.enviar':{},'importar.cancelar':{},'importar.gravar':{'id':1},'importar.desfazer':{'id':1}}
+for rr,ff in {**W3,**IMP}.items():
+    for cl,who,cd in((lia,'leitor',403),(xav,'estranho',404))+(((edu,'editor',403),) if rr in IMP else ()):
+        cl.csrf('index.php?r=seguranca'); cl.post(rr,{'e':1,**ff},follow=False); ok(f'{who} não pode {rr}',cl.st==cd and snap3()==S0,cl.st)
+for rr in('emprestimo.salvar','emprestimo.movimento','investimento.salvar','investimento.movimento','investimento.valor'):
+    xav.csrf('index.php?r=seguranca'); xav.post(rr,{'e':xw,**W3[rr],'id':i1 if 'inv' in rr else l1,'version':1},follow=False); ok(f'item alheio pelo próprio espaço: {rr}',snap3()==S0 and xav.st in(303,404),xav.st)
+edu.req('GET','index.php?r=importar&e=1'); ok('só administrador abre a importação',edu.st==403)
+# planilha inventada, montada à mão
+def col(i): return chr(64+i) if i<=26 else chr(64+(i-1)//26)+chr(65+(i-1)%26)
+def xl_(sheets,**extra):
+    b=io.BytesIO(); z=zipfile.ZipFile(b,'w',zipfile.ZIP_DEFLATED); esc=lambda t:html.escape(t); NS='xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+    z.writestr('xl/workbook.xml',f'<workbook {NS} xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+''.join(f'<sheet name="{esc(n_)}" sheetId="{i}" r:id="rId{i}"/>' for i,n_ in enumerate(sheets,1))+'</sheets></workbook>')
+    z.writestr('xl/_rels/workbook.xml.rels','<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+''.join(f'<Relationship Id="rId{i}" Target="worksheets/sheet{i}.xml"/>' for i in range(1,len(sheets)+1))+'</Relationships>')
+    for i,(n_,rows) in enumerate(sheets.items(),1):
+        x='';
+        for r_,cs_ in sorted(rows.items()):
+            x+=f'<row r="{r_}">'+''.join(f'<c r="{col(k)}{r_}" t="inlineStr"><is><t>{esc(v)}</t></is></c>' if isinstance(v,str) else f'<c r="{col(k)}{r_}"><f>1+1</f><v>{v}</v></c>' for k,v in sorted(cs_.items()) if v is not None)+'</row>'
+        z.writestr(f'xl/worksheets/sheet{i}.xml',f'<?xml version="1.0"?><worksheet {NS}><sheetData>{x}</sheetData></worksheet>')
+    for k,v in extra.items(): z.writestr(k.replace('__','/')+'.xml',v)
+    z.close(); return b.getvalue()
+def block(R,r_,c_,label,ini,rows,cards=()):
+    put=lambda q,*v:[R.setdefault(q,{}).__setitem__(c_+k,x) for k,x in enumerate(v) if x is not None]
+    put(r_,label,None,None,'Saldo Inicial',ini); put(r_+1,'Categoria','Descrição','Crédito','Débito','Saldo')
+    for i,x in enumerate(rows): put(r_+2+i,*x)
+    q=r_+30
+    for nome,itens in cards:
+        put(q,'Cartão '+nome,None,label,'Valor total',sum(x[2] for x in itens)); put(q+1,'Categoria','Local','Valor','Núm. de parcelas','Núm. Parcela')
+        for i,x in enumerate(itens): put(q+2+i,*x)
+        q+=20
+XSS='<b>Forro</b>'
+R={}
+block(R,1,1,'Janeiro',100.0,[('Renda','Salário Padaria',1000.0,0,1100.0),('Aposentadoria','Previdência Bia',0,200.0,900.0),(None,'Cartão Azul',None,150.0,750.0),*[(None,None,0,33.0,750.0-33*k) for k in(1,2,3)],('Ajuste',None,0,5.0,745.0)],[('Azul',[('Casa','TV',100.0,3.0,1.0),(None,XSS,50.0)])])
+block(R,1,7,'Fevereiro',745.0,[('Alimentação','Mercado Sol',0,45.0,700.0),(None,'Cartão Azul',0,100.0,600.0),('Investimentos','Fundo Reserva',None,20.0,600.0)],[('Azul',[('Casa','TV',100.0,3.0,2.0)])])
+block(R,1,13,'Março de 2025',650.0,[(None,'Resgate de Aplicação',10.0,None,660.0),(None,'Beat pagou',40.0,None,700.0),(None,'Cartão Azul',None,120.0,580.0)],[('Azul',[('Casa','TV',100.0,3.0,3.0)])])
+MN=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro']; N={}
+block(N,1,1,MN[HOJE.month-1],580.0,[('Habitação','Luz',None,80.0,500.0),(None,'Cartão Azul',None,90.0,410.0)],[('Azul',[(None,'Sofá',90.0,2.0,1.0)])])
+Z={};block(Z,1,1,'Janeiro',1.0,[(None,'Projeção',1.0,None,2.0)])
+day_=lambda a,b_,c_:float((DT.date(a,b_,c_)-DT.date(1899,12,30)).days)
+LO={2:{1:'Beatriz Teste'},3:{1:'Valor emprestado',2:100.0},4:{1:'Valor pago',2:110.0},6:{1:'Data',2:day_(2025,2,10)},8:{1:'Data do pagamento',2:'Valor recebido'},9:{1:day_(2025,3,5),2:40.0},10:{1:day_(2025,4,5),2:70.0}}
+BOOK={'2025':R,str(HOJE.year):N,'2098':Z,'Emprestimos':LO,'Anotações':{1:{1:'nada'}}}; GOOD=xl_(BOOK)
+def upload(cl,ws,data,name='p.xlsx',**x):
+    tk_=cl.csrf(f'index.php?r=importar&e={ws}'); bd='xxFRONTEIRAxx'; b_=b''
+    for k,v in {'e':str(ws),'_csrf':tk_,**x}.items(): b_+=f'--{bd}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
+    b_+=f'--{bd}\r\nContent-Disposition: form-data; name="file"; filename="{name}"\r\nContent-Type: application/octet-stream\r\n\r\n'.encode()+data+f'\r\n--{bd}--\r\n'.encode()
+    h={'Host':'exemplo.test','X-Forwarded-Proto':'https','User-Agent':'teste','Cookie':'; '.join(f'{k}={v}' for k,v in cl.ck.items()),'Content-Type':'multipart/form-data; boundary='+bd}
+    q=http.client.HTTPConnection('127.0.0.1',PORT,timeout=60);q.request('POST',B+'index.php?r=importar.enviar',b_,h);r_=q.getresponse();r_.read();cl.first=r_.status; return cl.get(f'index.php?r=importar&e={ws}')
+ana.post('espaco.criar',{'name':'Histórico','kind':'casa'},'index.php'); iw=sql("select id from gf_workspaces where name='Histórico'")
+dt='<!DOCTYPE x [<!ENTITY a SYSTEM "file:///etc/passwd">]>'; SH='<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+def swap(part,txt):
+    i=zipfile.ZipFile(io.BytesIO(GOOD));b_=io.BytesIO();o=zipfile.ZipFile(b_,'w',zipfile.ZIP_DEFLATED)
+    for n_ in i.namelist(): o.writestr(n_,txt if n_==part else i.read(n_))
+    o.close();return b_.getvalue()
+S1='xl/worksheets/sheet1.xml'
+for nome,data in[('arquivo vazio',b''),('texto renomeado',b'<?php phpinfo();'),('ZIP sem planilha',xl_({'a':{}}).replace(b'xl/workbook',b'xl/xorkbook')),('ZIP cortado',GOOD[:len(GOOD)//2]),('entidade externa',swap(S1,dt+SH+'<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>&a;</t></is></c></row></sheetData></worksheet>')),('XML inflado',swap(S1,SH+' '*40_000_000+'</worksheet>')),('XML quebrado',swap(S1,'<a><b')),('sem meses',xl_({'2025':{1:{1:'oi'}}})),('fórmula sem resultado',swap(S1,zipfile.ZipFile(io.BytesIO(GOOD)).read(S1).replace(b'<v>1000.0</v>',b'')))]:
+    upload(ana,iw,data); ok('importação recusa '+nome,'role="alert"' in ana.t and 'root:' not in ana.t and sql(f'select count(*) from gf_imports where workspace_id={iw}')=='0' and ana.st==200,(ana.first,c1(ana.t)[:300]))
+upload(ana,iw,GOOD); t=c1(ana.t); pv=sql(f"select id from gf_imports where workspace_id={iw}")
+ok('prévia abre e nada é gravado','Nada foi gravado' in t and sql(f'select count(*) from gf_entries where workspace_id={iw}')=='0',t); ok('prévia confere todos os meses','4 de 4' in t,t)
+ok('prévia explica os problemas','3 linhas sem descrição' in t and 'Entra um ajuste de R$ 50,00' in t and 'janeiro de 2098' in t,t); ok('linha fora do saldo fica em dúvida e desmarcada','name="d20250201_0" value="1"' in ana.t and not re.search('d20250201_0"[^>]*checked',ana.t)); ok('HTML da planilha aparece como texto',XSS not in ana.t)
+def formdata(t_):
+    f_={}
+    fm=t_.split('r=importar.gravar')[1].split('</form>')[0]
+    for a_ in re.findall(r'<input ([^>]*)>',fm):
+        q=dict(re.findall(r'(\w+)="([^"]*)"',a_))
+        if q.get('type')!='checkbox': f_[q['name']]=html.unescape(q.get('value',''))
+    for nm,op in re.findall(r'<select[^>]* name="(\w+)"[^>]*>(.*?)</select>',fm,re.S)+re.findall(r'<select name="(\w+)"[^>]*>(.*?)</select>',fm,re.S): f_[nm]=(re.search(r'value="([^"]*)" selected',op) or re.search(r'value="([^"]*)"',op)).group(1)
+    return f_
+fd=formdata(ana.t); fd['account']='Conta Histórica'; gv=lambda cl,**x:cl.post('importar.gravar',{**fd,**x},follow=True)
+gv(ana,account=''); ok('prévia recusa conta sem nome e mantém as escolhas',ana.first==422 and 'nome da conta' in ana.t and sql(f'select count(*) from gf_accounts where workspace_id={iw}')=='0')
+gv(ana,cv0='40'); ok('prévia recusa dia inválido',ana.first==422); gv(ana,recalc='1',d20250201_0='1'); ok('recalcular aplica as escolhas sem gravar',re.search('d20250201_0"[^>]*checked',ana.t) and sql(f'select count(*) from gf_accounts where workspace_id={iw}')=='0')
+lb=next(k for k in fd if re.match(r'l[0-9a-f]{12}$',k)); gv(ana,**{lb:cat('Diversos')}); ok('não usa categoria de outro espaço',sql(f'select count(*) from gf_entries where workspace_id={iw}')=='0',ana.first)
+xav.csrf('index.php?r=seguranca'); xav.post('importar.gravar',{**fd,'e':xw,'_csrf':xav.csrf()},follow=False); ok('não grava prévia de outro espaço',sql(f'select count(*) from gf_accounts where workspace_id in({iw})')=='0')
+a_=ana.csrf(f'index.php?r=importar&e={iw}'); zs=[]
+for _ in range(2): z=C();z.ck=dict(ana.ck);zs.append(z)
+with ThreadPoolExecutor(2) as p: st=list(p.map(lambda z:z.req('POST','index.php?r=importar.gravar',{**fd,'_csrf':a_}).st,zs))
+ok('clicar duas vezes importa uma vez só',sorted(st) in([303,303],[303,422]) and sql(f'select count(*) from gf_accounts where workspace_id={iw}')=='1',st)
+ana.get(f'index.php?r=importar&e={iw}'); ok('depois de gravar, os saldos conferem','4 de 4 meses' in c1(ana.t),c1(ana.t)); ok('conteúdo da planilha não fica guardado','Padaria' not in sql('select data from gf_imports'))
+m1=fig(ana,'2025-01',iw); ok('janeiro importado: salário entra, compras saem, previdência e ajuste não',m1[1:]==[100000,15000,74500],m1); ok('março fecha igual à planilha',fig(ana,'2025-03',iw)[3]==58000)
+m1=fig(ana,MES,iw); ok('mês atual fica pendente e a previsão bate',m1[3]==41000 and sql(f"select paid from gf_entries where workspace_id={iw} and description='Luz'")=='0',m1)
+ok('parcela que falta é criada no mês seguinte',sql(f"select concat(part,date_format(invoice_month,'%Y-%m')) from gf_entries where workspace_id={iw} and description='Sofá' order by part").split()==['1'+MES,'2'+addm(MES,1)]); ok('pagamento maior que as compras vira linha na fatura',D(f"select amount_cents from gf_entries where workspace_id={iw} and description like 'Diferença%'")==2000)
+ok('empréstimo importado com juros no excedente',sql(f"select sum(amount_cents*if(type='emp_sai',1,-1)+interest_cents),sum(interest_cents),count(*),count(account_id) from gf_entries where workspace_id={iw} and loan_id is not null")=='0\t1000\t3\t1')
+ok('investimentos importados',sql(f"select i.kind,i.name,sum(if(e.type='aplicacao',1,-1)*amount_cents) from gf_investments i join gf_entries e on e.investment_id=i.id where i.workspace_id={iw} group by 1,2 order by 2").split('\n')==['outro\tAplicações\t-1000','previdencia\tPrevidência Bia\t20000'])
+ia=sql(f'select id from gf_accounts where workspace_id={iw}'); lanca(ana,'receita','Depois','1',HOJE.isoformat(),'c'+ia,cat('Salário',iw),ws=iw); D3=lambda:P(ana,'importar.desfazer',{'id':pv},iw,f'index.php?r=importar&e={iw}')
+D3(); ok('desfazer avisa se há lançamentos novos na conta','criados 1 lançamentos' in ana.t and sql(f'select count(*) from gf_accounts where workspace_id={iw}')=='1',c1(ana.t)[:400])
+le=sql("select id from gf_entries where description='Depois'"); P(ana,'lancamento.excluir',{'id':le,'version':1},iw); D3(); ok('desfazer apaga só o que veio da planilha','Importação desfeita' in ana.t and sql(f"select (select count(*) from gf_entries where workspace_id={iw}),(select count(*) from gf_accounts where workspace_id={iw}),(select count(*) from gf_cards where workspace_id={iw}),(select count(*) from gf_loans where workspace_id={iw}),(select count(*) from gf_investments where workspace_id={iw}),(select count(*) from gf_categories where workspace_id={iw})")=='0\t0\t0\t0\t0\t15',c1(ana.t)[:400])
+ok('os outros espaços não mudaram',snap3().split('\n')[:5]==S0.split('\n')[:5] and D('select count(*) from gf_loans where workspace_id=1')==2)
+upload(ana,iw,GOOD); ok('dá para importar de novo depois de desfazer','4 de 4' in c1(ana.t)); P(ana,'importar.cancelar',{},iw,f'index.php?r=importar&e={iw}'); ok('descartar apaga a prévia','descartada' in ana.t and sql(f"select count(*) from gf_imports where status='previa'")=='0')
+unlock()
+# ---------- etapa 4: contas fixas com data, filtros do mês, relatórios, IRPF e backup
+unlock()
+fxd=lambda f_:sql(f"select concat(recurring_month,' ',date,' ',amount_cents,' ',paid) from gf_entries where recurring_id={f_} and deleted_at is null order by recurring_month").split('\n')
+P(edu,'fixa.salvar',{'type':'despesa','description':'Plano','amount':'100','day':'10','where':'c'+a1,'category':cat('Saúde'),'start':addm(MES,-3)}); f4=sql("select id from gf_recurring where description='Plano'"); edu.get(f'index.php?r=mes&e=1&mes={addm(MES,4)}')
+pg=sql(f"select id from gf_entries where recurring_id={f4} and recurring_month='{addm(MES,-2)}-01'"); P(edu,'lancamento.pagar',{'id':pg,'version':1})
+me=sql(f"select id from gf_entries where recurring_id={f4} and recurring_month='{addm(MES,1)}-01'"); P(edu,'lancamento.salvar',{'id':me,'version':1,'type':'despesa','description':'Plano','amount':'77','date':f'{addm(MES,1)}-11','where':'c'+a1,'category':cat('Saúde')},page=f'index.php?r=lancamento&e=1&id={me}')
+fsv=lambda cl,de,**x:P(cl,'fixa.salvar',{'id':f4,'version':sql(f'select version from gf_recurring where id={f4}'),'description':'Plano','amount':'120','day':'25','where':'c'+a1,'category':cat('Saúde'),'from_date':de,**x})
+b0=fxd(f4); fsv(edu,addm(MES,-2)+'-01'); r=fxd(f4)
+esp=[f'{addm(MES,-3)}-01 {addm(MES,-3)}-10 10000 0',b0[1],f'{addm(MES,-1)}-01 {addm(MES,-1)}-25 12000 0',f'{MES}-01 {MES}-25 12000 0',f'{addm(MES,1)}-01 {addm(MES,1)}-11 7700 0']+[f'{addm(MES,k)}-01 {addm(MES,k)}-25 12000 0' for k in(2,3,4)]
+ok('conta fixa: valor e vencimento mudam da data em diante; anteriores, pagos e editados ficam',r==esp,(r,esp)); ok('conta fixa: aviso diz quantos mudaram e quantos ficaram','5 lançamentos já criados mudaram' in edu.t and '2 ficaram como estavam' in edu.t,edu.t)
+fsv(edu,addm(MES,7)+'-01',amount='150'); edu.get(f'index.php?r=mes&e=1&mes={addm(MES,8)}'); r=[x.split() for x in fxd(f4)]; ok('mudança futura não altera os meses antes dela',[x[2] for x in r[5:]]==['12000']*5+['15000']*2,r)
+n0=fxd(f4); fsv(edu,'2098-01-01'); ok('recusa mudança para daqui a mais de um ano','até 1 ano' in edu.t and fxd(f4)==n0); fsv(edu,''); ok('recusa mudança sem data',fxd(f4)==n0)
+ks=sql("select id from gf_recurring where description='Streaming'"); P(edu,'fixa.salvar',{'id':ks,'version':sql(f'select version from gf_recurring where id={ks}'),'description':'Streaming','amount':'50','day':'5','where':'k'+k1,'category':cat('Entretenimento'),'from_date':'2025-01-01'}); ok('conta fixa no cartão também muda',set(sql(f"select distinct amount_cents from gf_entries where recurring_id={ks} and deleted_at is null").split())=={'5000'})
+# filtros da tela do mês
+def lab(cl,m,q=''): cl.get(f'index.php?r=mes&e=1&mes={m}{q}'); return {html.unescape(k):int(re.sub(r'\D','',v))*(-1 if '-' in v else 1) for k,v in re.findall(r'<dt>([^<]+)</dt><dd[^>]*>([^<]+)',cl.t)}
+for m_ in('2025-03','2025-05',MES,addm(MES,1)):
+    todo=lab(ana,m_); pa,pb=lab(ana,m_,'&conta='+a1),lab(ana,m_,'&conta='+a2); kf='Saldo no fim do mês' if m_<MES else 'Previsto para o fim do mês'
+    ab=0 if m_<MES else D(f"select sum(v) from (select greatest(0,sum(if(type='despesa',1,-1)*amount_cents)) v from gf_entries where workspace_id=1 and card_id is not null and deleted_at is null and invoice_month<='{m_}-01' group by card_id,invoice_month) x")
+    ok(f'{m_}: cada conta tem o próprio saldo e a soma dá o total',pa[kf]!=pb[kf] and pa[kf]+pb[kf]-ab==todo[kf],(pa,pb,todo,ab))
+    ok(f'{m_}: as linhas da conta fecham com o saldo dela',all(x['Saldo no início']+x['Entradas']-x['Saídas']+x.get('Transferências, faturas e outros',0)==x[kf] for x in(pa,pb)),(pa,pb))
+x=lab(ana,'2025-05','&categoria='+cat('Habitação')); ok('filtro de categoria mostra só os valores dela',x=={'Entradas':0,'Saídas':33334,'Entradas menos saídas':-33334},x)
+# relatórios
+def rep(cl,ws=1,r='relatorios',**q): cl.req('GET','index.php?'+U.urlencode({'r':r,'e':ws,**q})); return cl
+def rv(t): return {html.unescape(k):v for k,v in re.findall(r'<dt>([^<]+)</dt><dd[^>]*>([^<]+)',t)}
+cent=lambda v:int(re.sub(r'\D','',v))*(-1 if '-' in v else 1)
+for m_ in('2025-03','2025-05','2025-06',MES):
+    f=lab(ana,m_); g=rv(rep(lia,mes=m_).t); ok(f'relatório de {m_} bate com a tela do mês',cent(g['Receitas'])==f['Entradas'] and cent(g['Despesas'])==f['Saídas'],(f,g))
+lin=lambda cl:re.findall(r'r=lancamento&amp;[^>]+>([^<]+)</a>',cl.t.split('Lançamentos</h2>')[-1]); AN=dict(periodo='datas',de='2025-01-01',ate='2025-12-31')
+ok('texto da descrição',set(lin(rep(edu,**AN,texto='geLAdeira')))=={'Geladeira','Geladeira nova'} and len(lin(edu))==3); ok('texto ignora acento',set(lin(rep(edu,**AN,texto='salario')))=={'Salário'}); ok('curinga do banco não vale no texto',lin(rep(edu,**AN,texto='%'))==[] and lin(rep(edu,**AN,texto='_'))==[])
+ok('categoria, tipo, cartão e texto combinados',lin(rep(edu,**AN,texto='gela',categoria=cat('Habitação'),tipo='despesa',where='k'+k1))==['Geladeira nova']*2+['Geladeira'] and lin(rep(edu,**AN,texto='gela',tipo='receita'))==[] and lin(rep(edu,**AN,texto='gela',where='c'+a1))==[])
+g=rv(rep(edu,**AN,tipo='receita').t); ok('só receitas esconde despesas','Receitas' in g and 'Despesas' not in g,g)
+ok('período pela data da compra',len(lin(rep(edu,periodo='datas',de='2025-05-02',ate='2025-05-02',cartao='compra',texto='Geladeira')))==3 and lin(rep(edu,periodo='datas',de='2025-05-02',ate='2025-05-02',texto='Geladeira'))==[])
+for nome,q in[('mês inválido',{'mes':'2025-13'}),('datas trocadas',{**AN,'de':'2026-01-01'}),('data vazia',{'periodo':'datas'}),('SQL no texto',{'texto':"' OR 1=1 -- "}),('SQL no filtro',{'where':"c1 OR 1=1",'categoria':'1 OR 1=1','tipo':"x'",'cartao':"'"}),('página enorme',{'pagina':'9999999999'})]: ok('relatório aguenta '+nome,rep(edu,**q).st==200,edu.st)
+rep(edu,**AN,texto='<script>alert(1)</script>'); ok('texto do filtro não vira HTML','<script>alert' not in edu.t); ok('filtro com cadastro alheio não traz nada',lin(rep(edu,**AN,where='c'+xa))==[] and lin(rep(edu,**AN,categoria=xc))==[] and 'Venda secreta' not in rep(edu,**AN).t)
+lanca(edu,'despesa','=HYPERLINK("http://x";"y")','12,34','2025-08-05','c'+a1,cat('Diversos')); lanca(edu,'receita','Devolução; "loja"','5','2025-08-06','k'+k1,cat('Reembolsos'),invoice='2025-08')
+import csv
+rep(edu,r='relatorios.csv',periodo='datas',de='2025-08-01',ate='2025-08-31'); L_=list(csv.reader(io.StringIO(edu.t.lstrip('\ufeff')),delimiter=';')); ok('CSV abre com aspas, ponto e vírgula e sem fórmula',edu.h['Content-Type'].startswith('text/csv') and 'attachment' in edu.h['Content-Disposition'] and [x[2] for x in L_[1:]]==["'=HYPERLINK(\"http://x\";\"y\")",'Devolução; "loja"'] and [x[8] for x in L_[1:]]==['-12,34','5,00'],L_)
+rep(edu,r='relatorios.csv',**AN); L_=list(csv.reader(io.StringIO(edu.t.lstrip('\ufeff')),delimiter=';'))[1:]; g=rv(rep(edu,**AN).t); ok('CSV soma igual ao relatório',sum(int(x[8].replace(',','')) for x in L_)==cent(g['Receitas menos despesas']) and len(L_)==int(g['Lançamentos']),g)
+def raw(cl,path,form=None):
+    q=http.client.HTTPConnection('127.0.0.1',PORT,timeout=60);h={'Host':'exemplo.test','X-Forwarded-Proto':'https','User-Agent':'teste','Cookie':'; '.join(f'{k}={v}' for k,v in cl.ck.items()),'Content-Type':'application/x-www-form-urlencoded'}
+    q.request('POST' if form else 'GET',B+'index.php?r='+path,U.urlencode(form) if form else None,h);r_=q.getresponse();return r_.status,r_.headers,r_.read()
+st,h,b_=raw(edu,'relatorios.pdf&e=1&'+U.urlencode(AN)); ok('PDF do relatório',st==200 and h['Content-Type']=='application/pdf' and b_[:5]==b'%PDF-' and b_.rstrip()[-5:]==b'%%EOF',(st,b_[:200]))
+rep(ana,r='irpf',ano=2025); t=c1(ana.t); ok('IRPF: receitas do ano pago',re.search(r'Salário Salário 1 R\$ 3\.000,00',t),t); ok('IRPF: saldo da conta em 31/12',re.search(r'Conta Banco A R\$',t),t)
+sa=D(f"select 100010+sum(case when to_account_id={a1} then amount_cents when type in('receita','emp_entra','resgate','ajuste_entra') then amount_cents else -amount_cents end) from gf_entries where deleted_at is null and paid=1 and date<='2025-12-31' and (account_id={a1} or to_account_id={a1})")
+ok('IRPF: valor confere com o banco',cent(re.search(r'Conta Banco A R\$ [\d.,-]+ R\$ ([\d.,-]+)',t).group(1))==sa,(sa,t[:600])); ok('IRPF: dívida separada dos bens',re.search(r'Dívidas .*Banco Teste R\$ 0,00 R\$ 500,00',t),t)
+st,h,b_=raw(ana,'irpf.pdf&e=1&ano=2025'); ok('PDF do IRPF',st==200 and b_[:5]==b'%PDF-')
+for r_ in('relatorios','relatorios.csv','relatorios.pdf','irpf','irpf.pdf','backup'): rep(xav,r=r_); ok(f'estranho não abre {r_}',xav.st==404)
+for cl,who in((edu,'editor'),(lia,'leitor')):
+    rep(cl,r='backup'); s1=cl.st; cl.csrf('index.php?r=seguranca'); cl.post('backup.baixar',{'e':1},follow=False); ok(f'{who} não faz backup',(s1,cl.st)==(403,403))
+xav.csrf('index.php?r=seguranca'); xav.post('backup.baixar',{'e':1},follow=False); ok('estranho não faz backup',xav.st==404); st,h,b_=raw(ana,'backup.baixar',{'e':1}); ok('backup exige o token do formulário',st in(400,403,419) and b'GERENCIADOR' not in b_[:40],st)
+# backup e restauração
+SB='pato manco nada bem'; mk=lambda **x:raw(ana,'backup.baixar',{'e':1,'_csrf':ana.csrf('index.php?r=backup&e=1'),**x})
+st,h,b_=mk(secret='curta',secret2='curta'); ok('backup recusa senha curta',st==303); st,h,ENC=mk(secret=SB,secret2=SB); st2,h,OPEN=mk(); ok('baixa backup com e sem senha',st==st2==200 and ENC.startswith(b'GERENCIADOR') and len(OPEN)>500,(st,st2))
+import gzip
+PL=json.loads(gzip.decompress(OPEN.split(b'\n',1)[1])); ok('backup não leva senhas, segredos nem outros espaços',not any(z in json.dumps(PL,ensure_ascii=False) for z in('password','totp','Venda secreta','Segredo','$2y$')) and b'Mercado' not in ENC)
+def rest(cl,data,secret=''):
+    tk_=cl.csrf('index.php'); bd='xxFRxx'; z=b''.join(f'--{bd}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k,v in(('_csrf',tk_),('secret',secret)))+f'--{bd}\r\nContent-Disposition: form-data; name="file"; filename="b.gfbackup"\r\n\r\n'.encode()+data+f'\r\n--{bd}--\r\n'.encode()
+    q=http.client.HTTPConnection('127.0.0.1',PORT,timeout=60);q.request('POST',B+'index.php?r=backup.restaurar',z,{'Host':'exemplo.test','X-Forwarded-Proto':'https','User-Agent':'teste','Cookie':'; '.join(f'{k}={v}' for k,v in cl.ck.items()),'Content-Type':'multipart/form-data; boundary='+bd});r_=q.getresponse();r_.read();cl.first=r_.status
+    loc=r_.headers['Location'] or ''; cl.get(loc); return re.search(r'r=mes&e=(\d+)',loc)
+S0=snap3(); NW=lambda:D('select count(*) from gf_workspaces'); n0=NW()
+def forge(fn): d_=json.loads(json.dumps(PL)); fn(d_); return OPEN.split(b'\n',1)[0]+b'\n'+gzip.compress(json.dumps(d_).encode())
+E0=lambda d_:d_['tables']['gf_entries'][0]
+unlock()
+for nome,dt_,sc in[('senha errada',ENC,'errada errada'),('sem a senha',ENC,''),('arquivo alterado',ENC[:-1]+bytes([ENC[-1]^1]),SB),('cortado',OPEN[:-50],''),('lixo',b'oi',''),('gzip gigante',OPEN.split(b'\n',1)[0]+b'\n'+gzip.compress(b' '*70_000_000),'')]:
+    ok('restauração recusa '+nome,rest(ana,dt_,sc) is None and snap3()==S0 and NW()==n0 and ana.st==200 and 'role="alert"' in ana.t,(ana.first,c1(ana.t)[:300]))
+unlock()
+for nome,fn in[('conta de outro espaço',lambda d_:E0(d_).update(account_id=int(xa)+900)),('tipo inventado',lambda d_:E0(d_).update(type='x')),('valor negativo',lambda d_:E0(d_).update(amount_cents=-5)),('valor em lista',lambda d_:E0(d_).update(description=['a'])),('data absurda',lambda d_:E0(d_).update(date='1000-01-01')),('coluna a menos',lambda d_:E0(d_).pop('paid')),('linha apagada',lambda d_:d_['tables']['gf_entries'].pop()),('texto longo',lambda d_:E0(d_).update(description='x'*500)),('tabela a menos',lambda d_:d_['tables'].pop('gf_cards'))]:
+    ok('restauração recusa '+nome,rest(ana,forge(fn)) is None and snap3()==S0 and NW()==n0 and ana.st==200,(ana.first,c1(ana.t)[:300]))
+H1=lambda:sql(f'select md5(group_concat(id,description,amount_cents,version order by id separator 0x7c)) from gf_entries where workspace_id<={xw}'); H0=H1(); unlock(); m=rest(ana,ENC,SB); ok('restaura com a senha em um espaço novo',m and NW()==n0+1 and 'restaurado e conferido' in ana.t,c1(ana.t)[:400]); rw=m.group(1)
+ok('restaurar não muda os outros espaços',H0==H1())
+for m_ in('2025-03','2025-05',MES,addm(MES,2)): ok(f'espaço restaurado tem o mesmo {m_}',fig(ana,m_,1)==fig(ana,m_,rw))
+ana.get('index.php?r=emprestimos&e=1'); z1=re.findall(r'R\$ [\d.,]+',ana.t); ana.get('index.php?r=emprestimos&e='+rw); ok('empréstimos restaurados iguais',z1==re.findall(r'R\$ [\d.,]+',ana.t)!=[]); ana.get('index.php?r=investimentos&e='+rw); ok('investimentos restaurados','1.200,00' in ana.t)
+ok('só quem restaurou entra no espaço novo',sql(f'select user_id,role from gf_members where workspace_id={rw}')==f'{uid[A]}\tadmin'); edu.req('GET',f'index.php?r=mes&e={rw}'); ok('editor do original não entra no restaurado',edu.st==404)
+m=rest(xav,forge(lambda d_:None)); ok('quem não divide espaço não descobre pessoas pelo e-mail',m and sql(f'select count(*) from gf_entries where workspace_id={m.group(1)} and person_id is not null')=='0')
+rest(ana,forge(lambda d_:(d_.update(name='<img src=x>'),E0(d_).update(description='<img src=y>')))); ana.get('index.php'); ok('nome vindo do backup aparece como texto','<img src=x' not in ana.t and '&lt;img src=x' in ana.t)
+sql("update gf_entries set created_at=created_at - interval 40 day where workspace_id=1; update gf_audit set created_at=created_at - interval 40 day where action like 'backup.%'"); ana.get('index.php?r=mes&e=1'); t1='não tem backup' in ana.t; edu.get('index.php?r=mes&e=1'); ok('lembrete de backup só para administrador',t1 and 'não tem backup' not in edu.t)
+unlock()
+# ---------- duração da sessão e fechamento da aba
+P=lambda k:k*32
+def tab(cl,what,p,tok=None): return cl.req('POST','index.php?r=pagina.'+what,{'_csrf':cl.csrf() if tok is None else tok,'pagina':p})
+def ago(sec,cl): sql(f"update gf_session_pages set closed_at=closed_at-interval {sec} second where session_id='{hashlib.sha256(cl.ck['gf_sessao'].encode()).hexdigest()}'")
+def alive(cl): z=C();z.ck=dict(cl.ck);return z.get('index.php?r=inicio',False).st==200
+s1=full(L); s1.get('index.php?r=inicio'); T1=s1.csrf(); H1=hashlib.sha256(s1.ck['gf_sessao'].encode()).hexdigest()
+ok('sessão vale 8 horas desde o login',sql(f"select timestampdiff(second,created_at,expires_at) from gf_sessions where id_hash='{H1}'")=='28800')
+sql(f"update gf_sessions set created_at=created_at-interval 7 hour,seen_at=seen_at-interval 7 hour,expires_at=expires_at-interval 7 hour where id_hash='{H1}'"); ok('7 horas sem uso não desconecta',alive(s1))
+ok('usar o sistema não estica o prazo',sql(f"select timestampdiff(second,created_at,expires_at) from gf_sessions where id_hash='{H1}'")=='28800')
+sql(f"update gf_sessions set created_at=created_at-interval 61 minute,seen_at=utc_timestamp(),expires_at=expires_at-interval 61 minute where id_hash='{H1}'"); ok('depois de 8 horas pede login',not alive(s1))
+s1=full(L); s1.get('index.php?r=inicio'); T1=s1.csrf(); H1=hashlib.sha256(s1.ck['gf_sessao'].encode()).hexdigest()
+left=lambda:int(sql(f"select timestampdiff(second,utc_timestamp(),expires_at) from gf_sessions where id_hash='{H1}'"))
+setleft=lambda x:sql(f"update gf_sessions set expires_at=utc_timestamp()+interval {x} second where id_hash='{H1}'")
+rn=lambda tok=None:s1.req('POST','index.php?r=sessao.renovar',{'_csrf':T1 if tok is None else tok})
+ok('página informa o tempo restante',28700<int(re.search(r'data-resta="(\d+)"',s1.t).group(1))<=28800 and 'id="fim-sessao"' in s1.t and 'fim-sessao' not in C().get().t)
+rn();ok('longe do fim, renovar não muda o prazo',s1.st==200 and 28700<left()<=28800,(s1.st,left()))
+setleft(300);rn('x');ok('renovar exige o código do formulário',s1.st==403 and left()<=300)
+ok('renovar só por POST',s1.req('GET','index.php?r=sessao.renovar').st==405 and left()<=300)
+rn();ok('renovar soma 2 horas ao fim atual',s1.st==200 and 7480<=json.loads(s1.t)['resta']<=7500 and 7480<=left()<=7500,(s1.t,left()))
+def two(_): z=C();z.ck=dict(s1.ck);return z.req('POST','index.php?r=sessao.renovar',{'_csrf':T1}).st
+for k in range(3):
+    setleft(300)
+    with ThreadPoolExecutor(8) as p: r=list(p.map(two,range(8)))
+    ok(f'renovação {k+2}: 8 pedidos ao mesmo tempo somam 2 horas uma vez só',set(r)=={200} and 7480<=left()<=7500,(r,left()))
+sql(f"update gf_sessions set seen_at=seen_at-interval 1 hour where id_hash='{H1}'");s1.get('index.php?r=inicio');ok('usar o sistema não desfaz a renovação',7470<=left()<=7500,left())
+ok('consulta do tempo exige login',json.loads(s1.req('GET','index.php?r=sessao.tempo').t)['resta']>7400 and C().req('GET','index.php?r=sessao.tempo').st==303)
+setleft(-1);rn();ok('sessão terminada não pode ser renovada',s1.st==403 and left()<0)
+s1=full(L); s1.get('index.php?r=inicio'); T1=s1.csrf()
+ok('página carrega o aviso de aba','data-aba="'+T1+'"' in s1.t and 'data-aba=""' in C().get().t)
+ok('página de erro também mantém a sessão','data-aba="'+T1+'"' in s1.get('index.php?r=naoexiste').t)
+ok('aviso exige o código do formulário',tab(s1,'fechar',P('a'),'x').st==403 and tab(C(),'abrir',P('a'),'').st==403)
+ok('aviso com código inválido é recusado',tab(s1,'abrir',"a' or 1=1",T1).st==400 and tab(s1,'abrir','a'*33,T1).st==400)
+ok('registra a página',tab(s1,'abrir',P('a'),T1).st==204 and tab(s1,'abrir',P('b'),T1).st==204)
+tab(s1,'fechar',P('a'),T1);ago(60,s1);ok('com duas abas, fechar uma mantém a sessão',alive(s1))
+tab(s1,'fechar',P('b'),T1);ok('trocar de página não desconecta',alive(s1));tab(s1,'abrir',P('c'),T1);ago(60,s1);ok('página nova segura a sessão',alive(s1))
+tab(s1,'fechar',P('d'),T1);tab(s1,'abrir',P('d'),T1);tab(s1,'fechar',P('c'),T1);ago(60,s1)
+ok('avisos fora de ordem não prendem a sessão; última aba fechada desconecta',not alive(s1))
+ok('sessão encerrada não volta com novo aviso',tab(s1,'abrir',P('e'),T1).st==403 and not alive(s1))
+# ---------- aparência
+unlock(); look=lambda t:(re.search(r'<html[^>]*data-tema="(\w+)"',t).group(1),re.search(r'id="escuro" media="([^"]+)"',t).group(1)); AP='index.php?r=aparencia'
+ok('tema inicial segue o aparelho',look(ana.get(AP).t)==('tinta','(prefers-color-scheme: dark)'),ana.t[:900])
+ana.post('aparencia.salvar',{'tema':'vinho','modo':'escuro'},AP); ok('escolhe tema e modo','Aparência salva' in ana.t and look(ana.t)==('vinho','all') and look(ana.get('index.php?r=mes&e=1').t)==('vinho','all'))
+ok('tema é de cada pessoa',look(edu.get('index.php?r=mes&e=1').t)==('tinta','(prefers-color-scheme: dark)'))
+z=C(); z.ck={'gf_tema':ana.ck.get('gf_tema','')}; ok('tela de entrada lembra o tema do navegador',look(z.get().t)==('vinho','all')); ok('página de erro mantém o tema',look(ana.get('index.php?r=naoexiste').t)==('vinho','all'))
+z.ck={'gf_tema':'"><script>x</script>.escuro'}; ok('tema forjado no cookie é ignorado',look(z.get().t)==('tinta','all') and '<script>x' not in z.t)
+for x in({'tema':'../x','modo':'claro'},{'tema':'mata','modo':'x'},{}): ana.post('aparencia.salvar',x,AP); ok(f'recusa aparência inválida {x}','Escolha um dos temas' in ana.t and look(ana.t)==('vinho','all'))
+ana.csrf(AP); ana.req('POST','index.php?r=aparencia.salvar',{'tema':'mata','modo':'claro','_csrf':'x'}); ok('trocar tema exige o código do formulário',ana.st==403 and sql(f"select theme from gf_users where id={uid[A]}")=='vinho'); ok('trocar tema exige login',C().req('GET',AP).st==303)
+ana.get('index.php?r=mes&e=1&mes=2025-03'); ok('receita e despesa têm classes de cor diferentes','class="in">+ R$' in ana.t and 'class="out">− R$' in ana.t); ana.get('index.php?r=mes&e=1&mes=2025-04'); ok('aplicação em investimento não usa a cor de despesa','class="inv">− R$' in ana.t)
+ok('fonte carrega do próprio site',"font-src 'self'" in ana.h['Content-Security-Policy'] and C().req('GET','assets/archivo.woff2').st==200)
+# ---------- idiomas, celular e rodapé
+LG='index.php?r=aparencia'; tag=lambda c:re.search(r'<html lang="([^"]+)"',c.t).group(1); foot=lambda c:re.search(r'<footer.*?</footer>',c.t,re.S).group(0)
+c=C().get(); ok('sem escolha, a entrada abre em português',tag(c)=='pt-BR' and 'hreflang' not in c.t and all(x in foot(c) for x in('idioma=en','idioma=es','https://bernardi.inf.br')))
+ok('quem não entrou não vê a versão','0.' not in re.sub(r'<[^>]+>','',foot(c)),foot(c)); ana.get('index.php?r=inicio'); ok('quem entrou vê versão e autoria','Versão ' in foot(ana) and 'bernardi.inf.br' in foot(ana),foot(ana))
+c.get('index.php?r=entrar&idioma=en'); ok('endereço escolhe o idioma da entrada',tag(c)=='en' and 'Password' in c.t and c.ck.get('gf_idioma')=='en',c.set); c.get('index.php?r=esqueci'); ok('o navegador lembra o idioma',tag(c)=='en')
+c.get('index.php?r=entrar&idioma=<script>'); ok('idioma inválido é ignorado',tag(c)=='en' and '<script>' not in c.t)
+ana.post('idioma.salvar',{'idioma':'xx'},LG); ok('recusa idioma fora da lista','Escolha um dos idiomas' in ana.t and sql(f"select lang from gf_users where id={uid[A]}")=='pt')
+ana.csrf(LG); ana.req('POST','index.php?r=idioma.salvar',{'idioma':'en','_csrf':'x'}); ok('trocar idioma exige o código do formulário',ana.st==403 and sql(f"select lang from gf_users where id={uid[A]}")=='pt')
+def csv(cl): return cl.req('GET','index.php?r=relatorios.csv&e=1&periodo=mes&mes=2025-03').t
+ana.get('index.php?r=relatorios&e=1&periodo=mes&mes=2025-03'); vals=lambda t:re.findall(r'R\$(?:&nbsp;|\s|\xa0)(-?[\d.,]+)',t); vpt=vals(ana.t); cpt=csv(ana)
+ana.post('idioma.salvar',{'idioma':'en'},LG); ok('troca para inglês',tag(ana)=='en' and 'Language saved.' in ana.t); edu.get('index.php?r=aparencia'); ok('o idioma é de cada pessoa',tag(edu)=='pt-BR')
+ana.get('index.php?r=relatorios&e=1&periodo=mes&mes=2025-03'); sw=lambda v:v.translate(str.maketrans('.,',',.')); ok('mesmos valores no formato inglês',vpt and [sw(v) for v in vpt]==vals(ana.t),(vpt[:5],vals(ana.t)[:5])); ok('mês em inglês','March 2025' in ana.t)
+cen=csv(ana); rows=lambda t:len(t.strip().splitlines()); ok('CSV em inglês usa vírgula e ponto decimal',rows(cpt)==rows(cen)>1 and cen.lstrip('\ufeff').splitlines()[0].count(',')>=5 and re.search(r'2025-03-\d\d',cen),cen[:300])
+for r in('mes','lancamento.novo','contas','cartoes','emprestimos','investimentos','fixas','categorias','relatorios','irpf','backup'):
+    ana.get(f'index.php?r={r}&e=1'); body=re.sub(r'<option.*?</option>|<td.*?</td>|<li>.*?</li>|<[^>]+>',' ',ana.t.split('<main')[1].split('</main>')[0],flags=re.S); ok('tela em inglês sem sobra: '+r,ana.st==200 and not re.search(r'\b(Salvar|Editar|Valor|Conta|Cartão|Nenhum\w*|Lançamento\w*|Despesas?|Receitas?|Data|Nome|Tipo)\b',body),body[:500])
+ana.post('idioma.salvar',{'idioma':'es'},LG); ok('troca para espanhol',tag(ana)=='es' and 'Idioma guardado.' in ana.t); ana.get('index.php?r=mes&e=1&mes=2025-03'); ok('mês em espanhol','arzo de 2025' in ana.t and 'Movimientos' in ana.t)
+MAIL.clear(); d=C(); d.get('index.php?r=esqueci&idioma=es'); d.post('esqueci.enviar',{'email':'nada@exemplo.test'}); ok('mensagem da recuperação no idioma','Si existe una cuenta' in d.t,d.t)
+ana.post('idioma.salvar',{'idioma':'pt'},LG); ok('volta ao português',tag(ana)=='pt-BR'); unlock()
+r=sh(PHP,'php','-r',"require '%sapp/vendor/autoload.php';foreach(['pt','es','en'] as $l){Gf\\Lang::use($l);foreach(['1.234,56','1,234.56','12,5','12.50','1.234','1,234','70+138,50'] as $v){try{echo Gf\\Money::parse($v),' ';}catch(Gf\\UserError){echo '- ';}}}"%ROOT).stdout.split(); BR=['123456','-','1250','1250','123400','-','20850']
+ok('valores digitados em cada idioma',r==BR+BR+['-','123456','1250','1250','-','123400','20850'],r)
+c=C().req('GET','index.php?r=manifesto&idioma=en'); mf=json.loads(c.t); ok('manifesto para instalar no celular','manifest+json' in c.h['Content-Type'] and mf['display']=='standalone' and mf['scope']==B and mf['short_name']=='Finance' and all(C().req('GET',i['src'][len(B):]).st==200 for i in mf['icons']),mf)
+c=C().req('GET','sw.js'); ok('service worker só guarda a página sem internet',c.st==200 and 'javascript' in c.h['Content-Type'] and c.t.count('.add(')==1 and '.put(' not in c.t and C().req('GET','assets/offline.html').st==200)
+# ---------- conta
+ana.get('index.php?r=espaco.registro&id=1'); reg=ana.t
+while (m:=re.search(r'antes=(\d+)',ana.t)): ana.get('index.php?r=espaco.registro&id=1&antes='+m.group(1)); reg+=ana.t
+ok('registro mostra quem fez o quê',all(x in reg for x in('Edu Prado','Convidou','Renomeou o espaço','Pagou fatura','Encerrou conta fixa')))
+unlock();fresh(E);NEW='cavalo verde pinta muro'; other=full(E); fresh(E)
+edu.post('seguranca.senha',{'password':NEW,'password2':NEW,'current':'errada','code':totp(SEC[E])},'index.php?r=seguranca'); ok('trocar senha exige a senha atual','atual está incorreta' in edu.t)
+bef=edu.ck['gf_sessao'];edu.post('seguranca.senha',{'password':NEW,'password2':NEW,'current':PW[E],'code':totp(SEC[E])},'index.php?r=seguranca'); ok('troca a senha','Senha alterada' in edu.t,edu.t)
+other.get('index.php?r=inicio'); ok('trocar a senha encerra os outros acessos','name="password"' in other.t and edu.ck['gf_sessao']!=bef); PW[E]=NEW
+MAIL.clear();unlock();c=C();s=time.time();c.post('esqueci.enviar',{'email':L},'index.php?r=esqueci');t1=time.time()-s;time.sleep(1);d=C();s=time.time();d.post('esqueci.enviar',{'email':'nada@exemplo.test'},'index.php?r=esqueci');t2=time.time()-s
+ok('recuperação responde igual para conta inexistente',re.findall('role="status">([^<]+)',c.t)==re.findall('role="status">([^<]+)',d.t)!=[] and abs(t1-t2)<1 and len(MAIL)==1,(t1,t2,len(MAIL)))
+rt=re.search(r't=([\w-]{43})',mailtext()).group(1); ok('token de recuperação não fica no banco',rt not in sql('select * from gf_password_resets')); ok('link usa o endereço configurado','https://exemplo.test/financeiro/' in mailtext())
+NEW='sapo rosa compra trem'; c=C();c.post('redefinir.enviar',{'t':rt,'password':NEW,'password2':NEW},'index.php?r=redefinir&t='+rt); ok('redefine a senha','Senha alterada' in c.t,c.t)
+lia.get('index.php?r=inicio'); ok('redefinir encerra os acessos','name="password"' in lia.t)
+c=C().req('GET','index.php?r=redefinir&t='+rt); ok('link de recuperação só vale uma vez',c.st==404); PW[L]=NEW
+c=login1(L); ok('após redefinir ainda pede o segundo código','r=codigo.enviar' in c.t)
+c=full(L);ck=dict(c.ck);c.csrf('index.php?r=seguranca');c.post('sair',{}); d=C();d.ck=ck;d.get('index.php?r=inicio'); ok('sair invalida o cookie','name="password"' in d.t)
+sql("update gf_sessions set expires_at=utc_timestamp()-interval 1 second"); ana.get('index.php?r=inicio'); ok('sessão vencida pede login','name="password"' in ana.t)
+unlock();sh(PHP,'sh','-c',f"echo {A} > {ROOT}app/storage/redefinir-2fa.txt; chown www-data {ROOT}app/storage/redefinir-2fa.txt")
+c=login1(A,'errada errada'); ok('socorro por arquivo exige a senha',sh(PHP,'ls',ROOT+'app/storage/redefinir-2fa.txt').returncode==0)
+c=login1(A); ok('socorro por arquivo refaz o autenticador','svg' in c.t and sh(PHP,'ls',ROOT+'app/storage/redefinir-2fa.txt').returncode!=0); ok('códigos antigos cancelados',sql(f"select count(*) from gf_recovery_codes where user_id={uid[A]}")=='0')
+# ---------- unidade: vetores do RFC 6238
+r=sh(PHP,'php','-r',"require '%sapp/vendor/autoload.php';$s=Gf\\Totp::base32('12345678901234567890');foreach([59,1111111109,1111111111,1234567890,2000000000,20000000000] as $t)echo Gf\\Totp::code($s,intdiv($t,30)),' ';"%ROOT).stdout.split()
+ok('códigos conferem com o RFC 6238',r==['287082','081804','050471','005924','279037','353130'],r)
+log=sh(PHP,'sh','-c',f'cat {ROOT}app/storage/logs/*.php').stdout; errs=[l for l in log.splitlines() if l.startswith('[') and '1045' not in l]
+ok('nenhum erro inesperado no log',not errs,errs); ok('senhas não aparecem no log',not any(p in log for p in PW.values()) and 'senha-teste' not in log)
+print(f'\n{n-len(fails)} de {n} passaram'); sys.exit(bool(fails))

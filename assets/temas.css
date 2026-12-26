@@ -1,0 +1,10 @@
+/* Temas claros. Receita azul, despesa vermelha e investimento turquesa valem para todos; tests/cores.py confere. */
+:root,[data-tema]{--ink:#1b1c1f;--soft:#5d6068;--in:#1a50b4;--out:#b8261b;--inv:#00708a;--bad:#a01c12;--bad-bg:#fbe9e6;--bg:#fff;--field:#fff;--side-ink:#fff;--side-hover:rgb(255 255 255/.13);--side-line:rgb(255 255 255/.28);--acc-ink:#fff}
+:root,[data-tema=tinta]{--side:#22386f;--acc:#22386f;--tint:#f0f3f9;--line:#d8dde8;--edge:#7d869c;--mark:#9aa6c2}
+[data-tema=grafite]{--side:#2d2e31;--acc:#2d2e31;--tint:#f3f3f3;--line:#dcdcdd;--edge:#828387;--mark:#a7a8ab}
+[data-tema=petroleo]{--side:#0f4a55;--acc:#0f4a55;--tint:#eef5f6;--line:#d2dfe1;--edge:#72898d;--mark:#93adb2}
+[data-tema=mata]{--side:#25492f;--acc:#25492f;--tint:#f1f5ee;--line:#d9e0d4;--edge:#7a8875;--mark:#9dad97}
+[data-tema=vinho]{--side:#611c33;--acc:#611c33;--tint:#f8f1f3;--line:#e6d9dd;--edge:#94808a;--mark:#bfa3ac}
+[data-tema=terra]{--side:#6b3f22;--acc:#6b3f22;--tint:#f7f2ec;--line:#e4dacf;--edge:#92806f;--mark:#bda894}
+[data-tema=girassol]{--side:#f4c430;--acc:#1b1c1f;--tint:#fdf6dd;--line:#e6dfc8;--edge:#8a8267;--mark:#c2a94a;--side-ink:#1b1c1f;--side-hover:rgb(0 0 0/.09);--side-line:rgb(0 0 0/.25)}
+[data-tema=papel]{--bg:#f7f5ef;--field:#fffefa;--side:#e6e1d3;--acc:#46433a;--tint:#eeeae0;--line:#d9d4c6;--edge:#868170;--mark:#aaa48f;--side-ink:#27261f;--side-hover:rgb(0 0 0/.07);--side-line:rgb(0 0 0/.2);--soft:#5b584d}

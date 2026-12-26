@@ -1,0 +1,521 @@
+<?php
+declare(strict_types=1);
+
+namespace Gf;
+
+/** Regras de contas, cartões e lançamentos. Todas as funções recebem o espaço já autorizado. */
+final class Ledger
+{
+    public const array DEFAULT_CATEGORIES = [
+        'casa' => [
+            'receita' => ['Salário', 'Reembolsos', 'Outras receitas'],
+            'despesa' => ['Alimentação', 'Comunicação', 'Crianças', 'Diversos', 'Educação', 'Entretenimento', 'Habitação', 'Saúde', 'Seguros', 'Taxas e impostos', 'Veículo', 'Vestuário'],
+        ],
+        'negocio' => [
+            'receita' => ['Vendas', 'Serviços', 'Outras receitas'],
+            'despesa' => ['Aluguel', 'Contas de consumo', 'Diversos', 'Equipamentos', 'Fornecedores', 'Impostos', 'Marketing', 'Salários', 'Software', 'Tarifas bancárias', 'Transporte'],
+        ],
+    ];
+
+    private const array ITEM_TABLES = ['conta' => 'gf_accounts', 'cartao' => 'gf_cards', 'categoria' => 'gf_categories', 'fixa' => 'gf_recurring', 'emprestimo' => 'gf_loans', 'investimento' => 'gf_investments'];
+    /** Tipos que aumentam o saldo da conta. */
+    private const string PLUS = "'receita', 'emp_entra', 'resgate', 'ajuste_entra'";
+    private const string LIST = 'SELECT e.*, a.name AS account, t.name AS to_account, k.name AS card, c.name AS category, p.name AS person, ub.name AS updated_name
+        FROM gf_entries e LEFT JOIN gf_accounts a ON a.id = e.account_id LEFT JOIN gf_accounts t ON t.id = e.to_account_id
+        LEFT JOIN gf_cards k ON k.id = e.card_id LEFT JOIN gf_categories c ON c.id = e.category_id
+        LEFT JOIN gf_users p ON p.id = e.person_id LEFT JOIN gf_users ub ON ub.id = e.updated_by';
+
+    public static function seedCategories(int $ws, string $kind): void
+    {
+        foreach (self::DEFAULT_CATEGORIES[$kind] as $type => $names) {
+            foreach ($names as $n) {
+                Db::run('INSERT INTO gf_categories (workspace_id, type, name, updated_at) VALUES (?, ?, ?, UTC_TIMESTAMP())', [$ws, $type, t($n)]);
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- cadastros
+
+    /** @return list<array<string,mixed>> */
+    public static function items(string $what, int $ws, bool $archived = true): array
+    {
+        return Db::all('SELECT * FROM ' . self::ITEM_TABLES[$what] . ' WHERE workspace_id = ?' . ($archived ? '' : ' AND archived = 0')
+            . ' ORDER BY ' . ($what === 'fixa' ? 'active DESC, day, description' : 'archived, name'), [$ws]);
+    }
+
+    /** @return array<string,mixed> */
+    public static function item(string $what, int $ws, int $id, bool $lock = false): array
+    {
+        return Db::one('SELECT * FROM ' . self::ITEM_TABLES[$what] . ' WHERE id = ? AND workspace_id = ?' . ($lock ? ' FOR UPDATE' : ''), [$id, $ws]) ?? throw HttpError::notFound();
+    }
+
+    /** Cria (id 0) ou altera um cadastro, recusando a alteração se outra pessoa salvou antes. @param array<string,mixed> $data */
+    public static function saveItem(string $what, int $ws, int $id, int $version, array $data): int
+    {
+        $table = self::ITEM_TABLES[$what];
+        $data['updated_by'] = Session::userId();
+        try {
+            if ($id === 0) {
+                $data['workspace_id'] = $ws;
+                Db::run("INSERT INTO $table (" . implode(', ', array_keys($data)) . ', updated_at) VALUES (' . str_repeat('?, ', count($data)) . 'UTC_TIMESTAMP())', array_values($data));
+                return Db::id();
+            }
+            $set = implode(', ', array_map(static fn (string $c): string => "$c = ?", array_keys($data)));
+            if (Db::run("UPDATE $table SET $set, updated_at = UTC_TIMESTAMP(), version = version + 1 WHERE id = ? AND workspace_id = ? AND version = ?", [...array_values($data), $id, $ws, $version])->rowCount() !== 1) {
+                self::item($what, $ws, $id);
+                throw new UserError('Outra pessoa alterou este cadastro enquanto você editava. Confira os valores atuais e salve de novo.');
+            }
+            return $id;
+        } catch (\PDOException $e) {
+            if (($e->errorInfo[1] ?? 0) === 1062) {
+                throw new UserError('Já existe um cadastro com este nome.');
+            }
+            throw $e;
+        }
+    }
+
+    // ---------------------------------------------------------------- leitura
+
+    /** @return array<string,mixed> */
+    public static function entry(int $ws, int $id, bool $deleted = false): array
+    {
+        return Db::one(self::LIST . ' WHERE e.id = ? AND e.workspace_id = ? AND e.deleted_at IS ' . ($deleted ? 'NOT NULL' : 'NULL'), [$id, $ws]) ?? throw HttpError::notFound();
+    }
+
+    /** Lançamentos do mês. Com filtro de categoria ou pessoa, inclui também as compras das faturas do mês. */
+    public static function month(int $ws, string $month, int $account, int $category, int $person): array
+    {
+        // Movimentos sem conta (histórico de empréstimos e investimentos) aparecem só nas páginas deles.
+        $sql = self::LIST . ' WHERE e.workspace_id = ? AND e.deleted_at IS NULL AND (e.account_id IS NOT NULL OR e.card_id IS NOT NULL)';
+        $args = [$ws];
+        $range = "(e.date BETWEEN ? AND ? AND (e.card_id IS NULL OR e.type = 'fatura'))";
+        array_push($args, $month, Month::last($month));
+        if (($category || $person) && !$account) {
+            $range = "($range OR (e.invoice_month = ? AND e.type <> 'fatura'))";
+            $args[] = $month;
+        }
+        $sql .= " AND $range";
+        foreach (['e.category_id = ?' => $category, 'e.person_id = ?' => $person] as $cond => $v) {
+            if ($v) {
+                $sql .= " AND $cond";
+                $args[] = $v;
+            }
+        }
+        if ($account) {
+            $sql .= ' AND (e.account_id = ? OR e.to_account_id = ?)';
+            array_push($args, $account, $account);
+        }
+        return Db::all($sql . ' ORDER BY e.date DESC, e.id DESC', $args);
+    }
+
+    /** @return list<array<string,mixed>> */
+    public static function overdue(int $ws): array
+    {
+        return Db::all(self::LIST . ' WHERE e.workspace_id = ? AND e.deleted_at IS NULL AND e.paid = 0 AND e.date < ? ORDER BY e.date, e.id', [$ws, Month::current()]);
+    }
+
+    /**
+     * Entradas e saídas do mês. Transferências, pagamentos de fatura, investimentos, ajustes e o principal de
+     * empréstimos ficam fora; as compras do cartão entram no mês da fatura. Com filtro de conta, valem só os
+     * lançamentos dela, sem as compras do cartão.
+     */
+    public static function totals(int $ws, string $month, int $account = 0, int $category = 0, int $person = 0): array
+    {
+        $more = '';
+        $args = [$ws, $month, Month::last($month), $month];
+        foreach (['account_id' => $account, 'category_id' => $category, 'person_id' => $person] as $col => $v) {
+            if ($v) {
+                $more .= " AND $col = ?";
+                $args[] = $v;
+            }
+        }
+        $r = Db::one(
+            "SELECT CAST(COALESCE(SUM(CASE WHEN type = 'receita' AND card_id IS NULL THEN amount_cents WHEN type = 'emp_entra' THEN interest_cents ELSE 0 END), 0) AS SIGNED) AS inflow,
+                    CAST(COALESCE(SUM(CASE WHEN type = 'despesa' THEN amount_cents WHEN type = 'receita' AND card_id IS NOT NULL THEN -amount_cents WHEN type = 'emp_sai' THEN interest_cents ELSE 0 END), 0) AS SIGNED) AS outflow
+             FROM gf_entries WHERE workspace_id = ? AND deleted_at IS NULL AND ((account_id IS NOT NULL AND date BETWEEN ? AND ?) OR invoice_month = ?)$more",
+            $args
+        );
+        return ['in' => (int) $r['inflow'], 'out' => (int) $r['outflow']];
+    }
+
+    /** Saldo de cada conta até a data. @return array<int,int> conta => centavos */
+    public static function balances(int $ws, string $until, bool $onlyPaid): array
+    {
+        $paid = $onlyPaid ? ' AND paid = 1' : '';
+        $out = [];
+        foreach (Db::all(
+            "SELECT id, CAST(SUM(v) AS SIGNED) AS v FROM (
+                SELECT id, IF(opening_date <= ?, opening_cents, 0) AS v FROM gf_accounts WHERE workspace_id = ?
+                UNION ALL SELECT account_id, IF(type IN (" . self::PLUS . "), amount_cents, -amount_cents) FROM gf_entries
+                    WHERE workspace_id = ? AND deleted_at IS NULL AND account_id IS NOT NULL AND date <= ?$paid
+                UNION ALL SELECT to_account_id, amount_cents FROM gf_entries
+                    WHERE workspace_id = ? AND deleted_at IS NULL AND to_account_id IS NOT NULL AND date <= ?$paid
+             ) x GROUP BY id",
+            [$until, $ws, $ws, $until, $ws, $until]
+        ) as $r) {
+            $out[(int) $r['id']] = (int) $r['v'];
+        }
+        return $out;
+    }
+
+    /** Faturas com compras ou pagamentos. @return list<array<string,mixed>> total, paid e open em centavos */
+    public static function invoices(int $ws, string $from, string $to, int $card = 0): array
+    {
+        $rows = Db::all(
+            "SELECT e.card_id, k.name, k.due_day, e.invoice_month AS month,
+                CAST(SUM(CASE e.type WHEN 'despesa' THEN e.amount_cents WHEN 'receita' THEN -e.amount_cents ELSE 0 END) AS SIGNED) AS total,
+                CAST(SUM(IF(e.type = 'fatura', e.amount_cents, 0)) AS SIGNED) AS paid
+             FROM gf_entries e JOIN gf_cards k ON k.id = e.card_id
+             WHERE e.workspace_id = ? AND e.deleted_at IS NULL AND e.invoice_month BETWEEN ? AND ?" . ($card ? ' AND e.card_id = ?' : '') . '
+             GROUP BY e.card_id, k.name, k.due_day, e.invoice_month ORDER BY e.invoice_month, k.name',
+            $card ? [$ws, $from, $to, $card] : [$ws, $from, $to]
+        );
+        foreach ($rows as &$r) {
+            $r['open'] = $r['total'] - $r['paid'];
+            $r['due'] = Month::day($r['month'], $r['due_day']);
+        }
+        return $rows;
+    }
+
+    /** @return list<array<string,mixed>> */
+    public static function invoiceEntries(int $ws, int $card, string $month): array
+    {
+        return Db::all(self::LIST . ' WHERE e.workspace_id = ? AND e.card_id = ? AND e.invoice_month = ? AND e.deleted_at IS NULL ORDER BY e.date, e.id', [$ws, $card, $month]);
+    }
+
+    /** Última categoria usada em cada descrição, para a sugestão no formulário. @return array<string,int> */
+    public static function suggestions(int $ws, string $type): array
+    {
+        $out = [];
+        foreach (Db::all('SELECT description, category_id FROM gf_entries WHERE workspace_id = ? AND type = ? AND deleted_at IS NULL ORDER BY id DESC LIMIT 1000', [$ws, $type]) as $r) {
+            $out[$r['description']] ??= (int) $r['category_id'];
+        }
+        return array_slice($out, 0, 300, true);
+    }
+
+    // ---------------------------------------------------------------- lançamentos
+
+    /** @param array<string,mixed> $e */
+    public static function describe(array $e): string
+    {
+        return $e['description'] . (($e['parts'] ?? null) ? " ({$e['part']}/{$e['parts']})" : '') . ', R$ ' . Money::plain((int) $e['amount_cents']) . ', ' . Lang::date($e['date']);
+    }
+
+    /** @param array<string,mixed> $data */
+    public static function insert(int $ws, array $data): int
+    {
+        $data += ['workspace_id' => $ws, 'updated_by' => Session::userId()];
+        Db::run('INSERT INTO gf_entries (' . implode(', ', array_keys($data)) . ', created_at, updated_at) VALUES (' . str_repeat('?, ', count($data)) . 'UTC_TIMESTAMP(), UTC_TIMESTAMP())', array_values($data));
+        return Db::id();
+    }
+
+    /**
+     * Confere e organiza os campos de uma receita, despesa ou transferência.
+     *
+     * @param array<string,mixed>|null $old lançamento em edição, que pode manter um cadastro já arquivado
+     * @return array<string,mixed>
+     */
+    public static function read(int $ws, string $type, ?array $old = null): array
+    {
+        $usable = static function (string $what, int $id, ?int $current) use ($ws): array {
+            $i = Db::one('SELECT * FROM ' . self::ITEM_TABLES[$what] . ' WHERE id = ? AND workspace_id = ?', [$id, $ws]);
+            if (!$i || ($i['archived'] && $id !== $current)) {
+                throw new UserError(['conta' => 'Escolha uma conta.', 'cartao' => 'Escolha um cartão.', 'categoria' => 'Escolha uma categoria.'][$what]);
+            }
+            return $i;
+        };
+        $d = [
+            'date' => Month::date(Request::text('date')),
+            'description' => Request::name('description', 'a descrição', 120),
+            'amount_cents' => Money::parse(Request::text('amount')),
+            'account_id' => null, 'to_account_id' => null, 'card_id' => null, 'invoice_month' => null, 'category_id' => null,
+        ];
+        $accounts = [];
+        if ($type === 'transferencia') {
+            $accounts[] = $usable('conta', Request::int('from'), $old['account_id'] ?? null);
+            $accounts[] = $usable('conta', Request::int('to'), $old['to_account_id'] ?? null);
+            if ($accounts[0]['id'] === $accounts[1]['id']) {
+                throw new UserError('Escolha duas contas diferentes.');
+            }
+            [$d['account_id'], $d['to_account_id']] = [$accounts[0]['id'], $accounts[1]['id']];
+        } else {
+            $c = $usable('categoria', Request::int('category'), $old['category_id'] ?? null);
+            if ($c['type'] !== $type) {
+                throw new UserError('Escolha uma categoria.');
+            }
+            $d['category_id'] = $c['id'];
+            if (!preg_match('/^([ck])(\d{1,10})$/', Request::text('where'), $m)) {
+                throw new UserError('Escolha uma conta ou um cartão.');
+            }
+            if ($m[1] === 'c') {
+                $accounts[] = $usable('conta', (int) $m[2], $old['account_id'] ?? null);
+                $d['account_id'] = $accounts[0]['id'];
+            } else {
+                $k = $usable('cartao', (int) $m[2], $old['card_id'] ?? null);
+                $d['card_id'] = $k['id'];
+                $inv = Request::text('invoice');
+                $d['invoice_month'] = $inv === '' ? Month::invoice($d['date'], $k['closing_day'], $k['due_day'])
+                    : (Month::parse($inv) ?? throw new UserError('Informe o mês da fatura como 03/2026.'));
+            }
+        }
+        foreach ($accounts as $a) {
+            if ($d['date'] < $a['opening_date']) {
+                throw new UserError('A conta {conta} começa em {data}. Use uma data a partir desse dia.', ['conta' => $a['name'], 'data' => Lang::date($a['opening_date'])]);
+            }
+        }
+        $d['person_id'] = Request::int('person') ?: null;
+        if ($d['person_id'] !== null && $d['person_id'] !== ($old['person_id'] ?? null)
+            && !Db::value('SELECT 1 FROM gf_members WHERE workspace_id = ? AND user_id = ?', [$ws, $d['person_id']])) {
+            throw new UserError('Escolha uma pessoa do espaço.');
+        }
+        // Só conta no saldo atual o que já aconteceu.
+        $d['paid'] = $d['card_id'] !== null || (Request::raw('paid') === '1' && $d['date'] <= Month::today()) ? 1 : 0;
+        return $d;
+    }
+
+    /** @return int quantos lançamentos foram criados */
+    public static function create(int $ws, string $type): int
+    {
+        $d = ['type' => $type] + self::read($ws, $type);
+        $parts = max(1, Request::int('parts'));
+        $first = max(1, Request::int('first'));
+        if ($d['card_id'] === null || $type !== 'despesa' || $parts === 1) {
+            self::insert($ws, $d);
+            Audit::log('lancamento.criado', Auth::user(), $ws, self::describe($d));
+            return 1;
+        }
+        if ($parts > 99 || $first > $parts) {
+            throw new UserError('Confira o número de parcelas.');
+        }
+        if ($d['amount_cents'] < $parts && Request::text('amount_is') !== 'parcela') {
+            throw new UserError('O valor é baixo demais para tantas parcelas.');
+        }
+        $values = Request::text('amount_is') === 'parcela' ? array_fill(0, $parts, $d['amount_cents']) : Money::split($d['amount_cents'], $parts);
+        $group = bin2hex(random_bytes(8));
+        for ($i = $first; $i <= $parts; $i++) {
+            self::insert($ws, ['amount_cents' => $values[$i - 1], 'invoice_month' => Month::add($d['invoice_month'], $i - $first), 'group_key' => $group, 'part' => $i, 'parts' => $parts] + $d);
+        }
+        Audit::log('lancamento.criado', Auth::user(), $ws, t('{descricao}, parcelas {de} a {ate} de {valor}', ['descricao' => $d['description'], 'de' => $first, 'ate' => $parts, 'valor' => 'R$ ' . Money::plain($values[$first - 1])]));
+        return $parts - $first + 1;
+    }
+
+    /** @return bool falso se outra pessoa salvou antes */
+    public static function update(int $ws, array $old, int $version): bool
+    {
+        $d = self::read($ws, $old['type'], $old);
+        return Db::tx(static function () use ($ws, $old, $version, $d): bool {
+            $set = implode(', ', array_map(static fn (string $c): string => "$c = ?", array_keys($d)));
+            $ok = Db::run("UPDATE gf_entries SET $set, updated_by = ?, updated_at = UTC_TIMESTAMP(), version = version + 1 WHERE id = ? AND workspace_id = ? AND version = ? AND deleted_at IS NULL",
+                [...array_values($d), Session::userId(), $old['id'], $ws, $version])->rowCount();
+            if ($ok !== 1) {
+                return false;
+            }
+            $extra = '';
+            if ($old['group_key'] !== null && Request::text('scope') === 'proximas') {
+                $n = Db::run('UPDATE gf_entries SET description = ?, amount_cents = ?, category_id = ?, person_id = ?, updated_by = ?, updated_at = UTC_TIMESTAMP(), version = version + 1
+                              WHERE workspace_id = ? AND group_key = ? AND part > ? AND deleted_at IS NULL',
+                    [$d['description'], $d['amount_cents'], $d['category_id'], $d['person_id'], Session::userId(), $ws, $old['group_key'], $old['part']])->rowCount();
+                $extra = ' ' . t('(e mais {n} parcelas)', ['n' => $n]);
+            }
+            Audit::log('lancamento.alterado', Auth::user(), $ws, self::describe($old) . ' → ' . self::describe($d) . $extra);
+            return true;
+        });
+    }
+
+    public static function delete(int $ws, array $e, int $version): void
+    {
+        Db::tx(static function () use ($ws, $e, $version): void {
+            if (Db::run('UPDATE gf_entries SET deleted_at = UTC_TIMESTAMP(), updated_by = ?, updated_at = UTC_TIMESTAMP(), version = version + 1 WHERE id = ? AND workspace_id = ? AND version = ? AND deleted_at IS NULL',
+                [Session::userId(), $e['id'], $ws, $version])->rowCount() !== 1) {
+                throw new UserError('Outra pessoa alterou este lançamento. Confira os valores atuais antes de excluir.');
+            }
+            $extra = '';
+            if ($e['group_key'] !== null && Request::text('scope') === 'proximas') {
+                $n = Db::run('UPDATE gf_entries SET deleted_at = UTC_TIMESTAMP(), updated_by = ?, updated_at = UTC_TIMESTAMP(), version = version + 1 WHERE workspace_id = ? AND group_key = ? AND part > ? AND deleted_at IS NULL',
+                    [Session::userId(), $ws, $e['group_key'], $e['part']])->rowCount();
+                $extra = ' ' . t('(e mais {n} parcelas)', ['n' => $n]);
+            }
+            Audit::log('lancamento.excluido', Auth::user(), $ws, self::describe($e) . $extra);
+        });
+    }
+
+    public static function restore(int $ws, int $id): void
+    {
+        Db::tx(static function () use ($ws, $id): void {
+            $e = self::entry($ws, $id, true);
+            if (!in_array($e['type'], ['receita', 'despesa', 'transferencia'], true)) {
+                throw new UserError('Registre este movimento de novo.');
+            }
+            if (Db::run('UPDATE gf_entries SET deleted_at = NULL, updated_by = ?, updated_at = UTC_TIMESTAMP(), version = version + 1 WHERE id = ? AND deleted_at IS NOT NULL', [Session::userId(), $id])->rowCount() === 1) {
+                Audit::log('lancamento.restaurado', Auth::user(), $ws, self::describe($e));
+            }
+        });
+    }
+
+    /** Marca como pago ou recebido. Se a data prevista ainda não chegou, passa a valer a de hoje. */
+    public static function settle(int $ws, array $e, int $version): void
+    {
+        if (Db::run('UPDATE gf_entries SET paid = 1, date = LEAST(date, ?), updated_by = ?, updated_at = UTC_TIMESTAMP(), version = version + 1 WHERE id = ? AND workspace_id = ? AND version = ? AND paid = 0 AND deleted_at IS NULL',
+            [Month::today(), Session::userId(), $e['id'], $ws, $version])->rowCount() !== 1) {
+            throw new UserError('Outra pessoa já alterou este lançamento. Confira a situação atual.');
+        }
+        Audit::log('lancamento.pago', Auth::user(), $ws, self::describe($e));
+    }
+
+    public static function payInvoice(int $ws, int $cardId, string $month): void
+    {
+        Db::tx(static function () use ($ws, $cardId, $month): void {
+            // A trava no cartão impede que duas pessoas paguem a mesma fatura ao mesmo tempo.
+            $card = self::item('cartao', $ws, $cardId, true);
+            $open = self::invoices($ws, $month, $month, $cardId)[0]['open'] ?? 0;
+            $account = Db::one('SELECT * FROM gf_accounts WHERE id = ? AND workspace_id = ?', [Request::int('from'), $ws])
+                ?? throw new UserError('Selecione a conta para pagar a fatura.');
+            $date = Month::date(Request::text('date'));
+            $value = Money::parse(Request::text('amount'));
+            if ($value > $open) {
+                throw new UserError($open > 0 ? 'Falta pagar só {valor} desta fatura.' : 'Esta fatura já está paga.', ['valor' => 'R$ ' . Money::plain($open)]);
+            }
+            if ($account['archived'] || $date < $account['opening_date'] || $date > Month::today()) {
+                throw new UserError('Confira a conta e a data. O pagamento não pode ser no futuro nem antes do início da conta.');
+            }
+            $d = ['type' => 'fatura', 'date' => $date, 'description' => t('Fatura {cartao}, {mes}', ['cartao' => $card['name'], 'mes' => Month::label($month)]), 'amount_cents' => $value,
+                'account_id' => $account['id'], 'card_id' => $cardId, 'invoice_month' => $month, 'person_id' => Session::userId(), 'paid' => 1];
+            self::insert($ws, $d);
+            Audit::log('fatura.paga', Auth::user(), $ws, self::describe($d));
+        });
+    }
+
+    // ---------------------------------------------------------------- contas fixas
+
+    /** Cria os lançamentos das contas fixas até o mês pedido, no máximo um ano à frente. */
+    public static function generate(int $ws, string $month): void
+    {
+        $target = min($month, Month::add(Month::current(), 12));
+        if (!Db::value('SELECT 1 FROM gf_recurring WHERE workspace_id = ? AND active = 1 AND generated_until < ? LIMIT 1', [$ws, $target])) {
+            return;
+        }
+        Db::tx(static function () use ($ws, $target): void {
+            foreach (Db::all('SELECT * FROM gf_recurring WHERE workspace_id = ? AND active = 1 AND generated_until < ? ORDER BY id FOR UPDATE', [$ws, $target]) as $r) {
+                $ref = $r['card_id'] !== null ? self::item('cartao', $ws, $r['card_id']) : self::item('conta', $ws, $r['account_id']);
+                for ($m = Month::add($r['generated_until'], 1); $m <= $target; $m = Month::add($m, 1)) {
+                    $date = Month::day($m, $r['day']);
+                    if (($r['account_id'] !== null && $date < $ref['opening_date'])
+                        || Db::value('SELECT 1 FROM gf_entries WHERE recurring_id = ? AND recurring_month = ?', [$r['id'], $m])) {
+                        continue;
+                    }
+                    self::occurrence($ws, $r, $ref, $m, $date);
+                }
+                Db::run('UPDATE gf_recurring SET generated_until = ? WHERE id = ?', [$target, $r['id']]);
+            }
+        });
+    }
+
+    /** Cria o lançamento de um mês da conta fixa. */
+    private static function occurrence(int $ws, array $r, array $ref, string $month, string $date): void
+    {
+        self::insert($ws, [
+            'type' => $r['type'], 'date' => $date, 'description' => $r['description'], 'amount_cents' => $r['amount_cents'],
+            'account_id' => $r['account_id'], 'card_id' => $r['card_id'], 'category_id' => $r['category_id'], 'person_id' => $r['person_id'],
+            'invoice_month' => $r['card_id'] !== null ? Month::invoice($date, $ref['closing_day'], $ref['due_day']) : null,
+            'paid' => $r['card_id'] !== null ? 1 : 0, 'recurring_id' => $r['id'], 'recurring_month' => $month, 'updated_by' => $r['updated_by'],
+        ]);
+    }
+
+    /**
+     * Refaz, com os dados novos, os lançamentos já criados com vencimento a partir de $from. Os pagos, os que estão
+     * em fatura com pagamento e os editados à mão (version acima de 1) ficam como estão.
+     *
+     * @return array{int,int} quantos mudaram e quantos foram mantidos
+     */
+    private static function reapply(int $ws, int $id, string $from): array
+    {
+        $r = self::item('fixa', $ws, $id);
+        $ref = $r['card_id'] !== null ? self::item('cartao', $ws, $r['card_id']) : self::item('conta', $ws, $r['account_id']);
+        $changed = $kept = 0;
+        foreach (Db::all('SELECT id, version, paid, card_id, invoice_month, recurring_month FROM gf_entries WHERE workspace_id = ? AND recurring_id = ? AND date >= ? AND deleted_at IS NULL ORDER BY date FOR UPDATE', [$ws, $id, $from]) as $e) {
+            $done = $e['card_id'] === null ? $e['paid']
+                : Db::value("SELECT 1 FROM gf_entries WHERE card_id = ? AND invoice_month = ? AND type = 'fatura' AND deleted_at IS NULL LIMIT 1", [$e['card_id'], $e['invoice_month']]);
+            if ($done || $e['version'] > 1) {
+                $kept++;
+                continue;
+            }
+            Db::run('DELETE FROM gf_entries WHERE id = ?', [$e['id']]);
+            $date = Month::day($e['recurring_month'], $r['day']);
+            self::occurrence($ws, $r, $ref, $e['recurring_month'], $r['account_id'] !== null ? max($date, $ref['opening_date']) : $date);
+            $changed++;
+        }
+        return [$changed, $kept];
+    }
+
+    /** Descarta os lançamentos futuros que ninguém tocou, para serem refeitos com os novos dados. */
+    private static function dropFuture(int $id): void
+    {
+        $m = Month::current();
+        Db::run('DELETE FROM gf_entries WHERE recurring_id = ? AND recurring_month > ? AND version = 1 AND deleted_at IS NULL', [$id, $m]);
+        Db::run('UPDATE gf_recurring SET generated_until = LEAST(generated_until, ?) WHERE id = ?', [$m, $id]);
+    }
+
+    /** @return string aviso do que mudou */
+    public static function saveRecurring(int $ws, int $id): string
+    {
+        $from = '';
+        if ($id) {
+            $from = Month::date(Request::text('from_date'));
+            if ($from > Month::last(Month::add(Month::current(), 12))) {
+                throw new UserError('A mudança pode começar em até 1 ano.');
+            }
+            // Os meses antes da data ainda precisam nascer com os valores antigos.
+            self::generate($ws, Month::of($from));
+        }
+        return Db::tx(static function () use ($ws, $id, $from): string {
+            $old = $id ? self::item('fixa', $ws, $id, true) : null;
+            $type = $old['type'] ?? (Request::text('type') === 'receita' ? 'receita' : 'despesa');
+            $day = Request::int('day');
+            if ($day < 1 || $day > 31) {
+                throw new UserError('O dia precisa ser de 1 a 31.');
+            }
+            // A conferência dos campos é a mesma dos lançamentos; a data não importa aqui.
+            $_POST['date'] = '2099-01-01';
+            unset($_POST['invoice']);
+            $d = array_intersect_key(self::read($ws, $type, $old), array_flip(['description', 'amount_cents', 'account_id', 'card_id', 'category_id', 'person_id']));
+            $d['day'] = $day;
+            if (!$old) {
+                $start = Month::parse(Request::text('start')) ?? throw new UserError('Informe o mês de início como 03/2026.');
+                if ($start < Month::add(Month::current(), -24) || $start > Month::add(Month::current(), 12)) {
+                    throw new UserError('O início pode ser de até 2 anos atrás ou 1 ano à frente.');
+                }
+                $d += ['type' => $type, 'generated_until' => Month::add($start, -1)];
+            }
+            $new = self::saveItem('fixa', $ws, $id, Request::int('version'), $d);
+            $text = t('{descricao}, {valor}, dia {dia}', ['descricao' => $d['description'], 'valor' => 'R$ ' . Money::plain($d['amount_cents']), 'dia' => $day]);
+            if (!$old) {
+                Audit::log('fixa.criada', Auth::user(), $ws, $text);
+                return t('Conta fixa criada.');
+            }
+            [$changed, $kept] = self::reapply($ws, $new, $from);
+            $since = Lang::date($from);
+            Audit::log('fixa.alterada', Auth::user(), $ws, t('{novo}, a partir de {data} (antes: {valor}, dia {dia})', ['novo' => $text, 'data' => $since, 'valor' => 'R$ ' . Money::plain($old['amount_cents']), 'dia' => $old['day']]));
+            return t('Conta fixa salva. Vale a partir de {data}.', ['data' => $since]) . ' ' . t($changed === 1 ? '1 lançamento já criado mudou.' : '{n} lançamentos já criados mudaram.', ['n' => $changed])
+                . ($kept ? ' ' . t($kept === 1 ? '1 ficou como estava, porque já foi pago ou editado.' : '{n} ficaram como estavam, porque já foram pagos ou editados.', ['n' => $kept]) : '');
+        });
+    }
+
+    public static function toggleRecurring(int $ws, int $id): void
+    {
+        Db::tx(static function () use ($ws, $id): void {
+            $r = self::item('fixa', $ws, $id, true);
+            if ($r['active']) {
+                self::dropFuture($id);
+            } else {
+                $ref = $r['card_id'] !== null ? self::item('cartao', $ws, $r['card_id']) : self::item('conta', $ws, $r['account_id']);
+                if ($ref['archived']) {
+                    throw new UserError('Reative antes {nome}, que está arquivado.', ['nome' => $ref['name']]);
+                }
+                // Os meses em que ficou parada não são cobrados.
+                Db::run('UPDATE gf_recurring SET generated_until = GREATEST(generated_until, ?) WHERE id = ?', [Month::add(Month::current(), -1), $id]);
+            }
+            Db::run('UPDATE gf_recurring SET active = 1 - active, version = version + 1, updated_by = ?, updated_at = UTC_TIMESTAMP() WHERE id = ?', [Session::userId(), $id]);
+            Audit::log($r['active'] ? 'fixa.encerrada' : 'fixa.reativada', Auth::user(), $ws, $r['description']);
+        });
+    }
+}

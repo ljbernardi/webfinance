@@ -1,0 +1,11 @@
+/app/vendor/
+/app/config/config.php
+/app/storage/*
+!/app/storage/.htaccess
+!/app/storage/index.php
+/dist/
+*.xlsx
+*.csv
+*.sql
+*.log
+.env*

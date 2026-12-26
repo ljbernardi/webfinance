@@ -1,0 +1,11 @@
+/* Versão escura de cada tema. O layout liga este arquivo conforme a escolha da pessoa. */
+html{color-scheme:dark}
+:root,[data-tema]{--ink:#e9e9ea;--soft:#a3a5ab;--in:#86b2ff;--out:#ff7a68;--inv:#6fe0dc;--bad:#ff9d8f;--bad-bg:#40211d;--side-ink:#f0f0f1;--side-hover:rgb(255 255 255/.1);--side-line:rgb(255 255 255/.2)}
+:root,[data-tema=tinta]{--bg:#14171f;--field:#1b1f2a;--side:#20305c;--acc:#a9bdf0;--acc-ink:#14171f;--tint:#1d212c;--line:#2e3442;--edge:#6a7389;--mark:#59637d}
+[data-tema=grafite]{--bg:#18191a;--field:#202122;--side:#2c2d2f;--acc:#d6d6d8;--acc-ink:#18191a;--tint:#222324;--line:#353638;--edge:#75767a;--mark:#606165}
+[data-tema=petroleo]{--bg:#10191b;--field:#172325;--side:#0f3f49;--acc:#8fcbd6;--acc-ink:#10191b;--tint:#192427;--line:#29373a;--edge:#63787c;--mark:#4e666b}
+[data-tema=mata]{--bg:#141a15;--field:#1b231d;--side:#234029;--acc:#a8cfae;--acc-ink:#141a15;--tint:#1d251f;--line:#2e3830;--edge:#69786b;--mark:#546356}
+[data-tema=vinho]{--bg:#1c1417;--field:#271c20;--side:#541a2e;--acc:#eab0c0;--acc-ink:#1c1417;--tint:#281d21;--line:#3d2e33;--edge:#83707a;--mark:#6c5760}
+[data-tema=terra]{--bg:#1b1612;--field:#261f19;--side:#553219;--acc:#e3bd9a;--acc-ink:#1b1612;--tint:#27201a;--line:#3c322a;--edge:#837262;--mark:#6b5a4a}
+[data-tema=girassol]{--bg:#1a1913;--field:#25231a;--side:#f0bf2c;--acc:#f4c83f;--acc-ink:#1a1913;--tint:#26241a;--line:#3a3729;--edge:#7f7961;--mark:#8a7430;--side-ink:#1b1c1f;--side-hover:rgb(0 0 0/.1);--side-line:rgb(0 0 0/.25)}
+[data-tema=papel]{--bg:#1d1c18;--field:#28261f;--side:#35332b;--acc:#d9d3bf;--acc-ink:#1d1c18;--tint:#282620;--line:#3a3830;--edge:#7b7766;--mark:#625f51}
