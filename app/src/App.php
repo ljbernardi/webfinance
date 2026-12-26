@@ -7,7 +7,7 @@ use Gf\Controllers\{AccountController, AdminController, AppController, AssetsCon
 
 final class App
 {
-    public const string VERSION = '0.7.2';
+    public const string VERSION = '0.7.3';
     /** Data desta versão, mostrada no rodapé. */
     public const string RELEASED = '2026-12-26';
 
@@ -81,7 +81,7 @@ final class App
         'backup' => ['GET', BackupController::class, 'show', 'user'],
         'backup.baixar' => ['POST', BackupController::class, 'download', 'user'],
         'backup.guardado' => ['POST', BackupController::class, 'downloadStored', 'user'],
-        'backup.restaurar-guardado' => ['POST', BackupController::class, 'restoreStored', 'user'],
+        'restaurar' => ['GET', BackupController::class, 'choose', 'user'],
         'backup.restaurar' => ['POST', BackupController::class, 'restore', 'user'],
         'emprestimos' => ['GET', AssetsController::class, 'loans', 'user'],
         'emprestimo' => ['GET', AssetsController::class, 'loan', 'user'],

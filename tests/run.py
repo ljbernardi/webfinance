@@ -482,8 +482,8 @@ SB='pato manco nada bem'; mk=lambda **x:raw(ana,'backup.baixar',{'e':1,'_csrf':a
 st,h,b_=mk(secret='curta',secret2='curta'); ok('backup recusa senha curta',st==303); st,h,ENC=mk(secret=SB,secret2=SB); st2,h,OPEN=mk(); ok('baixa backup com e sem senha',st==st2==200 and ENC.startswith(b'GERENCIADOR') and len(OPEN)>500,(st,st2))
 import gzip
 PL=json.loads(gzip.decompress(OPEN.split(b'\n',1)[1])); ok('backup não leva senhas, segredos nem outros espaços',not any(z in json.dumps(PL,ensure_ascii=False) for z in('password','totp','Venda secreta','Segredo','$2y$')) and b'Mercado' not in ENC)
-def rest(cl,data,secret=''):
-    tk_=cl.csrf('index.php'); bd='xxFRxx'; z=b''.join(f'--{bd}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k,v in(('_csrf',tk_),('secret',secret)))+f'--{bd}\r\nContent-Disposition: form-data; name="file"; filename="b.gfbackup"\r\n\r\n'.encode()+data+f'\r\n--{bd}--\r\n'.encode()
+def rest(cl,data,secret='',**x):
+    x={'phrase':'restaurar backup','current':PW[next(k for k,v in{A:ana,E:edu,L:lia,X:xav}.items() if v is cl)],**x}; tk_=cl.csrf('index.php?r=restaurar&arquivo=1'); bd='xxFRxx'; z=b''.join(f'--{bd}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k,v in(('_csrf',tk_),('secret',secret),*x.items()))+f'--{bd}\r\nContent-Disposition: form-data; name="file"; filename="b.gfbackup"\r\n\r\n'.encode()+data+f'\r\n--{bd}--\r\n'.encode()
     q=http.client.HTTPConnection('127.0.0.1',PORT,timeout=60);q.request('POST',B+'index.php?r=backup.restaurar',z,{'Host':'exemplo.test','X-Forwarded-Proto':'https','User-Agent':'teste','Cookie':'; '.join(f'{k}={v}' for k,v in cl.ck.items()),'Content-Type':'multipart/form-data; boundary='+bd});r_=q.getresponse();r_.read();cl.first=r_.status
     loc=r_.headers['Location'] or ''; cl.get(loc); return re.search(r'r=mes&e=(\d+)',loc)
 S0=snap3(); NW=lambda:D('select count(*) from gf_workspaces'); n0=NW()
@@ -516,7 +516,7 @@ sql(f"update gf_sessions set created_at=created_at-interval 7 hour,seen_at=seen_
 ok('usar o sistema não estica o prazo',sql(f"select timestampdiff(second,created_at,expires_at) from gf_sessions where id_hash='{H1}'")=='28800')
 sql(f"update gf_sessions set created_at=created_at-interval 61 minute,seen_at=utc_timestamp(),expires_at=expires_at-interval 61 minute where id_hash='{H1}'"); ok('depois de 8 horas pede login',not alive(s1))
 s1=full(L); s1.get('index.php?r=inicio'); T1=s1.csrf(); H1=hashlib.sha256(s1.ck['gf_sessao'].encode()).hexdigest()
-left=lambda:int(sql(f"select timestampdiff(second,utc_timestamp(),expires_at) from gf_sessions where id_hash='{H1}'"))
+left=lambda:int(sql(f"select timestampdiff(second,utc_timestamp(),expires_at) from gf_sessions where id_hash='{H1}'") or -1)  # a limpeza sorteada pode já ter apagado a sessão vencida
 setleft=lambda x:sql(f"update gf_sessions set expires_at=utc_timestamp()+interval {x} second where id_hash='{H1}'")
 rn=lambda tok=None:s1.req('POST','index.php?r=sessao.renovar',{'_csrf':T1 if tok is None else tok})
 ok('página informa o tempo restante',28700<int(re.search(r'data-resta="(\d+)"',s1.t).group(1))<=28800 and 'id="fim-sessao"' in s1.t and 'fim-sessao' not in C().get().t)
@@ -587,9 +587,21 @@ sql("update gf_workspaces set backup_at=null,backup_tried_at=null where id=1"); 
 BK='index.php?r=backup&e=1'; ana.get(BK); bid=sql('select max(id) from gf_backups where workspace_id=1'); ok('espaço lista os automáticos','Backups automáticos' in ana.t and ana.t.count('r=backup.guardado')==3 and 'Todo dia' in ana.t)
 b1=ana.post('backup.guardado',{'e':'1','id':bid},BK,follow=False); ok('baixa o automático','attachment' in (b1.h['Content-Disposition'] or '') and b1.t.startswith('GERENCIADOR-FINANCEIRO-BACKUP'))
 other=sql(f"select max(id) from gf_backups"); ana.csrf(BK); ana.req('POST','index.php?r=backup.guardado',{'e':rw,'id':bid,'_csrf':ana.csrf()}); ok('backup de um espaço não sai por outro',ana.st==404)
-for who,cl in(('editor',edu),('leitor',lia)): cl.get('index.php?r=inicio'); ok(f'{who} não baixa nem restaura automático',{cl.req('POST','index.php?r='+x,{'e':'1','id':bid,'_csrf':tk_}).st for tk_ in[cl.csrf()] for x in('backup.guardado','backup.restaurar-guardado')}=={403})
+for who,cl in(('editor',edu),('leitor',lia)): cl.get('index.php?r=inicio'); ok(f'{who} não baixa nem restaura automático',{cl.req('POST','index.php?r='+x,{'e':'1','id':bid,'_csrf':tk_}).st for tk_ in[cl.csrf()] for x in('backup.guardado','backup.restaurar')}=={403})
 xav.get('index.php?r=inicio'); ok('quem não é do espaço não alcança o backup',xav.req('POST','index.php?r=backup.guardado',{'e':'1','id':bid,'_csrf':xav.csrf()}).st==404)
-unlock(); n0=int(sql('select max(id) from gf_workspaces')); ana.post('backup.restaurar-guardado',{'e':'1','id':bid},BK); nw=sql('select max(id) from gf_workspaces'); ok('restaura o automático em um espaço novo','restaurado e conferido' in ana.t and int(nw)==n0+1 and fig(ana,MES,1)==fig(ana,MES,nw))
+RP=f'index.php?r=restaurar&e=1&id={bid}'; RS=lambda cl,**x:cl.post('backup.restaurar',{'e':'1','id':bid,'current':PW[A],'phrase':'restaurar backup',**x},RP)
+unlock(); ana.get('index.php?r=restaurar'); lista=re.findall(r'r=restaurar&(?:amp;)?e=(\d+)&(?:amp;)?id=(\d+)',ana.t); meus=sql(f"select workspace_id from gf_members where role='admin' and user_id={uid[A]}").split()
+ok('restaurar lista os backups do servidor',('1',bid) in lista and {w_ for w_,_ in lista}<=set(meus) and ' KB' in ana.t,lista)
+for who,cl in(('editor',edu),('leitor',lia),('estranho',xav)): cl.get('index.php?r=restaurar'); ok(f'{who} não vê os backups alheios',cl.st==200 and 'e=1&' not in cl.t.split('<main')[1].split('</main>')[0]); cl.req('GET',RP); ok(f'{who} não abre a confirmação de backup alheio',cl.st==404)
+ana.get(RP); ok('confirmação mostra o backup escolhido e pede senha e frase',all(z in ana.t for z in('name="current"','name="phrase"','restaurar backup')) and 'name="file"' not in ana.t)
+nws=lambda:int(sql('select count(*) from gf_workspaces')); q0=nws()
+for nome,x in(('sem a frase',{'phrase':''}),('com a frase errada',{'phrase':'restaurar'}),('sem a senha',{'current':''}),('com a senha errada',{'current':'errada'})): RS(ana,**x); ok('não restaura '+nome,nws()==q0 and 'role="alert"' in ana.t and 'name="phrase"' in ana.t,c1(ana.t)[:300])
+ok('arquivo enviado também exige senha e frase',rest(ana,OPEN,current='errada') is None and rest(ana,OPEN,phrase='x') is None and nws()==q0)
+unlock(); ts=[]
+for _ in range(9): ana.req('POST','index.php?r=backup.restaurar',{'e':'1','id':bid,'current':'errada','phrase':'restaurar backup','_csrf':ana.csrf(RP)}); ts.append(ana.st)
+ok('muitas senhas erradas bloqueiam por um tempo',ts==[303]*8+[429] and nws()==q0,ts); unlock()
+ana.post('idioma.salvar',{'idioma':'en'},'index.php?r=aparencia'); RS(ana); ok('a frase segue o idioma da tela','restore backup' in ana.t and nws()==q0); RS(ana,phrase=' Restore  BACKUP '); ok('restaura com a frase em inglês',nws()==q0+1 and 'restored and checked' in ana.t,c1(ana.t)[:300]); ana.post('idioma.salvar',{'idioma':'pt'},'index.php?r=aparencia')
+unlock(); n0=int(sql('select max(id) from gf_workspaces')); RS(ana); nw=sql('select max(id) from gf_workspaces'); ok('restaura o automático em um espaço novo','restaurado e conferido' in ana.t and int(nw)==n0+1 and fig(ana,MES,1)==fig(ana,MES,nw))
 marca=lambda w_:sql(f"select type,name,coalesce(std,'-') from gf_categories where workspace_id={w_} order by type,name"); ok('backup restaurado reconhece as categorias padrão',marca(nw)==marca(1)!='',marca(nw))
 ana.post('administracao.backup-agora',{},AD); ok('fazer agora copia todos os espaços com lançamentos','Backups feitos: '+sql('select count(distinct workspace_id) from gf_entries')+'.' in ana.t,re.findall(r'role="(?:alert|status)">([^<]+)',ana.t))
 sh(PHP,'sh','-c',f'mv {SB} {ROOT}app/storage/bk2; touch {ROOT}app/storage/backups; chown root {ROOT}app/storage/backups'); ana.post('administracao.backup-agora',{},AD); ok('falha de gravação aparece no painel','falharam' in ana.t and 'última tentativa falhou' in ana.t and sql('select min(backup_failed) from gf_workspaces where id=1')=='1'); ana.get(BK); ok('falha aparece no espaço','último backup automático falhou' in ana.t)
@@ -618,7 +630,7 @@ ana.get('index.php?r=relatorios&e=1&periodo=mes&mes=2025-03'); vals=lambda t:re.
 ana.post('idioma.salvar',{'idioma':'en'},LG); ok('troca para inglês',tag(ana)=='en' and 'Language saved.' in ana.t); edu.get('index.php?r=aparencia'); ok('o idioma é de cada pessoa',tag(edu)=='pt-BR')
 ana.get('index.php?r=relatorios&e=1&periodo=mes&mes=2025-03'); sw=lambda v:v.translate(str.maketrans('.,',',.')); ok('mesmos valores no formato inglês',vpt and [sw(v) for v in vpt]==vals(ana.t),(vpt[:5],vals(ana.t)[:5])); ok('mês em inglês','March 2025' in ana.t)
 cen=csv(ana); rows=lambda t:len(t.strip().splitlines()); ok('CSV em inglês usa vírgula e ponto decimal',rows(cpt)==rows(cen)>1 and cen.lstrip('\ufeff').splitlines()[0].count(',')>=5 and re.search(r'2025-03-\d\d',cen),cen[:300])
-for r in('mes','lancamento.novo','contas','cartoes','emprestimos','investimentos','fixas','categorias','relatorios','irpf','backup','administracao'):
+for r in('mes','lancamento.novo','contas','cartoes','emprestimos','investimentos','fixas','categorias','relatorios','irpf','backup','restaurar','administracao'):
     ana.get(f'index.php?r={r}&e=1'); body=re.sub(r'<option.*?</option>|<td.*?</td>|<li>.*?</li>|<[^>]+>',' ',ana.t.split('<main')[1].split('</main>')[0],flags=re.S); ok('tela em inglês sem sobra: '+r,ana.st==200 and not re.search(r'\b(Salvar|Editar|Valor|Conta|Cartão|Nenhum\w*|Lançamento\w*|Despesas?|Receitas?|Data|Nome|Tipo)\b',body),body[:500])
 CT='index.php?r=categorias&e=1'; tela=lambda cl,q:cl.get('index.php?e=1&'+q).t.split('<main')[1]
 for nome,q in(('mês','r=mes&mes=2025-03'),('relatório','r=relatorios&periodo=mes&mes=2025-03'),('formulário','r=lancamento.novo'),('contas fixas','r=fixas'),('categorias','r=categorias')):

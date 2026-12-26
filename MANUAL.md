@@ -102,7 +102,7 @@ Os arquivos ficam em `app/storage/backups`, fechada para a web, e não têm senh
 
 **Manual.** No espaço, abra Pessoas > Fazer backup (só administrador), escolha uma senha e guarde o arquivo fora da hospedagem. O arquivo é de um espaço: se você usa vários, baixe um de cada. O sistema lembra quando passam 30 dias sem nenhum backup, nem automático.
 
-Para restaurar, abra Espaços > "Restaurar um backup" e envie o arquivo. Ele vira um espaço novo, e nada do que existe muda. Convide as outras pessoas de novo. Funciona também em outra instalação.
+Para restaurar, abra Espaços > "Restaurar um backup". A tela lista os backups guardados no servidor, dos espaços que você administra, e aceita também um arquivo do computador. Escolha um, digite a sua senha de acesso e escreva "restaurar backup" para confirmar. O backup vira um espaço novo, e nada do que existe muda. Convide as outras pessoas de novo. O arquivo funciona também em outra instalação.
 
 Para guardar tudo de uma vez, com logins e registro de alterações, copie o banco pelo cPanel ("Backup") junto com o arquivo `app/config/config.php`.
 

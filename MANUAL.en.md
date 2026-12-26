@@ -102,7 +102,7 @@ The files are in `app/storage/backups`, closed to the web, and have no password.
 
 **Manual.** In the space, open People > Back up (administrators only), choose a password and keep the file outside the hosting. Each file covers one space: if you use several, download one for each. The system reminds you after 30 days without any backup, automatic ones included.
 
-To restore, open Spaces > "Restore a backup" and upload the file. It becomes a new space, and nothing that exists changes. Invite the other people again. It also works on another installation.
+To restore, open Spaces > "Restore a backup". The screen lists the backups stored on the server for the spaces you administer, and also accepts a file from your computer. Pick one, enter your login password and type "restore backup" to confirm. The backup becomes a new space, and nothing that exists changes. Invite the other people again. The file also works on another installation.
 
 To save everything at once, with sign-ins and the change log, copy the database in cPanel ("Backup") together with the file `app/config/config.php`.
 

@@ -17,9 +17,4 @@
   <?= select('kind', 'Tipo', array_map(t(...), KIND_NAMES)) ?>
   <button class="btn"><?= h('Criar') ?></button>
 </form>
-<details><summary><?= h('Restaurar um backup') ?></summary>
-<form method="post" action="<?= u('backup.restaurar') ?>" enctype="multipart/form-data" class="form"><?= csrf() ?>
-<?= field('file', 'Arquivo de backup (.gfbackup)', 'file', 'required accept=".gfbackup"') ?>
-<?= field('secret', 'Senha do backup', 'password', 'maxlength="200" autocomplete="off"', 'Só se você escolheu uma ao baixar.') ?>
-<p class="hint"><?= h('O backup vira um espaço novo, e nenhum espaço atual muda. Depois, convide as outras pessoas de novo.') ?></p>
-<button class="btn"><?= h('Restaurar') ?></button></form></details>
+<p><a href="<?= u('restaurar') ?>"><?= h('Restaurar um backup') ?></a></p>

@@ -102,7 +102,7 @@ Los archivos están en `app/storage/backups`, cerrada para la web, y no tienen c
 
 **Manual.** En el espacio, abre Personas > Hacer copia de seguridad (solo administradores), elige una contraseña y guarda el archivo fuera del hosting. Cada archivo es de un espacio: si usas varios, descarga uno de cada uno. El sistema avisa cuando pasan 30 días sin ninguna copia, ni automática.
 
-Para restaurar, abre Espacios > "Restaurar una copia de seguridad" y envía el archivo. Se convierte en un espacio nuevo, y nada de lo que existe cambia. Vuelve a invitar a las otras personas. También funciona en otra instalación.
+Para restaurar, abre Espacios > "Restaurar una copia de seguridad". La pantalla muestra las copias guardadas en el servidor de los espacios que administras y también acepta un archivo del ordenador. Elige una, escribe tu contraseña de acceso y escribe "restaurar copia" para confirmar. La copia se convierte en un espacio nuevo, y nada de lo que existe cambia. Vuelve a invitar a las otras personas. El archivo también funciona en otra instalación.
 
 Para guardar todo de una vez, con accesos e historial de cambios, copia la base en cPanel ("Copia de seguridad") junto con el archivo `app/config/config.php`.
 

@@ -13,9 +13,9 @@
 <?php foreach ($stored as $b): ?>
 <tr><td><?= e(when($b['created_at'])) ?></td><td class="num"><?= e(size($b['bytes'])) ?></td><td class="acts">
 <form method="post" action="<?= u('backup.guardado') ?>"><?= csrf() ?><?= hidden('e', $w['id']) ?><?= hidden('id', $b['id']) ?><button class="link"><?= h('Baixar') ?></button></form>
-<form method="post" action="<?= u('backup.restaurar-guardado') ?>" data-confirm="<?= h('Restaurar este backup em um espaço novo? O espaço atual não muda.') ?>"><?= csrf() ?><?= hidden('e', $w['id']) ?><?= hidden('id', $b['id']) ?><button class="link"><?= h('Restaurar') ?></button></form></td></tr>
+<a href="<?= u('restaurar', ['e' => $w['id'], 'id' => $b['id']]) ?>"><?= h('Restaurar') ?></a></td></tr>
 <?php endforeach ?></tbody></table></div>
 <p class="hint"><?= h('Estes arquivos ficam na mesma hospedagem do sistema e não têm senha. Baixe um de vez em quando e guarde em outro lugar.') ?></p>
 <?php else: ?><p><?= h('Nenhum backup automático guardado ainda.') ?></p><?php endif ?>
 <h2><?= h('Como restaurar') ?></h2>
-<p><?= h('Em <a href="{link}">Espaços</a>, abra "Restaurar um backup" e envie o arquivo. Ele vira um espaço novo, então você confere antes de abandonar o atual. Funciona também em outra instalação.', ['link' => u('inicio')]) ?></p>
+<p><?= h('Abra <a href="{link}">Restaurar um backup</a> e escolha um dos guardados no servidor ou envie um arquivo. Ele vira um espaço novo, então você confere antes de abandonar o atual. O arquivo funciona também em outra instalação.', ['link' => u('restaurar')]) ?></p>

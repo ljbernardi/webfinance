@@ -104,6 +104,15 @@ final class AutoBackup
             static fn (array $b): bool => is_file(self::dir() . '/' . $b['file'])));
     }
 
+    /** Os de todos os espaços que a pessoa administra, do mais novo para o mais antigo. @return list<array<string,mixed>> */
+    public static function forAdmin(int $userId): array
+    {
+        return array_values(array_filter(Db::all("SELECT b.id, b.workspace_id, w.name AS workspace, b.file, b.bytes, b.created_at FROM gf_backups b
+            JOIN gf_workspaces w ON w.id = b.workspace_id JOIN gf_members m ON m.workspace_id = b.workspace_id
+            WHERE m.user_id = ? AND m.role = 'admin' ORDER BY b.created_at DESC, b.id DESC", [$userId]),
+            static fn (array $b): bool => is_file(self::dir() . '/' . $b['file'])));
+    }
+
     public static function read(int $workspaceId, int $id): string
     {
         $file = Db::value('SELECT file FROM gf_backups WHERE id = ? AND workspace_id = ?', [$id, $workspaceId]);
