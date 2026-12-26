@@ -19,7 +19,7 @@ final class Tax
             if ($r['kind'] === 'receita') {
                 $months[(int) substr($r['day'], 5, 2)][$cat] = ($months[(int) substr($r['day'], 5, 2)][$cat] ?? 0) + $r['cents'];
                 $list = &$income;
-            } elseif (preg_match('/^(saude|educac|ensino|estudo|medic|dentista|farmac|health|educat|school|dentist|pharmac|salud|ensenan|escuela|colegio)/', Import::key($cat))) {
+            } elseif (preg_match('/^(saude|educac|ensino|estudo|medic|dentista|farmac|health|educat|school|dentist|pharmac|salud|ensenan|escuela|colegio)/', Import::key($r['category_std'] ?? $cat))) {
                 $list = &$deduct;
             } else {
                 continue;

@@ -482,6 +482,8 @@ return [
     'Taxas e impostos' => ['Fees and taxes', 'Tasas e impuestos'],
     'Veículo' => ['Car', 'Vehículo'],
     'Vestuário' => ['Clothing', 'Ropa'],
+    'Beleza' => ['Beauty', 'Belleza'],
+    'Animais de estimação' => ['Pets', 'Mascotas'],
     'Vendas' => ['Sales', 'Ventas'],
     'Serviços' => ['Services', 'Servicios'],
     'Aluguel' => ['Rent', 'Alquiler'],

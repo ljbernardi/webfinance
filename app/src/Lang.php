@@ -91,6 +91,17 @@ final class Lang
         return $map ? strtr($out, $map) : $out;
     }
 
+    /** O texto em um idioma que não é, necessariamente, o da pessoa. */
+    public static function in(string $lang, string $s): string
+    {
+        [$now, self::$now] = [self::$now, $lang];
+        try {
+            return self::text($s);
+        } finally {
+            self::$now = $now;
+        }
+    }
+
     /** Em inglês, o mês vai por extenso, porque 03/04 muda de sentido entre os países. */
     public static function date(string $ymd): string
     {

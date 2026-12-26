@@ -73,7 +73,7 @@ The system needs an internet connection. No screen and no financial data is stor
 
 - What you typed is not translated, and amounts stay in Brazilian reais.
 - In English, amounts use a decimal point (`1,234.56`) and the CSV is separated by commas.
-- A new space gets its categories in the language of whoever created it.
+- Standard categories (the ones that come with the system and the ones the spreadsheet import creates by itself) show up in each person's language, on every screen and in exported files. Custom ones stay as they were typed. Renaming a standard category makes it custom, and going back to the standard name undoes that.
 - The change log keeps its details in the language of whoever made the change.
 
 ## 4. Access and security

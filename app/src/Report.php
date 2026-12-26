@@ -19,7 +19,7 @@ final class Report
     {
         $due = 'LEAST(LAST_DAY(e.invoice_month), e.invoice_month + INTERVAL k.due_day - 1 DAY)';
         $sql = "SELECT e.id, e.type, e.date, e.description, e.part, e.parts, e.recurring_id, e.loan_id, e.category_id, e.paid,
-                a.name AS account, k.name AS card, c.name AS category, p.name AS person,
+                a.name AS account, k.name AS card, c.name AS category, c.std AS category_std, p.name AS person,
                 " . ($f['cartao'] === 'compra' ? 'e.date' : "IF(e.card_id IS NULL, e.date, $due)") . " AS day,
                 IF(e.type = 'emp_entra' OR (e.type = 'receita' AND e.card_id IS NULL), 'receita', 'despesa') AS kind,
                 CASE WHEN e.loan_id IS NOT NULL THEN e.interest_cents WHEN e.type = 'receita' AND e.card_id IS NOT NULL THEN -e.amount_cents ELSE e.amount_cents END AS cents
@@ -59,7 +59,7 @@ final class Report
         if (count($rows) > $max) {
             throw new UserError('Este relatório passa de {max} lançamentos. Escolha um período menor ou use mais filtros.', ['max' => Lang::number($max)]);
         }
-        return $rows;
+        return Categories::showAll($rows);
     }
 
     /** @return array{totals:array<string,int>,categories:list<array>,places:list<array>,persons:list<array>,years:list<array>,months:list<array>,rows:list<array>} */
@@ -70,8 +70,8 @@ final class Report
         $out = [
             'totals' => Db::one("SELECT $sum, CAST(COALESCE(SUM(IF(paid = 0 AND kind = 'receita', cents, 0)), 0) AS SIGNED) AS pending_in,
                 CAST(COALESCE(SUM(IF(paid = 0 AND kind = 'despesa', cents, 0)), 0) AS SIGNED) AS pending_out FROM $from", $args),
-            'categories' => Db::all("SELECT kind, category_id, category, CAST(SUM(cents) AS SIGNED) AS cents, COUNT(*) AS n
-                FROM $from GROUP BY kind, category_id, category ORDER BY kind, cents DESC, category", $args),
+            'categories' => Db::all("SELECT kind, category_id, category, category_std, CAST(SUM(cents) AS SIGNED) AS cents, COUNT(*) AS n
+                FROM $from GROUP BY kind, category_id, category, category_std ORDER BY kind, cents DESC, category", $args),
             'places' => Db::all("SELECT COALESCE(account, card) AS name, account IS NULL AS is_card, $sum FROM $from GROUP BY is_card, name ORDER BY is_card, name", $args),
             'persons' => Db::all("SELECT person AS name, $sum FROM $from GROUP BY name ORDER BY name", $args),
             'years' => Db::all("SELECT YEAR(day) AS year, $sum FROM $from GROUP BY year ORDER BY year DESC", $args),
@@ -79,8 +79,10 @@ final class Report
             'rows' => Db::all("SELECT * FROM $from ORDER BY day DESC, id DESC LIMIT " . self::PAGE . ' OFFSET ' . ($page - 1) * self::PAGE, $args),
         ];
         foreach ($out['categories'] as &$c) {
+            $c = Categories::show($c);
             $c['category'] ??= t('Juros de empréstimos');
         }
+        $out['rows'] = Categories::showAll($out['rows']);
         foreach ($out['persons'] as &$p) {
             $p['name'] ??= t('Sem responsável');
         }

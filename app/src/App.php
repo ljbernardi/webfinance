@@ -7,7 +7,7 @@ use Gf\Controllers\{AccountController, AdminController, AppController, AssetsCon
 
 final class App
 {
-    public const string VERSION = '0.7.1';
+    public const string VERSION = '0.7.2';
     /** Data desta versão, mostrada no rodapé. */
     public const string RELEASED = '2026-12-26';
 

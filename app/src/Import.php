@@ -406,20 +406,14 @@ final class Import
     {
         $k = self::key($label);
         $k = self::SAME[$k] ?? $k;
-        // A planilha está em português, mas as categorias do espaço podem ter nascido em outro idioma.
-        $own = '';
-        foreach (Ledger::DEFAULT_CATEGORIES['casa'][$type] as $d) {
-            if (self::key($d) === $k) {
-                $own = self::key(t($d));
-            }
-        }
         $near = 0;
         foreach ($categories as $c) {
-            $n = self::key($c['name']);
+            // A planilha está em português, então a categoria padrão é comparada pelo nome em português.
+            $n = self::key($c['std'] ?? $c['name']);
             if ($c['type'] !== $type || $c['archived']) {
                 continue;
             }
-            if ($n === $k || $n === $own) {
+            if ($n === $k) {
                 return $c['id'];
             }
             if (strlen($k) >= 6 && levenshtein($n, $k) <= 2) {
@@ -601,9 +595,9 @@ final class Import
                     throw new UserError('Escolha uma categoria do mesmo tipo.');
                 }
                 if (!$catIds[$k]) {
-                    $name = $l['label'] === self::NONE ? t('Diversos') : $l['label'];
-                    $catIds[$k] = Db::value('SELECT id FROM gf_categories WHERE workspace_id = ? AND type = ? AND name = ?', [$ws, $l['type'], $name])
-                        ?: Ledger::saveItem('categoria', $ws, 0, 0, ['type' => $l['type'], 'name' => $name] + $mark);
+                    $new = Categories::columns($l['type'], $l['label'] === self::NONE ? 'Diversos' : $l['label']);
+                    $catIds[$k] = Db::value('SELECT id FROM gf_categories WHERE workspace_id = ? AND type = ? AND (name = ? OR std = ?) ORDER BY std IS NULL LIMIT 1', [$ws, $l['type'], $new['name'], $new['std']])
+                        ?: Ledger::saveItem('categoria', $ws, 0, 0, ['type' => $l['type']] + $new + $mark);
                 }
             }
             foreach ($plan['investments'] as $k => $i) {

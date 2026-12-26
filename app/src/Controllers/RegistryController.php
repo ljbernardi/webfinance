@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Audit, Auth, Db, Ledger, Money, Month, RateLimit, Request, Session, UserError, View, Workspaces};
+use Gf\{App, Audit, Auth, Categories, Db, Ledger, Money, Month, RateLimit, Request, Session, UserError, View, Workspaces};
 
 /** Contas, cartões, contas fixas e categorias. */
 final class RegistryController
@@ -143,13 +143,12 @@ final class RegistryController
         $w = $this->space('editor');
         $this->act(static function () use ($w): void {
             $id = Request::int('id');
-            $d = ['name' => Request::name('name', 'o nome', 60)];
-            if (!$id) {
-                $d['type'] = Request::text('type') === 'receita' ? 'receita' : 'despesa';
-            }
-            Db::tx(static function () use ($w, $id, $d): void {
+            $name = Request::name('name', 'o nome', 60);
+            $type = $id ? Ledger::item('categoria', $w['id'], $id)['type'] : (Request::text('type') === 'receita' ? 'receita' : 'despesa');
+            $d = ['type' => $type] + Categories::columns($type, $name);
+            Db::tx(static function () use ($w, $id, $d, $name): void {
                 Ledger::saveItem('categoria', $w['id'], $id, Request::int('version'), $d);
-                Audit::log($id ? 'categoria.alterada' : 'categoria.criada', Auth::user(), $w['id'], $d['name']);
+                Audit::log($id ? 'categoria.alterada' : 'categoria.criada', Auth::user(), $w['id'], $name);
             });
         }, $w['id'], 'categorias', t('Categoria salva.'));
     }

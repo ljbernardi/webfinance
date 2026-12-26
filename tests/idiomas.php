@@ -13,7 +13,7 @@ $fail = static function (string $m) use (&$bad): void {
     echo "FALHA $m\n";
 };
 /** Textos em português que não aparecem na tela: comparações com a planilha, registro de erros e banco. */
-$ignore = ['Saldo Inicial', 'Sem categoria', 'Beleza', 'Animais de estimação', 'Helvetica', 'Lax', 'Relationship', 'Target', 'Id', 'not all', '(prefers-color-scheme: dark)'];
+$ignore = ['Saldo Inicial', 'Sem categoria', 'Helvetica', 'Lax', 'Relationship', 'Target', 'Id', 'not all', '(prefers-color-scheme: dark)'];
 $found = [];
 $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$root/app", FilesystemIterator::SKIP_DOTS));
 foreach ($files as $f) {
@@ -53,6 +53,17 @@ foreach ($files as $f) {
             $fail("texto fora do t(): \"" . trim($v) . "\" ($p:$line)");
         }
         $prev[] = $v;
+    }
+}
+// Um nome traduzido não pode servir a duas categorias padrão do mesmo tipo.
+require "$root/app/vendor/autoload.php";
+foreach (['receita', 'despesa'] as $type) {
+    foreach (Gf\Categories::names($type) as $c) {
+        foreach (array_keys(Gf\Lang::NAMES) as $lang) {
+            if (Gf\Categories::standard($type, Gf\Lang::in($lang, $c)) !== $c) {
+                $fail("categoria ambígua em $lang: \"$c\"");
+            }
+        }
     }
 }
 foreach ($texts as $pt => $pair) {

@@ -73,7 +73,7 @@ El sistema necesita internet. Ninguna pantalla y ningún dato financiero quedan 
 
 - Lo que escribiste no se traduce, y los importes siguen en reales.
 - En inglés, los importes usan punto decimal (`1,234.56`) y el CSV sale separado por comas.
-- Las categorías de un espacio nuevo nacen en el idioma de quien lo creó.
+- Las categorías estándar (las que vienen con el sistema y las que la importación de planilla crea sola) aparecen en el idioma de cada persona, en todas las pantallas y en los archivos exportados. Las personalizadas se quedan como se escribieron. Renombrar una categoría estándar la vuelve personalizada, y volver al nombre estándar lo deshace.
 - El historial de cambios guarda los detalles en el idioma de quien hizo la acción.
 
 ## 4. Acceso y seguridad

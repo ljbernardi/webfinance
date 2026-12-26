@@ -73,7 +73,7 @@ O sistema precisa de internet. Nenhuma tela e nenhum dado financeiro ficam guard
 
 - O que você digitou não é traduzido, e os valores continuam em reais.
 - Em inglês, os valores usam ponto para os centavos (`1,234.56`), e o CSV sai separado por vírgula.
-- As categorias de um espaço novo nascem no idioma de quem o criou.
+- As categorias padrão (as que vêm com o sistema e as que a importação de planilha cria sozinha) aparecem no idioma de cada pessoa, em todas as telas e nos arquivos exportados. As personalizadas ficam como foram digitadas. Renomear uma categoria padrão a torna personalizada, e voltar ao nome padrão desfaz isso.
 - O registro de alterações guarda os detalhes no idioma de quem fez a ação.
 
 ## 4. Acesso e segurança

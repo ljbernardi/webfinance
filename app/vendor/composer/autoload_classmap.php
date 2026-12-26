@@ -14,6 +14,7 @@ return array(
     'Gf\\Auth' => $baseDir . '/app/src/Auth.php',
     'Gf\\AutoBackup' => $baseDir . '/app/src/AutoBackup.php',
     'Gf\\Backup' => $baseDir . '/app/src/Backup.php',
+    'Gf\\Categories' => $baseDir . '/app/src/Categories.php',
     'Gf\\Config' => $baseDir . '/app/src/Config.php',
     'Gf\\Controllers\\AccountController' => $baseDir . '/app/src/Controllers/AccountController.php',
     'Gf\\Controllers\\AdminController' => $baseDir . '/app/src/Controllers/AdminController.php',

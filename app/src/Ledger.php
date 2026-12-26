@@ -20,7 +20,7 @@ final class Ledger
     private const array ITEM_TABLES = ['conta' => 'gf_accounts', 'cartao' => 'gf_cards', 'categoria' => 'gf_categories', 'fixa' => 'gf_recurring', 'emprestimo' => 'gf_loans', 'investimento' => 'gf_investments'];
     /** Tipos que aumentam o saldo da conta. */
     private const string PLUS = "'receita', 'emp_entra', 'resgate', 'ajuste_entra'";
-    private const string LIST = 'SELECT e.*, a.name AS account, t.name AS to_account, k.name AS card, c.name AS category, p.name AS person, ub.name AS updated_name
+    private const string LIST = 'SELECT e.*, a.name AS account, t.name AS to_account, k.name AS card, c.name AS category, c.std AS category_std, p.name AS person, ub.name AS updated_name
         FROM gf_entries e LEFT JOIN gf_accounts a ON a.id = e.account_id LEFT JOIN gf_accounts t ON t.id = e.to_account_id
         LEFT JOIN gf_cards k ON k.id = e.card_id LEFT JOIN gf_categories c ON c.id = e.category_id
         LEFT JOIN gf_users p ON p.id = e.person_id LEFT JOIN gf_users ub ON ub.id = e.updated_by';
@@ -29,7 +29,7 @@ final class Ledger
     {
         foreach (self::DEFAULT_CATEGORIES[$kind] as $type => $names) {
             foreach ($names as $n) {
-                Db::run('INSERT INTO gf_categories (workspace_id, type, name, updated_at) VALUES (?, ?, ?, UTC_TIMESTAMP())', [$ws, $type, t($n)]);
+                Db::run('INSERT INTO gf_categories (workspace_id, type, name, std, updated_at) VALUES (?, ?, ?, ?, UTC_TIMESTAMP())', [$ws, $type, $n, $n]);
             }
         }
     }
@@ -39,14 +39,16 @@ final class Ledger
     /** @return list<array<string,mixed>> */
     public static function items(string $what, int $ws, bool $archived = true): array
     {
-        return Db::all('SELECT * FROM ' . self::ITEM_TABLES[$what] . ' WHERE workspace_id = ?' . ($archived ? '' : ' AND archived = 0')
+        $list = Db::all('SELECT * FROM ' . self::ITEM_TABLES[$what] . ' WHERE workspace_id = ?' . ($archived ? '' : ' AND archived = 0')
             . ' ORDER BY ' . ($what === 'fixa' ? 'active DESC, day, description' : 'archived, name'), [$ws]);
+        return $what === 'categoria' ? Categories::sorted($list) : $list;
     }
 
     /** @return array<string,mixed> */
     public static function item(string $what, int $ws, int $id, bool $lock = false): array
     {
-        return Db::one('SELECT * FROM ' . self::ITEM_TABLES[$what] . ' WHERE id = ? AND workspace_id = ?' . ($lock ? ' FOR UPDATE' : ''), [$id, $ws]) ?? throw HttpError::notFound();
+        $i = Db::one('SELECT * FROM ' . self::ITEM_TABLES[$what] . ' WHERE id = ? AND workspace_id = ?' . ($lock ? ' FOR UPDATE' : ''), [$id, $ws]) ?? throw HttpError::notFound();
+        return $what === 'categoria' ? Categories::show($i, 'name', 'std') : $i;
     }
 
     /** Cria (id 0) ou altera um cadastro, recusando a alteração se outra pessoa salvou antes. @param array<string,mixed> $data */
@@ -79,7 +81,7 @@ final class Ledger
     /** @return array<string,mixed> */
     public static function entry(int $ws, int $id, bool $deleted = false): array
     {
-        return Db::one(self::LIST . ' WHERE e.id = ? AND e.workspace_id = ? AND e.deleted_at IS ' . ($deleted ? 'NOT NULL' : 'NULL'), [$id, $ws]) ?? throw HttpError::notFound();
+        return Categories::show(Db::one(self::LIST . ' WHERE e.id = ? AND e.workspace_id = ? AND e.deleted_at IS ' . ($deleted ? 'NOT NULL' : 'NULL'), [$id, $ws]) ?? throw HttpError::notFound());
     }
 
     /** Lançamentos do mês. Com filtro de categoria ou pessoa, inclui também as compras das faturas do mês. */
@@ -105,13 +107,13 @@ final class Ledger
             $sql .= ' AND (e.account_id = ? OR e.to_account_id = ?)';
             array_push($args, $account, $account);
         }
-        return Db::all($sql . ' ORDER BY e.date DESC, e.id DESC', $args);
+        return Categories::showAll(Db::all($sql . ' ORDER BY e.date DESC, e.id DESC', $args));
     }
 
     /** @return list<array<string,mixed>> */
     public static function overdue(int $ws): array
     {
-        return Db::all(self::LIST . ' WHERE e.workspace_id = ? AND e.deleted_at IS NULL AND e.paid = 0 AND e.date < ? ORDER BY e.date, e.id', [$ws, Month::current()]);
+        return Categories::showAll(Db::all(self::LIST . ' WHERE e.workspace_id = ? AND e.deleted_at IS NULL AND e.paid = 0 AND e.date < ? ORDER BY e.date, e.id', [$ws, Month::current()]));
     }
 
     /**
@@ -180,7 +182,7 @@ final class Ledger
     /** @return list<array<string,mixed>> */
     public static function invoiceEntries(int $ws, int $card, string $month): array
     {
-        return Db::all(self::LIST . ' WHERE e.workspace_id = ? AND e.card_id = ? AND e.invoice_month = ? AND e.deleted_at IS NULL ORDER BY e.date, e.id', [$ws, $card, $month]);
+        return Categories::showAll(Db::all(self::LIST . ' WHERE e.workspace_id = ? AND e.card_id = ? AND e.invoice_month = ? AND e.deleted_at IS NULL ORDER BY e.date, e.id', [$ws, $card, $month]));
     }
 
     /** Última categoria usada em cada descrição, para a sugestão no formulário. @return array<string,int> */

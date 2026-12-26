@@ -112,6 +112,16 @@ final class Backup
         return $d;
     }
 
+    /** O arquivo traz só o nome, e pode ser de antes de existir a marca de categoria padrão. */
+    private static function markStandard(int $ws): void
+    {
+        foreach (Db::all('SELECT id, type, name FROM gf_categories WHERE workspace_id = ? ORDER BY id', [$ws]) as $c) {
+            if ($std = Categories::standard($c['type'], $c['name'])) {
+                Db::run('UPDATE IGNORE gf_categories SET std = ? WHERE id = ?', [$std, $c['id']]);
+            }
+        }
+    }
+
     /** Cria um espaço novo a partir do arquivo. @return int id do espaço */
     public static function restore(string $raw, #[\SensitiveParameter] string $secret, array $user): int
     {
@@ -159,6 +169,9 @@ final class Backup
                         }
                     }
                     $map[$t] ??= [];
+                    if ($t === 'gf_categories') {
+                        self::markStandard($ws);
+                    }
                 }
                 if (self::sums($ws) != $d['sums']) {
                     throw $bad;
