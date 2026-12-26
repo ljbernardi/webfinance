@@ -15,11 +15,11 @@ final class Tax
             if (!$r['paid']) {
                 continue;
             }
-            $cat = $r['category'] ?? 'Juros de empréstimos';
+            $cat = $r['category'] ?? t('Juros de empréstimos');
             if ($r['kind'] === 'receita') {
                 $months[(int) substr($r['day'], 5, 2)][$cat] = ($months[(int) substr($r['day'], 5, 2)][$cat] ?? 0) + $r['cents'];
                 $list = &$income;
-            } elseif (preg_match('/^(saude|educac|ensino|estudo|medic|dentista|farmac)/', Import::key($cat))) {
+            } elseif (preg_match('/^(saude|educac|ensino|estudo|medic|dentista|farmac|health|educat|school|dentist|pharmac|salud|ensenan|escuela|colegio)/', Import::key($cat))) {
                 $list = &$deduct;
             } else {
                 continue;
@@ -38,7 +38,7 @@ final class Tax
         $assets = $debts = [];
         [$b0, $b1] = [Ledger::balances($ws, $ends[0], true), Ledger::balances($ws, $ends[1], true)];
         foreach (Ledger::items('conta', $ws) as $a) {
-            $assets[] = ['group' => 'Conta', 'name' => $a['name'], 'before' => $b0[$a['id']] ?? 0, 'now' => $b1[$a['id']] ?? 0, 'note' => ''];
+            $assets[] = ['group' => t('Conta'), 'name' => $a['name'], 'before' => $b0[$a['id']] ?? 0, 'now' => $b1[$a['id']] ?? 0, 'note' => ''];
         }
         $at = static fn (string $col, string $plus, string $date): array => array_column(Db::all(
             "SELECT $col AS id, CAST(SUM(IF(type = '$plus', amount_cents, interest_cents - amount_cents)) AS SIGNED) AS v FROM gf_entries
@@ -46,8 +46,8 @@ final class Tax
         [$i0, $i1] = [$at('investment_id', 'aplicacao', $ends[0]), $at('investment_id', 'aplicacao', $ends[1])];
         foreach (Ledger::items('investimento', $ws) as $i) {
             $v = Db::one('SELECT date, value_cents FROM gf_investment_values WHERE investment_id = ? AND date <= ? ORDER BY date DESC LIMIT 1', [$i['id'], $ends[1]]);
-            $assets[] = ['group' => 'Investimento', 'name' => $i['name'], 'before' => $i0[$i['id']] ?? 0, 'now' => $i1[$i['id']] ?? 0,
-                'note' => $v ? 'Valor informado em ' . date('d/m/Y', (int) strtotime($v['date'])) . ': R$ ' . Money::plain($v['value_cents']) : ''];
+            $assets[] = ['group' => t('Investimento'), 'invested' => true, 'name' => $i['name'], 'before' => $i0[$i['id']] ?? 0, 'now' => $i1[$i['id']] ?? 0,
+                'note' => $v ? t('Valor informado em {data}: {valor}', ['data' => Lang::date($v['date']), 'valor' => 'R$ ' . Money::plain($v['value_cents'])]) : ''];
         }
         // Empréstimo tomado cresce com emp_entra, e o pagamento abate só a parte sem juros. O tipo que soma muda, então o sinal também.
         $loan = static fn (string $date): array => array_column(Db::all(
@@ -55,7 +55,7 @@ final class Tax
              FROM gf_entries e JOIN gf_loans l ON l.id = e.loan_id WHERE e.workspace_id = ? AND e.deleted_at IS NULL AND e.date <= ? GROUP BY e.loan_id", [$ws, $date]), 'v', 'id');
         [$l0, $l1] = [$loan($ends[0]), $loan($ends[1])];
         foreach (Ledger::items('emprestimo', $ws) as $l) {
-            $x = ['group' => 'Empréstimo', 'name' => $l['name'], 'before' => $l0[$l['id']] ?? 0, 'now' => $l1[$l['id']] ?? 0, 'note' => $l['note']];
+            $x = ['group' => t('Empréstimo'), 'name' => $l['name'], 'before' => $l0[$l['id']] ?? 0, 'now' => $l1[$l['id']] ?? 0, 'note' => $l['note']];
             if ($l['direction'] === 'fornecido') {
                 $assets[] = $x;
             } else {

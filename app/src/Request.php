@@ -68,7 +68,7 @@ final class Request
     {
         $v = self::text($k);
         if ($v === '' || mb_strlen($v) > $max) {
-            throw new UserError("Preencha $label com até $max caracteres.");
+            throw new UserError('Preencha {campo} com até {max} caracteres.', ['campo' => t($label), 'max' => $max]);
         }
         return $v;
     }

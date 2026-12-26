@@ -47,7 +47,7 @@ final class RegistryController
     public function accounts(): void
     {
         $w = $this->space('leitor');
-        $this->page('conta', 'contas', 'Contas', ['balances' => Ledger::balances($w['id'], Month::today(), true)]);
+        $this->page('conta', 'contas', t('Contas'), ['balances' => Ledger::balances($w['id'], Month::today(), true)]);
     }
 
     public function saveAccount(): void
@@ -64,9 +64,9 @@ final class RegistryController
                     throw new UserError('Já há lançamentos antes desta data. Escolha uma data de início anterior a eles.');
                 }
                 Ledger::saveItem('conta', $w['id'], $id, Request::int('version'), $d);
-                Audit::log($id ? 'conta.alterada' : 'conta.criada', Auth::user(), $w['id'], "{$d['name']}, saldo inicial R$ " . Money::plain($d['opening_cents']));
+                Audit::log($id ? 'conta.alterada' : 'conta.criada', Auth::user(), $w['id'], t('{nome}, saldo inicial {valor}', ['nome' => $d['name'], 'valor' => 'R$ ' . Money::plain($d['opening_cents'])]));
             });
-        }, $w['id'], 'contas', 'Conta salva.');
+        }, $w['id'], 'contas', t('Conta salva.'));
     }
 
     public function cards(): void
@@ -83,7 +83,7 @@ final class RegistryController
             $current[$c['id']] = ['month' => $m, 'total' => array_sum(array_column($now, 'total'))];
             $used[$c['id']] = array_sum(array_map(static fn (array $i): int => max(0, $i['open']), $mine));
         }
-        $this->page('cartao', 'cartoes', 'Cartões', compact('current', 'used'));
+        $this->page('cartao', 'cartoes', t('Cartões'), compact('current', 'used'));
     }
 
     public function saveCard(): void
@@ -98,9 +98,9 @@ final class RegistryController
             }
             Db::tx(static function () use ($w, $id, $d): void {
                 Ledger::saveItem('cartao', $w['id'], $id, Request::int('version'), $d);
-                Audit::log($id ? 'cartao.alterado' : 'cartao.criado', Auth::user(), $w['id'], "{$d['name']}, fecha dia {$d['closing_day']}, vence dia {$d['due_day']}");
+                Audit::log($id ? 'cartao.alterado' : 'cartao.criado', Auth::user(), $w['id'], t('{nome}, fecha dia {fecha}, vence dia {vence}', ['nome' => $d['name'], 'fecha' => $d['closing_day'], 'vence' => $d['due_day']]));
             });
-        }, $w['id'], 'cartoes', 'Cartão salvo.');
+        }, $w['id'], 'cartoes', t('Cartão salvo.'));
     }
 
     public function recurring(): void
@@ -112,7 +112,7 @@ final class RegistryController
                 $names[$p . $i['id']] = $i['name'];
             }
         }
-        $this->page('fixa', 'fixas', 'Contas fixas', [
+        $this->page('fixa', 'fixas', t('Contas fixas'), [
             'names' => $names,
             'accounts' => Ledger::items('conta', $w['id'], false), 'cards' => Ledger::items('cartao', $w['id'], false), 'categories' => Ledger::items('categoria', $w['id'], false),
             'people' => Db::all('SELECT u.id, u.name FROM gf_members m JOIN gf_users u ON u.id = m.user_id WHERE m.workspace_id = ? ORDER BY u.name', [$w['id']]),
@@ -130,12 +130,12 @@ final class RegistryController
     public function toggleRecurring(): void
     {
         $w = $this->space('editor');
-        $this->act(static fn () => Ledger::toggleRecurring($w['id'], Request::int('id')), $w['id'], 'fixas', 'Situação alterada.');
+        $this->act(static fn () => Ledger::toggleRecurring($w['id'], Request::int('id')), $w['id'], 'fixas', t('Situação alterada.'));
     }
 
     public function categories(): void
     {
-        $this->page('categoria', 'categorias', 'Categorias');
+        $this->page('categoria', 'categorias', t('Categorias'));
     }
 
     public function saveCategory(): void
@@ -151,7 +151,7 @@ final class RegistryController
                 Ledger::saveItem('categoria', $w['id'], $id, Request::int('version'), $d);
                 Audit::log($id ? 'categoria.alterada' : 'categoria.criada', Auth::user(), $w['id'], $d['name']);
             });
-        }, $w['id'], 'categorias', 'Categoria salva.');
+        }, $w['id'], 'categorias', t('Categoria salva.'));
     }
 
     /** Arquiva ou reativa. O cadastro some das opções, mas os lançamentos antigos ficam. */
@@ -174,6 +174,6 @@ final class RegistryController
             }
             Ledger::saveItem($what, $w['id'], $i['id'], Request::int('version'), ['archived' => (int) $on]);
             Audit::log($on ? 'cadastro.arquivado' : 'cadastro.reativado', Auth::user(), $w['id'], $i['name']);
-        }), $w['id'], $route, 'Situação alterada.');
+        }), $w['id'], $route, t('Situação alterada.'));
     }
 }

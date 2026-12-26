@@ -34,7 +34,7 @@ final class AssetsController
     public function loans(): void
     {
         $w = $this->space('leitor');
-        View::show('emprestimos', 'Empréstimos', ['w' => $w, 'canEdit' => $w['role'] !== 'leitor', 'list' => Assets::loans($w['id']), 'accounts' => Ledger::items('conta', $w['id'], false)]);
+        View::show('emprestimos', t('Empréstimos'), ['w' => $w, 'canEdit' => $w['role'] !== 'leitor', 'list' => Assets::loans($w['id']), 'accounts' => Ledger::items('conta', $w['id'], false)]);
     }
 
     public function loan(): void
@@ -47,7 +47,7 @@ final class AssetsController
     public function createLoan(): void
     {
         $w = $this->space('editor');
-        $this->act(static fn (): int => Assets::createLoan($w['id']), $w['id'], 'emprestimo', 'emprestimos', 'Empréstimo salvo.');
+        $this->act(static fn (): int => Assets::createLoan($w['id']), $w['id'], 'emprestimo', 'emprestimos', t('Empréstimo salvo.'));
     }
 
     public function saveLoan(): void
@@ -58,19 +58,19 @@ final class AssetsController
             $name = Request::name('name', 'o nome da pessoa ou do banco', 60);
             Ledger::saveItem('emprestimo', $w['id'], $id, Request::int('version'), ['name' => $name, 'note' => mb_substr(Request::text('note'), 0, 200)]);
             Audit::log('emprestimo.alterado', Auth::user(), $w['id'], $name);
-        }, $w['id'], 'emprestimo', 'emprestimos', 'Empréstimo salvo.');
+        }, $w['id'], 'emprestimo', 'emprestimos', t('Empréstimo salvo.'));
     }
 
     public function moveLoan(): void
     {
         $w = $this->space('editor');
-        $this->act(static fn () => Assets::moveLoan($w['id'], Request::int('id')), $w['id'], 'emprestimo', 'emprestimos', 'Movimento registrado.');
+        $this->act(static fn () => Assets::moveLoan($w['id'], Request::int('id')), $w['id'], 'emprestimo', 'emprestimos', t('Movimento registrado.'));
     }
 
     public function investments(): void
     {
         $w = $this->space('leitor');
-        View::show('investimentos', 'Investimentos', ['w' => $w, 'canEdit' => $w['role'] !== 'leitor', 'list' => Assets::investments($w['id'])]);
+        View::show('investimentos', t('Investimentos'), ['w' => $w, 'canEdit' => $w['role'] !== 'leitor', 'list' => Assets::investments($w['id'])]);
     }
 
     public function investment(): void
@@ -93,18 +93,18 @@ final class AssetsController
             $new = Ledger::saveItem('investimento', $w['id'], $id, Request::int('version'), $d);
             Audit::log($id ? 'investimento.alterado' : 'investimento.criado', Auth::user(), $w['id'], $d['name']);
             return $new;
-        }, $w['id'], 'investimento', 'investimentos', 'Investimento salvo.');
+        }, $w['id'], 'investimento', 'investimentos', t('Investimento salvo.'));
     }
 
     public function moveInvestment(): void
     {
         $w = $this->space('editor');
-        $this->act(static fn () => Assets::moveInvestment($w['id'], Request::int('id')), $w['id'], 'investimento', 'investimentos', 'Movimento registrado.');
+        $this->act(static fn () => Assets::moveInvestment($w['id'], Request::int('id')), $w['id'], 'investimento', 'investimentos', t('Movimento registrado.'));
     }
 
     public function setValue(): void
     {
         $w = $this->space('editor');
-        $this->act(static fn () => Assets::setValue($w['id'], Request::int('id')), $w['id'], 'investimento', 'investimentos', 'Valor atualizado.');
+        $this->act(static fn () => Assets::setValue($w['id'], Request::int('id')), $w['id'], 'investimento', 'investimentos', t('Valor atualizado.'));
     }
 }

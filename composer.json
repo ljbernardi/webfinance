@@ -11,6 +11,6 @@
     "phpmailer/phpmailer": "^7.5",
     "setasign/fpdf": "^1.8.6"
   },
-  "autoload": { "psr-4": { "Gf\\": "app/src/" } },
+  "autoload": { "psr-4": { "Gf\\": "app/src/" }, "files": ["app/src/t.php"] },
   "config": { "vendor-dir": "app/vendor", "platform": { "php": "8.4.1" }, "optimize-autoloader": true, "sort-packages": true }
 }

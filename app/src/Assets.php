@@ -64,7 +64,7 @@ final class Assets
         if (Request::int('from')) {
             $a = Db::one('SELECT * FROM gf_accounts WHERE id = ? AND workspace_id = ? AND archived = 0', [Request::int('from'), $ws]) ?? throw new UserError('Escolha uma conta.');
             if ($date < $a['opening_date']) {
-                throw new UserError("A conta {$a['name']} começa em " . date('d/m/Y', (int) strtotime($a['opening_date'])) . '. Use uma data a partir desse dia ou deixe sem conta.');
+                throw new UserError('A conta {conta} começa em {data}. Use uma data a partir desse dia ou deixe sem conta.', ['conta' => $a['name'], 'data' => Lang::date($a['opening_date'])]);
             }
             $account = $a['id'];
         }
@@ -78,8 +78,8 @@ final class Assets
             $name = Request::name('name', 'o nome da pessoa ou do banco', 60);
             $d = self::readMove($ws);
             $id = Ledger::saveItem('emprestimo', $ws, 0, 0, ['direction' => $dir, 'name' => $name, 'note' => mb_substr(Request::text('note'), 0, 200)]);
-            Ledger::insert($ws, $d + ['type' => $dir === 'fornecido' ? 'emp_sai' : 'emp_entra', 'loan_id' => $id, 'description' => ($dir === 'fornecido' ? 'Empréstimo para ' : 'Empréstimo de ') . $name]);
-            Audit::log('emprestimo.criado', Auth::user(), $ws, "$name, R$ " . Money::plain($d['amount_cents']) . ($dir === 'fornecido' ? ', fornecido' : ', tomado'));
+            Ledger::insert($ws, $d + ['type' => $dir === 'fornecido' ? 'emp_sai' : 'emp_entra', 'loan_id' => $id, 'description' => t($dir === 'fornecido' ? 'Empréstimo para {nome}' : 'Empréstimo de {nome}', ['nome' => $name])]);
+            Audit::log('emprestimo.criado', Auth::user(), $ws, "$name, R$ " . Money::plain($d['amount_cents']) . ', ' . t($dir === 'fornecido' ? 'fornecido' : 'tomado'));
             return $id;
         });
     }
@@ -93,17 +93,17 @@ final class Assets
             $d = self::readMove($ws);
             if (Request::text('move') === 'mais') {
                 $type = $given ? 'emp_sai' : 'emp_entra';
-                $text = ($given ? 'Empréstimo para ' : 'Empréstimo de ') . $l['name'];
+                $text = t($given ? 'Empréstimo para {nome}' : 'Empréstimo de {nome}', ['nome' => $l['name']]);
             } else {
                 $type = $given ? 'emp_entra' : 'emp_sai';
-                $text = ($given ? 'Pagamento de ' : 'Pagamento para ') . $l['name'];
+                $text = t($given ? 'Pagamento de {nome}' : 'Pagamento para {nome}', ['nome' => $l['name']]);
                 $d['interest_cents'] = Request::text('interest') === '' ? 0 : Money::parse(Request::text('interest'), false, true);
                 $open = self::loans($ws, $id)[0]['open'];
                 if ($d['interest_cents'] > $d['amount_cents']) {
                     throw new UserError('Os juros não podem passar do valor pago.');
                 }
                 if ($d['amount_cents'] - $d['interest_cents'] > $open) {
-                    throw new UserError('Falta pagar só R$ ' . Money::plain(max(0, $open)) . '. Se o resto for juros, informe no campo de juros.');
+                    throw new UserError('Falta pagar só {valor}. Se o resto for juros, informe no campo de juros.', ['valor' => 'R$ ' . Money::plain(max(0, $open))]);
                 }
             }
             Ledger::insert($ws, $d + ['type' => $type, 'loan_id' => $id, 'description' => $text]);
@@ -116,7 +116,7 @@ final class Assets
         Db::tx(static function () use ($ws, $id): void {
             $i = Ledger::item('investimento', $ws, $id, true);
             $type = Request::text('move') === 'resgate' ? 'resgate' : 'aplicacao';
-            $d = self::readMove($ws) + ['type' => $type, 'investment_id' => $id, 'description' => ($type === 'resgate' ? 'Resgate de ' : 'Aplicação em ') . $i['name']];
+            $d = self::readMove($ws) + ['type' => $type, 'investment_id' => $id, 'description' => t($type === 'resgate' ? 'Resgate de {nome}' : 'Aplicação em {nome}', ['nome' => $i['name']])];
             Ledger::insert($ws, $d);
             Audit::log('investimento.movimento', Auth::user(), $ws, Ledger::describe($d));
         });
@@ -131,6 +131,6 @@ final class Assets
         }
         $v = Money::parse(Request::text('amount'), false, true);
         Db::run('INSERT INTO gf_investment_values VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE value_cents = VALUES(value_cents)', [$id, $date, $v]);
-        Audit::log('investimento.valor', Auth::user(), $ws, "{$i['name']}: R$ " . Money::plain($v) . ' em ' . date('d/m/Y', (int) strtotime($date)));
+        Audit::log('investimento.valor', Auth::user(), $ws, "{$i['name']}: R$ " . Money::plain($v) . ', ' . Lang::date($date));
     }
 }

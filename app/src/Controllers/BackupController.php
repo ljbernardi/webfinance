@@ -10,7 +10,7 @@ final class BackupController
     public function show(): void
     {
         $w = Workspaces::access(Request::int('e'), 'admin');
-        View::show('backup', 'Backup', ['w' => $w, 'last' => Backup::last($w['id'])]);
+        View::show('backup', t('Backup'), ['w' => $w, 'last' => Backup::last($w['id'])]);
     }
 
     public function download(): void
@@ -19,12 +19,12 @@ final class BackupController
         RateLimit::hit('backup:' . Session::userId(), 20, 3600);
         $secret = Request::raw('secret');
         if ($secret !== '' && (mb_strlen($secret) < 10 || $secret !== Request::raw('secret2'))) {
-            Session::flash('erro', mb_strlen($secret) < 10 ? 'A senha do backup precisa de pelo menos 10 caracteres.' : 'As duas senhas não são iguais.');
+            Session::flash('erro', t(mb_strlen($secret) < 10 ? 'A senha do backup precisa de pelo menos 10 caracteres.' : 'As duas senhas não são iguais.'));
             App::redirect('backup', ['e' => $w['id']]);
             return;
         }
         $file = Backup::make($w, $secret);
-        Audit::log('backup.baixado', Auth::user(), $w['id'], $secret === '' ? 'sem senha' : 'com senha');
+        Audit::log('backup.baixado', Auth::user(), $w['id'], t($secret === '' ? 'sem senha' : 'com senha'));
         Download::send('backup-' . $w['id'] . '-' . date('Y-m-d-Hi') . '.gfbackup', 'application/octet-stream', $file);
     }
 
@@ -40,7 +40,7 @@ final class BackupController
                 throw new UserError('Escolha o arquivo do backup. Se já escolheu, ele passa do tamanho que a hospedagem aceita.');
             }
             $id = Backup::restore((string) file_get_contents($f['tmp_name'], false, null, 0, 20_000_001), Request::raw('secret'), Auth::user());
-            Session::flash('ok', 'Backup restaurado e conferido em um espaço novo.');
+            Session::flash('ok', t('Backup restaurado e conferido em um espaço novo.'));
             App::redirect('mes', ['e' => $id]);
         } catch (UserError $e) {
             Session::flash('erro', $e->getMessage());

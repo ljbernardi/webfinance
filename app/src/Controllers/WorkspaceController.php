@@ -29,7 +29,7 @@ final class WorkspaceController
              FROM gf_workspaces w JOIN gf_members m ON m.workspace_id = w.id WHERE m.user_id = ? ORDER BY w.name',
             [Session::userId()]
         );
-        View::show('home', 'Meus espaços', ['list' => $list]);
+        View::show('home', t('Meus espaços'), ['list' => $list]);
     }
 
     public function create(): void
@@ -37,7 +37,7 @@ final class WorkspaceController
         RateLimit::hit('espaco:' . Session::userId(), 20, 3600);
         $this->act(fn (): int => Db::tx(fn (): int => Workspaces::create(
             Request::name('name', 'o nome do espaço', 80), Request::text('kind'), Auth::user()
-        )), 'Espaço criado.', 'inicio');
+        )), t('Espaço criado.'), 'inicio');
     }
 
     public function show(): void
@@ -77,7 +77,7 @@ final class WorkspaceController
                 }
                 Audit::log('espaco.renomeado', Auth::user(), $id, "{$w['name']} → $name");
             });
-        }, 'Nome salvo.', 'espaco', ['id' => $id]);
+        }, t('Nome salvo.'), 'espaco', ['id' => $id]);
     }
 
     public function invite(): void
@@ -98,13 +98,13 @@ final class WorkspaceController
                 Db::run('INSERT INTO gf_invites (workspace_id, email, role, token_hash, invited_by, created_at, expires_at)
                          VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP(), UTC_TIMESTAMP() + INTERVAL 7 DAY)',
                     [$id, $email, $role, Crypto::mac($t, 'invite'), Session::userId()]);
-                Audit::log('convite.enviado', Auth::user(), $id, "$email como $role");
+                Audit::log('convite.enviado', Auth::user(), $id, "$email, $role");
             });
             $url = App::fullUrl('convite', ['t' => $t]);
-            $sent = Mailer::send($email, 'Convite para um espaço financeiro',
-                Auth::user()['name'] . " convidou você para o espaço \"{$w['name']}\".\n\nPara aceitar, abra em até 7 dias:\n\n$url\n\nSe não conhece esta pessoa, ignore a mensagem.");
+            $sent = Mailer::send($email, t('Convite para um espaço financeiro'), implode("\n\n", [t('{pessoa} convidou você para o espaço "{espaco}".', ['pessoa' => Auth::user()['name'], 'espaco' => $w['name']]),
+                t('Para aceitar, abra em até 7 dias:'), $url, t('Se não conhece esta pessoa, ignore a mensagem.')]));
             Session::set('invite_link', [$id, $url]);
-            Session::flash('ok', $sent ? "Convite enviado para $email." : 'Convite criado. Copie o link abaixo e envie para a pessoa.');
+            Session::flash('ok', $sent ? t('Convite enviado para {email}.', ['email' => $email]) : t('Convite criado. Copie o link abaixo e envie para a pessoa.'));
         } catch (UserError $e) {
             Session::flash('erro', $e->getMessage());
         }
@@ -119,7 +119,7 @@ final class WorkspaceController
             $inv = Db::one('SELECT id, email FROM gf_invites WHERE id = ? AND workspace_id = ?', [Request::int('invite'), $id]) ?? throw HttpError::notFound();
             Db::run('DELETE FROM gf_invites WHERE id = ?', [$inv['id']]);
             Audit::log('convite.cancelado', Auth::user(), $id, $inv['email']);
-        }, 'Convite cancelado.', 'espaco', ['id' => $id]);
+        }, t('Convite cancelado.'), 'espaco', ['id' => $id]);
     }
 
     /** @return array<string,mixed> */
@@ -142,7 +142,7 @@ final class WorkspaceController
             }
             Db::run('UPDATE gf_members SET role = ? WHERE workspace_id = ? AND user_id = ?', [$role, $id, $m['id']]);
             Audit::log('membro.papel', Auth::user(), $id, "{$m['name']}: {$m['role']} → $role");
-        }), 'Papel alterado.', 'espaco', ['id' => $id]);
+        }), t('Papel alterado.'), 'espaco', ['id' => $id]);
     }
 
     /** O administrador remove qualquer pessoa; os demais só podem sair do espaço. */
@@ -158,7 +158,7 @@ final class WorkspaceController
             Workspaces::ensureOtherAdmin($id, $target);
             Db::run('DELETE FROM gf_members WHERE workspace_id = ? AND user_id = ?', [$id, $target]);
             Audit::log($self ? 'membro.saiu' : 'membro.removido', Auth::user(), $id, $m['name']);
-        }), $self ? 'Você saiu do espaço.' : 'Pessoa removida.', $self ? 'inicio' : 'espaco', $self ? [] : ['id' => $id]);
+        }), $self ? t('Você saiu do espaço.') : t('Pessoa removida.'), $self ? 'inicio' : 'espaco', $self ? [] : ['id' => $id]);
     }
 
     public function audit(): void
@@ -166,6 +166,6 @@ final class WorkspaceController
         $w = Workspaces::access(Request::int('id'), 'admin');
         $before = Request::int('antes') ?: PHP_INT_MAX;
         $rows = Db::all('SELECT id, user_name, action, details, ip, created_at FROM gf_audit WHERE workspace_id = ? AND id < ? ORDER BY id DESC LIMIT 51', [$w['id'], $before]);
-        View::show('audit', 'Registro de alterações', ['w' => $w, 'rows' => array_slice($rows, 0, 50), 'more' => count($rows) > 50 ? $rows[49]['id'] : null]);
+        View::show('audit', t('Registro de alterações'), ['w' => $w, 'rows' => array_slice($rows, 0, 50), 'more' => count($rows) > 50 ? $rows[49]['id'] : null]);
     }
 }

@@ -25,7 +25,7 @@ final class InviteController
         if (!$user && $exists) {
             Session::set('next', $t);
         }
-        View::show('invite', 'Convite', ['inv' => $inv, 'token' => $t, 'exists' => $exists, 'match' => $user && $user['email'] === $inv['email'], 'logged' => $user !== null]);
+        View::show('invite', t('Convite'), ['inv' => $inv, 'token' => $t, 'exists' => $exists, 'match' => $user && $user['email'] === $inv['email'], 'logged' => $user !== null]);
     }
 
     public function register(): void
@@ -64,7 +64,7 @@ final class InviteController
             $this->join($inv, $user);
             return $inv['workspace_id'];
         });
-        Session::flash('ok', 'Convite aceito.');
+        Session::flash('ok', t('Convite aceito.'));
         App::redirect('espaco', ['id' => $id]);
     }
 

@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace Gf\Controllers;
 
 use chillerlan\QRCode\{QRCode, QROptions};
-use Gf\{App, Audit, Auth, Config, Crypto, Db, HttpError, Mailer, RateLimit, Request, Session, Totp, UserError, View};
+use Gf\{App, Audit, Auth, Config, Crypto, Db, HttpError, Lang, Mailer, RateLimit, Request, Session, Totp, UserError, View};
 
 final class AuthController
 {
@@ -14,7 +14,7 @@ final class AuthController
             App::redirect('inicio');
             return;
         }
-        View::show('login', 'Entrar', ['mail' => Mailer::enabled()]);
+        View::show('login', t('Entrar'), ['mail' => Mailer::enabled()]);
     }
 
     public function login(): void
@@ -32,7 +32,7 @@ final class AuthController
             if ($u) {
                 Audit::log('login.senha_errada', $u);
             }
-            Session::flash('erro', 'E-mail ou senha incorretos.');
+            Session::flash('erro', t('E-mail ou senha incorretos.'));
             App::redirect('entrar');
             return;
         }
@@ -50,7 +50,7 @@ final class AuthController
             App::redirect('ativar');
             return;
         }
-        View::show('code', 'Verificação em duas etapas');
+        View::show('code', t('Verificação em duas etapas'));
     }
 
     public function code(): void
@@ -65,7 +65,7 @@ final class AuthController
         }
         if (!$recovery && !Auth::useTotp($id, $code)) {
             Audit::log('login.codigo_errado', $u);
-            Session::flash('erro', 'Código incorreto ou já usado. Espere o próximo código do aplicativo.');
+            Session::flash('erro', t('Código incorreto ou já usado. Espere o próximo código do aplicativo.'));
             App::redirect('codigo');
             return;
         }
@@ -99,7 +99,7 @@ final class AuthController
             Session::set('enroll', Crypto::encrypt($secret, 'enroll:' . $u['id']));
         }
         $qr = (new QRCode(new QROptions(['outputBase64' => true, 'svgUseFillAttributes' => true])))->render(Totp::uri($secret, $u['email']));
-        View::show('enroll', 'Ativar verificação em duas etapas', ['qr' => $qr, 'secret' => implode(' ', str_split($secret, 4))]);
+        View::show('enroll', t('Ativar verificação em duas etapas'), ['qr' => $qr, 'secret' => implode(' ', str_split($secret, 4))]);
     }
 
     public function enroll(): void
@@ -115,7 +115,7 @@ final class AuthController
         $secret = Crypto::decrypt($packed, "enroll:$id");
         $step = Totp::verify($secret, (string) preg_replace('/\s+/', '', Request::text('code')));
         if ($step === null) {
-            Session::flash('erro', 'Código incorreto. Confira se o relógio do celular está no horário automático.');
+            Session::flash('erro', t('Código incorreto. Confira se o relógio do celular está no horário automático.'));
             App::redirect('ativar');
             return;
         }
@@ -135,7 +135,7 @@ final class AuthController
         Session::renew($id);
         $next = Session::get('next');
         Session::set('next', null);
-        View::show('codes', 'Guarde seus códigos de recuperação', [
+        View::show('codes', t('Guarde seus códigos de recuperação'), [
             'codes' => $codes,
             'to' => is_string($next) ? App::url('convite', ['t' => $next]) : App::url('inicio'),
         ]);
@@ -152,7 +152,7 @@ final class AuthController
 
     public function forgotForm(): void
     {
-        View::show('forgot', 'Recuperar senha', ['mail' => Mailer::enabled()]);
+        View::show('forgot', t('Recuperar senha'), ['mail' => Mailer::enabled()]);
     }
 
     public function forgot(): void
@@ -160,7 +160,7 @@ final class AuthController
         $email = mb_strtolower(Request::text('email'));
         RateLimit::hit('esqueci-ip:' . Request::ip(), 10, 3600);
         RateLimit::hit('esqueci:' . $email, 3, 3600);
-        Session::flash('ok', 'Se houver uma conta com este e-mail, o link chega em alguns minutos e vale por 1 hora.');
+        Session::flash('ok', t('Se houver uma conta com este e-mail, o link chega em alguns minutos e vale por 1 hora.'));
         App::redirect('entrar');
 
         // Responde antes de enviar, para o tempo de resposta não revelar se a conta existe.
@@ -179,10 +179,9 @@ final class AuthController
             Db::run('DELETE FROM gf_password_resets WHERE user_id = ?', [$u['id']]);
             Db::run('INSERT INTO gf_password_resets VALUES (?, ?, UTC_TIMESTAMP() + INTERVAL 1 HOUR)', [Crypto::mac($t, 'reset'), $u['id']]);
             Audit::log('senha.recuperacao_pedida', $u);
-            Mailer::send($email, 'Recuperação de senha',
-                "Olá, {$u['name']}.\n\nPara criar uma nova senha, abra o link abaixo em até 1 hora:\n\n"
-                . App::fullUrl('redefinir', ['t' => $t])
-                . "\n\nSe não foi você, ignore esta mensagem. Sua senha atual continua valendo.");
+            Lang::use($u['lang']);
+            Mailer::send($email, t('Recuperação de senha'), implode("\n\n", [t('Olá, {nome}.', ['nome' => $u['name']]), t('Para criar uma nova senha, abra o link abaixo em até 1 hora:'),
+                App::fullUrl('redefinir', ['t' => $t]), t('Se não foi você, ignore esta mensagem. Sua senha atual continua valendo.')]));
         }
         if (!$async) {
             usleep((int) max(0, (3 - (microtime(true) - $start)) * 1_000_000));
@@ -200,7 +199,7 @@ final class AuthController
     public function resetForm(): void
     {
         $this->resetUser(Request::query('t'));
-        View::show('reset', 'Criar nova senha', ['token' => Request::query('t')]);
+        View::show('reset', t('Criar nova senha'), ['token' => Request::query('t')]);
     }
 
     public function reset(): void
@@ -227,7 +226,7 @@ final class AuthController
             Audit::log('senha.redefinida', $u);
         });
         Session::renew(null);
-        Session::flash('ok', 'Senha alterada. Entre com a nova senha.');
+        Session::flash('ok', t('Senha alterada. Entre com a nova senha.'));
         App::redirect('entrar');
     }
 }

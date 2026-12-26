@@ -41,7 +41,7 @@ final class ImportController
             $d['data'] = json_decode($d['data'], true, 512, JSON_THROW_ON_ERROR);
             $d['months'] = Import::check($w['id'], $d['data']['account'], $d['data']['months']);
         }
-        View::show('importar', 'Importar planilha', ['w' => $w, 'done' => $done]);
+        View::show('importar', t('Importar planilha'), ['w' => $w, 'done' => $done]);
     }
 
     public function upload(): void
@@ -71,7 +71,7 @@ final class ImportController
     {
         $w = $this->space();
         Db::run("DELETE FROM gf_imports WHERE workspace_id = ? AND status = 'previa'", [$w['id']]);
-        Session::flash('ok', 'Prévia descartada. Nada foi gravado.');
+        Session::flash('ok', t('Prévia descartada. Nada foi gravado.'));
         App::redirect('importar', ['e' => $w['id']]);
     }
 
@@ -117,13 +117,13 @@ final class ImportController
             $plan['labels'][$k]['field'] = $f;
         }
         return ['data' => $data, 'groups' => $groups, 'cards' => $cards, 'accepted' => $accepted, 'plan' => $plan, 'categories' => $categories, 'all' => $all,
-            'account' => $sent ? Request::text('account') : 'Conta corrente'];
+            'account' => $sent ? Request::text('account') : t('Conta corrente')];
     }
 
     private function preview(array $w, array $i, ?string $error, ?array $c = null): void
     {
         $used = (int) Db::value('SELECT COUNT(*) FROM gf_entries WHERE workspace_id = ? AND deleted_at IS NULL', [$w['id']]);
-        View::show('previa', 'Prévia da importação', ['w' => $w, 'i' => $i, 'error' => $error, 'used' => $used] + ($c ?? $this->choices($w['id'], $i)), $error ? 422 : 200);
+        View::show('previa', t('Prévia da importação'), ['w' => $w, 'i' => $i, 'error' => $error, 'used' => $used] + ($c ?? $this->choices($w['id'], $i)), $error ? 422 : 200);
     }
 
     public function run(): void
@@ -131,7 +131,7 @@ final class ImportController
         $w = $this->space();
         $i = $this->current($w['id']);
         if (!$i || $i['id'] !== Request::int('id')) {
-            Session::flash('erro', 'Esta prévia não existe mais. Envie a planilha de novo.');
+            Session::flash('erro', t('Esta prévia não existe mais. Envie a planilha de novo.'));
             App::redirect('importar', ['e' => $w['id']]);
             return;
         }
@@ -156,7 +156,7 @@ final class ImportController
                 $old = array_map(Import::key(...), array_column(Ledger::items($what, $w['id']), 'name'));
                 foreach ($new as $n) {
                     if (in_array(Import::key($n), $old, true)) {
-                        throw new UserError("Já existe \"$n\" neste espaço. Use outro nome na importação.");
+                        throw new UserError('Já existe "{nome}" neste espaço. Use outro nome na importação.', ['nome' => $n]);
                     }
                 }
             }
@@ -165,7 +165,7 @@ final class ImportController
             $this->preview($w, $i, $e->getMessage(), $c);
             return;
         }
-        Session::flash('ok', 'Planilha importada.');
+        Session::flash('ok', t('Planilha importada.'));
         App::redirect('importar', ['e' => $w['id']]);
     }
 
@@ -174,7 +174,7 @@ final class ImportController
         $w = $this->space();
         try {
             Import::undo($w['id'], Request::int('id'));
-            Session::flash('ok', 'Importação desfeita.');
+            Session::flash('ok', t('Importação desfeita.'));
         } catch (UserError $e) {
             Session::flash('erro', $e->getMessage());
         }

@@ -3,11 +3,13 @@ declare(strict_types=1);
 
 namespace Gf;
 
-use Gf\Controllers\{AccountController, AssetsController, AuthController, BackupController, ImportController, InstallController, InviteController, LedgerController, RegistryController, ReportController, TabController, ThemeController, WorkspaceController};
+use Gf\Controllers\{AccountController, AppController, AssetsController, AuthController, BackupController, ImportController, InstallController, InviteController, LedgerController, RegistryController, ReportController, TabController, ThemeController, WorkspaceController};
 
 final class App
 {
-    public const string VERSION = '0.5.1';
+    public const string VERSION = '0.6.0';
+    /** Data desta versão, mostrada no rodapé. */
+    public const string RELEASED = '2026-12-26';
 
     /**
      * rota => [método, classe, função, acesso]. Acesso: public (qualquer um), pending (senha já
@@ -32,6 +34,8 @@ final class App
         'pagina.fechar' => ['POST', TabController::class, 'close', 'user'],
         'sessao.tempo' => ['GET', TabController::class, 'time', 'user'],
         'sessao.renovar' => ['POST', TabController::class, 'extend', 'user'],
+        'manifesto' => ['GET', AppController::class, 'manifest', 'public'],
+        'idioma.salvar' => ['POST', ThemeController::class, 'saveLanguage', 'user'],
         'aparencia' => ['GET', ThemeController::class, 'show', 'user'],
         'aparencia.salvar' => ['POST', ThemeController::class, 'save', 'user'],
         'inicio' => ['GET', WorkspaceController::class, 'index', 'user'],
@@ -105,19 +109,20 @@ final class App
             return true;
         });
         self::headers();
+        Lang::fromBrowser();
         try {
             self::dispatch();
         } catch (HttpError $e) {
             View::error($e->status, $e->getMessage());
         } catch (\Throwable $e) {
-            View::error(500, 'Ocorreu um erro inesperado. Código para suporte: ' . Log::error($e));
+            View::error(500, t('Ocorreu um erro inesperado. Código para suporte: {codigo}', ['codigo' => Log::error($e)]));
         }
     }
 
     private static function headers(): void
     {
         header_remove('X-Powered-By');
-        header("Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+        header("Content-Security-Policy: default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
         header('X-Content-Type-Options: nosniff');
         header('X-Frame-Options: DENY');
         header('Referrer-Policy: no-referrer');
@@ -144,6 +149,7 @@ final class App
             Migrator::migrate();
         }
         Session::start();
+        Lang::fromUser(Auth::user());
 
         $r = Request::query('r') ?: 'inicio';
         $route = self::ROUTES[$r] ?? throw HttpError::notFound();

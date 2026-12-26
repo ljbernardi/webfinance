@@ -3,6 +3,7 @@
 cd "$(dirname "$0")/.."; ZIP=$(ls dist/*.zip)
 python3 tests/cores.py || exit 1
 docker build -q -t gf-php84 tests >/dev/null
+docker run --rm -v "$PWD:/p:ro" gf-php84 php /p/tests/idiomas.php || exit 1
 docker build -q -t gf-php85 -f - tests >/dev/null <<D
 FROM php:8.5-cli
 RUN docker-php-ext-install pdo_mysql >/dev/null

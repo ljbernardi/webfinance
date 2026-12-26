@@ -30,7 +30,7 @@ final class InstallController
         if (Request::method() === 'POST' && $ready) {
             try {
                 $this->install();
-                View::show('installed', 'Instalação concluída');
+                View::show('installed', t('Instalação concluída'));
                 return;
             } catch (OldDatabase $e) {
                 $error = $e->getMessage();
@@ -39,7 +39,7 @@ final class InstallController
                 $error = $e->getMessage();
             }
         }
-        View::show('install', 'Instalação', compact('checks', 'ready', 'error', 'askOld') + ['url' => $this->baseUrl()], $error ? 422 : 200);
+        View::show('install', t('Instalação'), compact('checks', 'ready', 'error', 'askOld') + ['url' => $this->baseUrl()], $error ? 422 : 200);
     }
 
     /** @return list<array{string,bool,string}> */
@@ -48,15 +48,15 @@ final class InstallController
         $app = dirname(__DIR__, 2);
         $local = in_array(Request::ip(), ['127.0.0.1', '::1'], true)
             && preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/', $_SERVER['HTTP_HOST'] ?? '') === 1;
-        $c = [['PHP 8.4 ou mais novo', PHP_VERSION_ID >= 80400, PHP_VERSION]];
+        $c = [[t('PHP 8.4 ou mais novo'), PHP_VERSION_ID >= 80400, PHP_VERSION]];
         foreach (['pdo_mysql', 'openssl', 'mbstring', 'ctype', 'filter', 'json'] as $x) {
-            $c[] = ["Extensão $x", extension_loaded($x), extension_loaded($x) ? 'ativa' : 'ative em "Selecionar versão do PHP"'];
+            $c[] = [t('Extensão {nome}', ['nome' => $x]), extension_loaded($x), t(extension_loaded($x) ? 'ativa' : 'ative em "Selecionar versão do PHP"')];
         }
         // Só a importação de planilhas depende desta, então a falta dela não impede a instalação.
-        $c[] = ['Extensão xmlreader (importar planilhas)', true, extension_loaded('xmlreader') ? 'ativa' : 'inativa; ative para importar planilhas'];
-        $c[] = ['Conexão segura (HTTPS)', Request::https() || $local, Request::https() ? 'ativa' : 'abra o endereço com https://'];
+        $c[] = [t('Extensão xmlreader (importar planilhas)'), true, t(extension_loaded('xmlreader') ? 'ativa' : 'inativa; ative para importar planilhas')];
+        $c[] = [t('Conexão segura (HTTPS)'), Request::https() || $local, t(Request::https() ? 'ativa' : 'abra o endereço com https://')];
         foreach (['config', 'storage'] as $d) {
-            $c[] = ["Gravação em app/$d", is_writable("$app/$d"), is_writable("$app/$d") ? 'permitida' : 'use a permissão 755 na pasta'];
+            $c[] = [t('Gravação em {pasta}', ['pasta' => "app/$d"]), is_writable("$app/$d"), t(is_writable("$app/$d") ? 'permitida' : 'use a permissão 755 na pasta')];
         }
         return $c;
     }
@@ -139,15 +139,15 @@ final class InstallController
     {
         $v = (string) Db::value('SELECT VERSION()');
         if (stripos($v, 'mariadb') === false) {
-            throw new UserError('O banco precisa ser MariaDB. Este servidor respondeu: ' . $v);
+            throw new UserError('O banco precisa ser MariaDB. Este servidor respondeu: {versao}', ['versao' => $v]);
         }
         preg_match('/(\d+\.\d+\.\d+)-MariaDB/i', $v, $m);
         $num = $m[1] ?? '0';
         if (version_compare($num, self::MINIMUM, '<')) {
-            throw new UserError("O MariaDB $num é antigo demais. Peça à hospedagem a versão " . self::RECOMMENDED . ' ou mais nova.');
+            throw new UserError('O MariaDB {versao} é antigo demais. Peça à hospedagem a versão {recomendada} ou mais nova.', ['versao' => $num, 'recomendada' => self::RECOMMENDED]);
         }
         if (version_compare($num, self::RECOMMENDED, '<') && Request::raw('accept_old') !== '1') {
-            throw new OldDatabase("Sua hospedagem usa o MariaDB $num, e o recomendado é " . self::RECOMMENDED . ' ou mais novo. Marque a confirmação no fim da página para instalar assim mesmo.');
+            throw new OldDatabase('Sua hospedagem usa o MariaDB {versao}, e o recomendado é {recomendada} ou mais novo. Marque a confirmação no fim da página para instalar assim mesmo.', ['versao' => $num, 'recomendada' => self::RECOMMENDED]);
         }
         if (Db::all("SHOW TABLES LIKE 'gf\\_%'")) {
             throw new UserError('Este banco já tem dados do gerenciador. Use um banco vazio para não apagar nada.');

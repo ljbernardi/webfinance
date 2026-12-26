@@ -7,7 +7,7 @@ namespace Gf;
 final class Theme
 {
     public const array NAMES = ['tinta' => 'Azul-tinta', 'grafite' => 'Grafite', 'petroleo' => 'Petróleo', 'mata' => 'Mata',
-        'vinho' => 'Vinho', 'terra' => 'Terra', 'girassol' => 'Girassol', 'papel' => 'Papel'];
+        'vinho' => 'Vinho', 'terra' => 'Terra', 'girassol' => 'Girassol', 'papel' => 'Papel|cor'];
     public const array MODES = ['auto' => 'Igual ao aparelho', 'claro' => 'Claro', 'escuro' => 'Escuro'];
     private const string COOKIE = 'gf_tema';
 

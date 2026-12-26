@@ -120,7 +120,7 @@ final class Backup
         try {
             return Db::tx(static function () use ($d, $user, $bad): int {
                 $name = trim((string) preg_replace('/[\p{Cc}\x{202A}-\x{202E}\x{2066}-\x{2069}]+/u', ' ', $d['name']));
-                Db::run('INSERT INTO gf_workspaces (name, kind, created_at) VALUES (?, ?, UTC_TIMESTAMP())', [mb_substr($name === '' ? 'Espaço' : $name, 0, 60) . ' (restaurado)', $d['kind']]);
+                Db::run('INSERT INTO gf_workspaces (name, kind, created_at) VALUES (?, ?, UTC_TIMESTAMP())', [t('{nome} (restaurado)', ['nome' => mb_substr($name === '' ? t('Espaço') : $name, 0, 60)]), $d['kind']]);
                 $ws = Db::id();
                 Db::run("INSERT INTO gf_members VALUES (?, ?, 'admin', UTC_TIMESTAMP())", [$ws, $user['id']]);
                 $map = ['people' => []];
@@ -163,7 +163,7 @@ final class Backup
                 if (self::sums($ws) != $d['sums']) {
                     throw $bad;
                 }
-                Audit::log('backup.restaurado', $user, $ws, count($d['tables']['gf_entries']) . ' lançamentos');
+                Audit::log('backup.restaurado', $user, $ws, t('{n} lançamentos', ['n' => count($d['tables']['gf_entries'])]));
                 return $ws;
             });
         } catch (\PDOException $e) {

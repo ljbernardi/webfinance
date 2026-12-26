@@ -57,7 +57,7 @@ final class Report
         [$from, $args] = self::source($ws, $f);
         $rows = Db::all("SELECT * FROM $from ORDER BY day, id LIMIT " . ($max + 1), $args);
         if (count($rows) > $max) {
-            throw new UserError("Este relatório passa de $max lançamentos. Escolha um período menor ou use mais filtros.");
+            throw new UserError('Este relatório passa de {max} lançamentos. Escolha um período menor ou use mais filtros.', ['max' => Lang::number($max)]);
         }
         return $rows;
     }
@@ -67,16 +67,23 @@ final class Report
     {
         [$from, $args] = self::source($ws, $f);
         $sum = "CAST(COALESCE(SUM(IF(kind = 'receita', cents, 0)), 0) AS SIGNED) AS inflow, CAST(COALESCE(SUM(IF(kind = 'despesa', cents, 0)), 0) AS SIGNED) AS outflow, COUNT(*) AS n";
-        return [
+        $out = [
             'totals' => Db::one("SELECT $sum, CAST(COALESCE(SUM(IF(paid = 0 AND kind = 'receita', cents, 0)), 0) AS SIGNED) AS pending_in,
                 CAST(COALESCE(SUM(IF(paid = 0 AND kind = 'despesa', cents, 0)), 0) AS SIGNED) AS pending_out FROM $from", $args),
-            'categories' => Db::all("SELECT kind, category_id, COALESCE(category, 'Juros de empréstimos') AS category, CAST(SUM(cents) AS SIGNED) AS cents, COUNT(*) AS n
+            'categories' => Db::all("SELECT kind, category_id, category, CAST(SUM(cents) AS SIGNED) AS cents, COUNT(*) AS n
                 FROM $from GROUP BY kind, category_id, category ORDER BY kind, cents DESC, category", $args),
             'places' => Db::all("SELECT COALESCE(account, card) AS name, account IS NULL AS is_card, $sum FROM $from GROUP BY is_card, name ORDER BY is_card, name", $args),
-            'persons' => Db::all("SELECT COALESCE(person, 'Sem responsável') AS name, $sum FROM $from GROUP BY name ORDER BY name", $args),
+            'persons' => Db::all("SELECT person AS name, $sum FROM $from GROUP BY name ORDER BY name", $args),
             'years' => Db::all("SELECT YEAR(day) AS year, $sum FROM $from GROUP BY year ORDER BY year DESC", $args),
             'months' => Db::all("SELECT DATE_FORMAT(day, '%Y-%m-01') AS month, $sum FROM $from GROUP BY month ORDER BY month DESC", $args),
             'rows' => Db::all("SELECT * FROM $from ORDER BY day DESC, id DESC LIMIT " . self::PAGE . ' OFFSET ' . ($page - 1) * self::PAGE, $args),
         ];
+        foreach ($out['categories'] as &$c) {
+            $c['category'] ??= t('Juros de empréstimos');
+        }
+        foreach ($out['persons'] as &$p) {
+            $p['name'] ??= t('Sem responsável');
+        }
+        return $out;
     }
 }

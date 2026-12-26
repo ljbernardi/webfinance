@@ -84,7 +84,7 @@ final class LedgerController
     {
         $keep = static fn (array $list, ?int $id): array => array_values(array_filter($list, static fn (array $i): bool => !$i['archived'] || $i['id'] === $id));
         $old = $x['old'] ?? null;
-        View::show('entry', $old ? 'Editar lançamento' : 'Novo lançamento', $x + [
+        View::show('entry', t($old ? 'Editar lançamento' : 'Novo lançamento'), $x + [
             'w' => $w, 'tab' => 'mes', 'type' => $type, 'v' => $v, 'old' => null, 'error' => null, 'conflict' => null,
             'accounts' => array_values(array_filter(Ledger::items('conta', $w['id']), static fn (array $i): bool => !$i['archived'] || ($old && in_array($i['id'], [$old['account_id'], $old['to_account_id']], true)))),
             'cards' => $keep(Ledger::items('cartao', $w['id']), $old['card_id'] ?? null),
@@ -127,7 +127,7 @@ final class LedgerController
             $this->form($w, $type, $this->typed(), ['error' => $e->getMessage()], 422);
             return;
         }
-        Session::flash('ok', $n === 1 ? 'Lançamento salvo.' : "$n parcelas criadas.");
+        Session::flash('ok', $n === 1 ? t('Lançamento salvo.') : t('{n} parcelas criadas.', ['n' => $n]));
         if (Request::raw('again') === '1') {
             App::redirect('lancamento.novo', ['e' => $w['id'], 'tipo' => $type, 'data' => Request::text('date'), 'onde' => Request::text('where')]);
             return;
@@ -169,7 +169,7 @@ final class LedgerController
         $version = Request::int('version');
         try {
             if (Ledger::update($w['id'], $old, $version)) {
-                Session::flash('ok', 'Lançamento salvo.');
+                Session::flash('ok', t('Lançamento salvo.'));
                 $this->goTo($w['id'], Ledger::entry($w['id'], $old['id']));
                 return;
             }
@@ -194,7 +194,7 @@ final class LedgerController
             !$simple ? $this->goTo($w['id'], $e) : App::redirect('lancamento', ['e' => $w['id'], 'id' => $e['id']]);
             return;
         }
-        Session::flash('ok', $e['type'] === 'fatura' ? 'Pagamento excluído.' : ($simple ? 'Lançamento excluído.' : 'Movimento excluído.'));
+        Session::flash('ok', t($e['type'] === 'fatura' ? 'Pagamento excluído.' : ($simple ? 'Lançamento excluído.' : 'Movimento excluído.')));
         if ($simple && Request::text('scope') !== 'proximas') {
             Session::set('undo', [$w['id'], $e['id']]);
         }
@@ -210,7 +210,7 @@ final class LedgerController
         $w = $this->space('editor');
         try {
             Ledger::restore($w['id'], Request::int('id'));
-            Session::flash('ok', 'Lançamento restaurado.');
+            Session::flash('ok', t('Lançamento restaurado.'));
         } catch (UserError $e) {
             Session::flash('erro', $e->getMessage());
         }
@@ -223,7 +223,7 @@ final class LedgerController
         $e = Ledger::entry($w['id'], Request::int('id'));
         try {
             Ledger::settle($w['id'], $e, Request::int('version'));
-            Session::flash('ok', $e['type'] === 'receita' ? 'Marcado como recebido.' : 'Marcado como pago.');
+            Session::flash('ok', t($e['type'] === 'receita' ? 'Marcado como recebido.' : 'Marcado como pago.'));
         } catch (UserError $x) {
             Session::flash('erro', $x->getMessage());
         }
@@ -251,7 +251,7 @@ final class LedgerController
         $card = Request::int('cartao');
         try {
             Ledger::payInvoice($w['id'], $card, $m);
-            Session::flash('ok', 'Pagamento registrado.');
+            Session::flash('ok', t('Pagamento registrado.'));
         } catch (UserError $e) {
             Session::flash('erro', $e->getMessage());
         }

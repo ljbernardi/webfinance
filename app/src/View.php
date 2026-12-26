@@ -37,7 +37,7 @@ final class View
     public static function error(int $status, string $message): void
     {
         http_response_code($status);
-        echo self::part('layout', ['title' => 'Aviso', 'content' => self::part('error', compact('message')), 'user' => null, 'flash' => [],
+        echo self::part('layout', ['title' => t('Aviso'), 'content' => self::part('error', compact('message')), 'user' => null, 'flash' => [],
             'tab' => Session::tabToken() ?: null]);
     }
 }

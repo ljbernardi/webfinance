@@ -29,7 +29,7 @@ final class Ledger
     {
         foreach (self::DEFAULT_CATEGORIES[$kind] as $type => $names) {
             foreach ($names as $n) {
-                Db::run('INSERT INTO gf_categories (workspace_id, type, name, updated_at) VALUES (?, ?, ?, UTC_TIMESTAMP())', [$ws, $type, $n]);
+                Db::run('INSERT INTO gf_categories (workspace_id, type, name, updated_at) VALUES (?, ?, ?, UTC_TIMESTAMP())', [$ws, $type, t($n)]);
             }
         }
     }
@@ -198,7 +198,7 @@ final class Ledger
     /** @param array<string,mixed> $e */
     public static function describe(array $e): string
     {
-        return $e['description'] . (($e['parts'] ?? null) ? " ({$e['part']}/{$e['parts']})" : '') . ', R$ ' . Money::plain((int) $e['amount_cents']) . ', ' . date('d/m/Y', (int) strtotime($e['date']));
+        return $e['description'] . (($e['parts'] ?? null) ? " ({$e['part']}/{$e['parts']})" : '') . ', R$ ' . Money::plain((int) $e['amount_cents']) . ', ' . Lang::date($e['date']);
     }
 
     /** @param array<string,mixed> $data */
@@ -260,7 +260,7 @@ final class Ledger
         }
         foreach ($accounts as $a) {
             if ($d['date'] < $a['opening_date']) {
-                throw new UserError("A conta {$a['name']} começa em " . date('d/m/Y', (int) strtotime($a['opening_date'])) . '. Use uma data a partir desse dia.');
+                throw new UserError('A conta {conta} começa em {data}. Use uma data a partir desse dia.', ['conta' => $a['name'], 'data' => Lang::date($a['opening_date'])]);
             }
         }
         $d['person_id'] = Request::int('person') ?: null;
@@ -295,7 +295,7 @@ final class Ledger
         for ($i = $first; $i <= $parts; $i++) {
             self::insert($ws, ['amount_cents' => $values[$i - 1], 'invoice_month' => Month::add($d['invoice_month'], $i - $first), 'group_key' => $group, 'part' => $i, 'parts' => $parts] + $d);
         }
-        Audit::log('lancamento.criado', Auth::user(), $ws, "{$d['description']}, parcelas $first a $parts de R$ " . Money::plain($values[$first - 1]));
+        Audit::log('lancamento.criado', Auth::user(), $ws, t('{descricao}, parcelas {de} a {ate} de {valor}', ['descricao' => $d['description'], 'de' => $first, 'ate' => $parts, 'valor' => 'R$ ' . Money::plain($values[$first - 1])]));
         return $parts - $first + 1;
     }
 
@@ -315,7 +315,7 @@ final class Ledger
                 $n = Db::run('UPDATE gf_entries SET description = ?, amount_cents = ?, category_id = ?, person_id = ?, updated_by = ?, updated_at = UTC_TIMESTAMP(), version = version + 1
                               WHERE workspace_id = ? AND group_key = ? AND part > ? AND deleted_at IS NULL',
                     [$d['description'], $d['amount_cents'], $d['category_id'], $d['person_id'], Session::userId(), $ws, $old['group_key'], $old['part']])->rowCount();
-                $extra = " (e mais $n parcelas)";
+                $extra = ' ' . t('(e mais {n} parcelas)', ['n' => $n]);
             }
             Audit::log('lancamento.alterado', Auth::user(), $ws, self::describe($old) . ' → ' . self::describe($d) . $extra);
             return true;
@@ -333,7 +333,7 @@ final class Ledger
             if ($e['group_key'] !== null && Request::text('scope') === 'proximas') {
                 $n = Db::run('UPDATE gf_entries SET deleted_at = UTC_TIMESTAMP(), updated_by = ?, updated_at = UTC_TIMESTAMP(), version = version + 1 WHERE workspace_id = ? AND group_key = ? AND part > ? AND deleted_at IS NULL',
                     [Session::userId(), $ws, $e['group_key'], $e['part']])->rowCount();
-                $extra = " (e mais $n parcelas)";
+                $extra = ' ' . t('(e mais {n} parcelas)', ['n' => $n]);
             }
             Audit::log('lancamento.excluido', Auth::user(), $ws, self::describe($e) . $extra);
         });
@@ -373,12 +373,12 @@ final class Ledger
             $date = Month::date(Request::text('date'));
             $value = Money::parse(Request::text('amount'));
             if ($value > $open) {
-                throw new UserError($open > 0 ? 'Falta pagar só R$ ' . Money::plain($open) . ' desta fatura.' : 'Esta fatura já está paga.');
+                throw new UserError($open > 0 ? 'Falta pagar só {valor} desta fatura.' : 'Esta fatura já está paga.', ['valor' => 'R$ ' . Money::plain($open)]);
             }
             if ($account['archived'] || $date < $account['opening_date'] || $date > Month::today()) {
                 throw new UserError('Confira a conta e a data. O pagamento não pode ser no futuro nem antes do início da conta.');
             }
-            $d = ['type' => 'fatura', 'date' => $date, 'description' => "Fatura {$card['name']}, " . Month::label($month), 'amount_cents' => $value,
+            $d = ['type' => 'fatura', 'date' => $date, 'description' => t('Fatura {cartao}, {mes}', ['cartao' => $card['name'], 'mes' => Month::label($month)]), 'amount_cents' => $value,
                 'account_id' => $account['id'], 'card_id' => $cardId, 'invoice_month' => $month, 'person_id' => Session::userId(), 'paid' => 1];
             self::insert($ws, $d);
             Audit::log('fatura.paga', Auth::user(), $ws, self::describe($d));
@@ -487,16 +487,16 @@ final class Ledger
                 $d += ['type' => $type, 'generated_until' => Month::add($start, -1)];
             }
             $new = self::saveItem('fixa', $ws, $id, Request::int('version'), $d);
-            $text = "{$d['description']}, R$ " . Money::plain($d['amount_cents']) . ", dia $day";
+            $text = t('{descricao}, {valor}, dia {dia}', ['descricao' => $d['description'], 'valor' => 'R$ ' . Money::plain($d['amount_cents']), 'dia' => $day]);
             if (!$old) {
                 Audit::log('fixa.criada', Auth::user(), $ws, $text);
-                return 'Conta fixa criada.';
+                return t('Conta fixa criada.');
             }
             [$changed, $kept] = self::reapply($ws, $new, $from);
-            $since = date('d/m/Y', (int) strtotime($from));
-            Audit::log('fixa.alterada', Auth::user(), $ws, "$text, a partir de $since (antes: R$ " . Money::plain($old['amount_cents']) . ", dia {$old['day']})");
-            return "Conta fixa salva. Vale a partir de $since. " . ($changed === 1 ? '1 lançamento já criado mudou.' : "$changed lançamentos já criados mudaram.")
-                . ($kept ? ' ' . ($kept === 1 ? '1 ficou como estava, porque já foi pago ou editado.' : "$kept ficaram como estavam, porque já foram pagos ou editados.") : '');
+            $since = Lang::date($from);
+            Audit::log('fixa.alterada', Auth::user(), $ws, t('{novo}, a partir de {data} (antes: {valor}, dia {dia})', ['novo' => $text, 'data' => $since, 'valor' => 'R$ ' . Money::plain($old['amount_cents']), 'dia' => $old['day']]));
+            return t('Conta fixa salva. Vale a partir de {data}.', ['data' => $since]) . ' ' . t($changed === 1 ? '1 lançamento já criado mudou.' : '{n} lançamentos já criados mudaram.', ['n' => $changed])
+                . ($kept ? ' ' . t($kept === 1 ? '1 ficou como estava, porque já foi pago ou editado.' : '{n} ficaram como estavam, porque já foram pagos ou editados.', ['n' => $kept]) : '');
         });
     }
 
@@ -509,7 +509,7 @@ final class Ledger
             } else {
                 $ref = $r['card_id'] !== null ? self::item('cartao', $ws, $r['card_id']) : self::item('conta', $ws, $r['account_id']);
                 if ($ref['archived']) {
-                    throw new UserError("Reative antes {$ref['name']}, que está arquivado.");
+                    throw new UserError('Reative antes {nome}, que está arquivado.', ['nome' => $ref['name']]);
                 }
                 // Os meses em que ficou parada não são cobrados.
                 Db::run('UPDATE gf_recurring SET generated_until = GREATEST(generated_until, ?) WHERE id = ?', [Month::add(Month::current(), -1), $id]);

@@ -10,7 +10,7 @@ final class AccountController
     public function show(): void
     {
         $id = Session::userId();
-        View::show('security', 'Segurança da conta', [
+        View::show('security', t('Segurança da conta'), [
             'left' => (int) Db::value('SELECT COUNT(*) FROM gf_recovery_codes WHERE user_id = ? AND used_at IS NULL', [$id]),
             'sessions' => Db::all('SELECT id_hash, ip, agent, created_at, seen_at FROM gf_sessions WHERE user_id = ? AND ' . Session::LIVE . ' ORDER BY seen_at DESC', [$id]),
             'current' => Session::idHash(),
@@ -48,7 +48,7 @@ final class AccountController
                 Audit::log('senha.alterada', $u);
             });
             Session::renew($u['id']);
-            Session::flash('ok', 'Senha alterada. Os outros acessos foram encerrados.');
+            Session::flash('ok', t('Senha alterada. Os outros acessos foram encerrados.'));
         } catch (UserError $e) {
             Session::flash('erro', $e->getMessage());
         }
@@ -68,14 +68,14 @@ final class AccountController
             Audit::log('2fa.novos_codigos', $u);
             return Auth::newRecoveryCodes($u['id']);
         });
-        View::show('codes', 'Guarde seus códigos de recuperação', ['codes' => $codes, 'to' => App::url('seguranca')]);
+        View::show('codes', t('Guarde seus códigos de recuperação'), ['codes' => $codes, 'to' => App::url('seguranca')]);
     }
 
     public function endSessions(): void
     {
         Session::endAll(Session::userId(), Session::idHash());
         Audit::log('login.outros_encerrados', Auth::user());
-        Session::flash('ok', 'Os outros acessos foram encerrados.');
+        Session::flash('ok', t('Os outros acessos foram encerrados.'));
         App::redirect('seguranca');
     }
 }

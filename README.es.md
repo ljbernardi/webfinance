@@ -1,0 +1,52 @@
+# Gestor Financiero Web
+
+[Português](README.md) · [English](README.en.md)
+
+Control de las finanzas del hogar o de un pequeño negocio, para dos o más personas al mismo tiempo. Hecho en PHP y MariaDB para hosting cPanel, con instalación desde el navegador, sin SSH.
+
+## Qué hace
+
+- Cuentas bancarias, transferencias y movimientos fijos, con el saldo previsto para fin de mes.
+- Tarjetas con estado de cuenta, cuotas y límite.
+- Préstamos otorgados y recibidos, e inversiones.
+- Informes con filtros, exportación en CSV y PDF y resumen para el impuesto de Brasil (IRPF).
+- Importación de una planilla mensual de Excel, con vista previa y opción de deshacer.
+- Copia de seguridad por espacio, con contraseña, y restauración.
+- Espacios separados, con roles de administrador, editor y lector.
+- Funciona en el celular y se puede instalar en la pantalla de inicio (Android y iPhone).
+- Portugués, inglés y español, y ocho temas de color en claro u oscuro, elegidos por cada persona.
+
+## Seguridad
+
+Entrada en dos pasos obligatoria, sesiones guardadas en el servidor, límite de intentos, política de contenido estricta (CSP) e historial de cambios. Ningún dato financiero queda guardado en el dispositivo.
+
+## Instalar
+
+Requisitos: PHP 8.4+, MariaDB 12.3.2+ y HTTPS. El código fuente no trae las bibliotecas, así que genera el ZIP con `tools/build.sh` (necesita Composer) y sigue el [manual](MANUAL.es.md).
+
+## Desarrollar
+
+| Carpeta | Contenido |
+| --- | --- |
+| `app/src` | Reglas y controladores |
+| `app/views` | Pantallas |
+| `app/textos.php` | Traducciones (portugués, inglés, español) |
+| `app/migrations` | Cambios de la base, aplicados en el primer acceso |
+| `assets`, `sw.js` | Estilos, scripts, íconos y página sin conexión |
+| `tests` | Pruebas de punta a punta |
+
+Para probar, con Docker, Composer y Python 3:
+
+```sh
+tools/build.sh && tests/run.sh
+```
+
+Las pruebas instalan el ZIP en dos entornos (PHP 8.4 con MariaDB 12.3.2 y PHP 8.5 con MariaDB 10.11) y usan solo datos ficticios.
+
+Para traducir un texto nuevo, escríbelo en portugués dentro de `t()` o `h()` y agrega la línea en `app/textos.php`. `tests/idiomas.php` muestra lo que falta.
+
+Nunca subas al repositorio `app/config/config.php`, planillas ni copias de la base. El `.gitignore` ya los excluye.
+
+Bibliotecas de terceros y sus licencias: [LICENCAS.txt](LICENCAS.txt).
+
+Desarrollado por [bernardi.inf.br](https://bernardi.inf.br).

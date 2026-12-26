@@ -59,8 +59,7 @@ final class Month
 
     public static function label(string $month): string
     {
-        $n = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-        return $n[(int) substr($month, 5, 2) - 1] . ' de ' . substr($month, 0, 4);
+        return Lang::month($month);
     }
 
     /** Mês de vencimento da fatura em que a compra entra. Compra no dia do fechamento vai para a fatura seguinte. */

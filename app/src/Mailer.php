@@ -34,7 +34,7 @@ final class Mailer
             $m->SMTPAutoTLS = $c['security'] !== 'none';
             $m->Timeout = 10;
             $m->CharSet = PHPMailer::CHARSET_UTF8;
-            $m->setFrom($c['from'], 'Gerenciador Financeiro');
+            $m->setFrom($c['from'], t('Gerenciador Financeiro'));
             $m->addAddress($to);
             $m->Subject = $subject;
             $m->Body = $text;

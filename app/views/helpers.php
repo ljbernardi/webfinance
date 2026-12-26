@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-use Gf\{App, Session};
+use Gf\{App, Lang, Session};
 
 /** O endereço muda junto com o conteúdo, então o navegador nunca usa uma cópia antiga. */
 function asset(string $file): string
@@ -12,6 +12,15 @@ function asset(string $file): string
 function e(mixed $v): string
 {
     return htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
+
+/**
+ * Texto traduzido para pôr direto no HTML. O texto pode ter marcação, porque vem do código. Os valores entram
+ * como estão, então passe por e(), u() ou money() tudo o que veio de fora.
+ */
+function h(string $text, array $args = []): string
+{
+    return t($text, $args);
 }
 
 function u(string $r, array $q = []): string
@@ -31,25 +40,27 @@ function hidden(string $name, mixed $v): string
 
 function when(string $utc): string
 {
-    return new DateTimeImmutable($utc, new DateTimeZone('UTC'))->setTimezone(new DateTimeZone('America/Sao_Paulo'))->format('d/m/Y H:i');
+    $d = new DateTimeImmutable($utc, new DateTimeZone('UTC'))->setTimezone(new DateTimeZone('America/Sao_Paulo'));
+    return Lang::date($d->format('Y-m-d')) . $d->format(' H:i');
 }
 
-/** Campo de formulário com rótulo. Senhas nunca voltam preenchidas. */
+/** Campo de formulário com rótulo e dica, que são traduzidos aqui. Senhas nunca voltam preenchidas. */
 function field(string $name, string $label, string $type = 'text', string $attrs = 'required', string $hint = '', string $value = ''): string
 {
     $id = 'f-' . e($name);
     $val = $type === 'password' ? '' : ' value="' . e($value) . '"';
-    return "<div class=\"field\"><label for=\"$id\">" . e($label) . "</label><input id=\"$id\" name=\"" . e($name) . "\" type=\"$type\"$val $attrs"
-        . ($hint !== '' ? " aria-describedby=\"$id-h\"" : '') . '>' . ($hint !== '' ? "<p class=\"hint\" id=\"$id-h\">" . e($hint) . '</p>' : '') . '</div>';
+    return "<div class=\"field\"><label for=\"$id\">" . e(t($label)) . "</label><input id=\"$id\" name=\"" . e($name) . "\" type=\"$type\"$val $attrs"
+        . ($hint !== '' ? " aria-describedby=\"$id-h\"" : '') . '>' . ($hint !== '' ? "<p class=\"hint\" id=\"$id-h\">" . e(t($hint)) . '</p>' : '') . '</div>';
 }
 
+/** Lista de escolha. O rótulo é traduzido aqui; as opções chegam prontas, porque podem ser nomes digitados. */
 function select(string $name, string $label, array $options, string $current = '', string $attrs = ''): string
 {
     $o = '';
     foreach ($options as $k => $v) {
         $o .= '<option value="' . e($k) . '"' . ((string) $k === $current ? ' selected' : '') . '>' . e($v) . '</option>';
     }
-    return '<div class="field"><label for="s-' . e($name) . '">' . e($label) . '</label><select id="s-' . e($name) . '" name="' . e($name) . "\" $attrs>$o</select></div>";
+    return '<div class="field"><label for="s-' . e($name) . '">' . e(t($label)) . '</label><select id="s-' . e($name) . '" name="' . e($name) . "\" $attrs>$o</select></div>";
 }
 
 function money(int $cents): string
@@ -60,12 +71,12 @@ function money(int $cents): string
 /** Dia e mês, com o ano só quando não é o da página. */
 function dayIn(string $date, string $year): string
 {
-    return str_starts_with($date, $year) ? '<span title="' . day($date) . '">' . substr($date, 8, 2) . '/' . substr($date, 5, 2) . '</span>' : day($date);
+    return str_starts_with($date, $year) ? '<span title="' . day($date) . '">' . Lang::dayMonth($date) . '</span>' : day($date);
 }
 
 function day(string $date): string
 {
-    return substr($date, 8, 2) . '/' . substr($date, 5, 2) . '/' . substr($date, 0, 4);
+    return Lang::date($date);
 }
 
 function amount(array $en): string
@@ -85,23 +96,23 @@ function amount(array $en): string
 /** Lista que junta contas e cartões, com prefixo c ou k. */
 function where(array $accounts, array $cards, string $current, string $empty = 'Escolha', string $attrs = 'required'): string
 {
-    $o = '<option value="">' . e($empty) . '</option>';
+    $o = '<option value="">' . e(t($empty)) . '</option>';
     foreach (['Contas' => ['c', $accounts], 'Cartões' => ['k', $cards]] as $label => [$p, $list]) {
         if ($list) {
-            $o .= "<optgroup label=\"$label\">";
+            $o .= "<optgroup label=\"" . e(t($label)) . '">';
             foreach ($list as $i) {
                 $o .= "<option value=\"$p{$i['id']}\"" . ($current === $p . $i['id'] ? ' selected' : '') . '>' . e($i['name']) . '</option>';
             }
             $o .= '</optgroup>';
         }
     }
-    return "<div class=\"field\"><label for=\"s-where\">Conta ou cartão</label><select id=\"s-where\" name=\"where\" $attrs>$o</select></div>";
+    return "<div class=\"field\"><label for=\"s-where\">" . e(t('Conta ou cartão')) . "</label><select id=\"s-where\" name=\"where\" $attrs>$o</select></div>";
 }
 
 /** @return array<int|string,string> */
 function options(array $list, string $empty = 'Escolha'): array
 {
-    return ['' => $empty] + array_column($list, 'name', 'id');
+    return ['' => t($empty)] + array_column($list, 'name', 'id');
 }
 
 /** Diz ao menu lateral em que espaço e seção a página está. */
@@ -114,10 +125,10 @@ function place(array $w, string $section): void
 function yearbar(string $m, callable $link, string $label, string $max = '2099-12-01'): string
 {
     $y = (int) substr($m, 0, 4);
-    $o = '<nav class="year" aria-label="' . e($label) . '"><a class="turn" href="' . $link($y - 1 . '-12-01') . '">‹ ' . $y - 1 . '</a><ol>';
+    $o = '<nav class="year" aria-label="' . e(t($label)) . '"><a class="turn" href="' . $link($y - 1 . '-12-01') . '">‹ ' . $y - 1 . '</a><ol>';
     for ($i = 1; $i <= 12; $i++) {
         $x = sprintf('%d-%02d-01', $y, $i);
-        $n = mb_substr(Gf\Month::label($x), 0, 3);
+        $n = Lang::short($i);
         $o .= '<li>' . ($x > $max ? "<span>$n</span>" : '<a href="' . $link($x) . '" title="' . e(Gf\Month::label($x)) . '"' . ($x === $m ? ' aria-current="page"' : '') . ($x === Gf\Month::current() ? ' class="now"' : '') . ">$n</a>") . '</li>';
     }
     return $o . '</ol>' . ("$y-12-01" < $max ? '<a class="turn" href="' . $link($y + 1 . '-01-01') . '">' . $y + 1 . ' ›</a>' : '') . '</nav>';
@@ -133,7 +144,7 @@ function bar(int $value, int $max, string $tone): string
 function archiveButton(array $w, string $what, array $i): string
 {
     return '<form method="post" action="' . u('cadastro.arquivar') . '">' . csrf() . hidden('e', $w['id']) . hidden('what', $what) . hidden('id', $i['id']) . hidden('version', $i['version']) . hidden('toggle', 1)
-        . '<button class="link">' . ($i['archived'] ? 'Reativar' : 'Arquivar') . '</button></form>';
+        . '<button class="link">' . h($i['archived'] ? 'Reativar' : 'Arquivar') . '</button></form>';
 }
 
 const SECTIONS = [

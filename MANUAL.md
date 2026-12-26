@@ -1,0 +1,106 @@
+# Manual do Gerenciador Financeiro
+
+[English](MANUAL.en.md) · [Español](MANUAL.es.md)
+
+1. [Instalar](#1-instalar)
+2. [Usar no celular](#2-usar-no-celular)
+3. [Usar no dia a dia](#3-usar-no-dia-a-dia)
+4. [Acesso e segurança](#4-acesso-e-segurança)
+5. [Backup](#5-backup)
+6. [Atualizar](#6-atualizar)
+7. [Quando algo dá errado](#7-quando-algo-dá-errado)
+
+## 1. Instalar
+
+Você precisa de PHP 8.4 ou mais novo, MariaDB 12.3.2 ou mais novo e HTTPS ativo no domínio. Nada aqui usa SSH ou linha de comando.
+
+**PHP.** No cPanel, abra "MultiPHP Manager" ou "Selecionar versão do PHP" e escolha 8.4 ou mais novo. Deixe ativas as extensões `pdo_mysql`, `openssl` e `mbstring`. Para importar planilhas, ative também `xmlreader` (em alguns servidores aparece só como `xml`).
+
+**Banco.** Abra "Bancos de dados MySQL" (o nome é esse mesmo quando o servidor é MariaDB).
+
+1. Crie um banco vazio.
+2. Crie um usuário com uma senha gerada pelo cPanel.
+3. Adicione o usuário ao banco com "Todos os privilégios".
+4. Anote os três dados completos, com o prefixo da sua conta (por exemplo, `conta_financeiro`).
+
+**Arquivos.** No Gerenciador de Arquivos, entre em `public_html`, envie o ZIP e use "Extrair". Isso cria a pasta `public_html/financeiro`, que você pode renomear antes de instalar. Apague o ZIP do servidor depois de extrair.
+
+**Instalador.** Abra `https://seudominio/financeiro/`, copie a chave que está em `app/storage/chave-instalacao.php` e preencha o formulário. Ao terminar, o instalador se bloqueia. No primeiro acesso, ligue o aplicativo autenticador e guarde os códigos de recuperação.
+
+**E-mail (opcional).** Sem ele, a recuperação de senha fica desligada e você mesmo envia os links de convite. Para configurar depois de instalar, edite `app/config/config.php` e troque a parte `'smtp'` por:
+
+```php
+'smtp' => ['host' => 'mail.seudominio.com', 'port' => 465, 'security' => 'ssl',
+           'user' => 'conta@seudominio.com', 'pass' => 'senha', 'from' => 'conta@seudominio.com'],
+```
+
+## 2. Usar no celular
+
+O sistema funciona no navegador do celular e pode ser instalado na tela inicial, sem loja de aplicativos.
+
+- **Android (Chrome):** abra o sistema, toque no menu do navegador (três pontos) e em "Adicionar à tela inicial" ou "Instalar app".
+- **iPhone (Safari):** abra o sistema, toque em Compartilhar e em "Adicionar à Tela de Início".
+- **Computador (Chrome ou Edge):** use o ícone de instalar na barra de endereço.
+
+No celular, os atalhos Mês, Lançar, Cartões e Relatórios ficam na parte de baixo, e o resto fica em "Menu". No campo de valor, o botão "+" ajuda a somar, porque o teclado numérico não tem esse sinal.
+
+O sistema precisa de internet. Nenhuma tela e nenhum dado financeiro ficam guardados no aparelho. Sem conexão, aparece só um aviso.
+
+## 3. Usar no dia a dia
+
+**Espaços.** Cada espaço tem suas contas, cartões e pessoas. Use um para a casa e outro para o negócio, por exemplo.
+
+**Primeiros passos.** Em Contas, cadastre cada conta com o saldo de hoje. Em Cartões, informe o dia de fechamento e o de vencimento (um apelido basta, não digite o número do cartão).
+
+**Lançar.** Escolha despesa, receita ou transferência. O valor aceita somas, como `70+138,50`. Compras no cartão podem ser parceladas e entram na fatura certa pelo dia de fechamento. Datas futuras ficam pendentes até alguém marcar como pagas.
+
+**Mês.** Mostra o saldo no início, as entradas, as saídas e o saldo no fim (ou o previsto, no mês atual e nos próximos). Compra no cartão conta como saída no mês em que a fatura vence. Pagar a fatura e transferir entre contas não são entrada nem saída.
+
+**Contas fixas.** Repetem todo mês. Ao mudar o valor ou o vencimento, a mudança vale da data informada em diante e não altera o que já foi pago nem o que foi editado à mão.
+
+**Empréstimos e investimentos.** O valor principal não conta como entrada nem saída, só os juros contam. Nos investimentos, informe o valor atual de vez em quando para ver o resultado.
+
+**Relatórios.** Filtre por período, tipo, categoria, conta, pessoa ou texto e baixe em CSV ou PDF. O resumo para o IRPF é um apoio: valem os informes de rendimentos e os recibos.
+
+**Importar planilha.** No espaço, abra Pessoas > Importar planilha (só administrador). O arquivo vai para uma prévia e nada é gravado até você clicar em Importar. Na mesma página há "Desfazer importação", que apaga tudo o que veio da planilha, inclusive o que você corrigiu depois.
+
+**Pessoas.** O leitor só consulta. O editor também lança e altera valores. O administrador também convida pessoas, importa planilhas e faz backup.
+
+**Aparência e idioma.** Cada pessoa escolhe a cor, o fundo claro ou escuro e o idioma (português, inglês ou espanhol). Em todos os temas, receitas ficam em azul, despesas em vermelho e investimentos em turquesa.
+
+- O que você digitou não é traduzido, e os valores continuam em reais.
+- Em inglês, os valores usam ponto para os centavos (`1,234.56`), e o CSV sai separado por vírgula.
+- As categorias de um espaço novo nascem no idioma de quem o criou.
+- O registro de alterações guarda os detalhes no idioma de quem fez a ação.
+
+## 4. Acesso e segurança
+
+- O login vale por 8 horas, com ou sem uso. Faltando 10 minutos, aparece um aviso com o botão "Renovar por 2 horas". Ele volta 10 minutos antes do fim de cada renovação, sem limite de vezes. Renovar não apaga o que você está digitando.
+- Fechar a última aba desconecta. Com duas abas abertas, fechar uma mantém a outra. Ir para outro site na mesma aba também desconecta, depois de uns 30 segundos.
+- No celular, trocar de aplicativo não desconecta. Fechar o app na lista de recentes desconecta. O iPhone também pode encerrar sozinho um app que ficou em segundo plano, e aí é preciso entrar de novo.
+- Se o navegador travar ou o aparelho desligar de repente, use Segurança > "Encerrar os outros acessos".
+- O navegador precisa estar com JavaScript ligado.
+- `app/config/config.php` guarda a senha do banco e a chave que protege o autenticador. Não publique nem envie esse arquivo. Sem ele, uma cópia do banco não restaura os logins.
+
+## 5. Backup
+
+No espaço, abra Pessoas > Fazer backup (só administrador), escolha uma senha e guarde o arquivo fora da hospedagem. O sistema lembra quando passam 30 dias sem backup. O arquivo é de um espaço: se você usa vários, baixe um de cada.
+
+Para restaurar, abra Espaços > "Restaurar um backup" e envie o arquivo. Ele vira um espaço novo, e nada do que existe muda. Convide as outras pessoas de novo. Funciona também em outra instalação.
+
+Para guardar tudo de uma vez, com logins e registro de alterações, copie o banco pelo cPanel ("Backup") junto com o arquivo `app/config/config.php`.
+
+## 6. Atualizar
+
+1. Faça uma cópia do banco (cPanel > "Backup") e da pasta `app/config`.
+2. Envie o ZIP novo para a pasta acima de `financeiro` (em geral `public_html`) e extraia por cima, aceitando substituir os arquivos. Se você renomeou a pasta, extraia em outro lugar e copie o conteúdo.
+3. Abra o sistema. O banco se atualiza sozinho no primeiro acesso.
+4. Apague o ZIP do servidor.
+
+O ZIP não contém `config.php`, então suas configurações ficam.
+
+## 7. Quando algo dá errado
+
+- **Perdi o celular e os códigos de recuperação.** No Gerenciador de Arquivos, crie o arquivo `app/storage/redefinir-2fa.txt` contendo só o e-mail da conta. Entre com sua senha: o sistema apaga o arquivo e pede para ligar o autenticador de novo.
+- **Apareceu um código de erro.** Procure o código nos arquivos de `app/storage/logs`.
+- **O código do autenticador não funciona.** Confira se o relógio do celular está no horário automático.

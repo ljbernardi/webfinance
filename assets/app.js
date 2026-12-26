@@ -1,4 +1,6 @@
 'use strict';
+const TEXTS = JSON.parse(document.body.dataset.textos);
+
 // A sessão acaba quando a última aba do sistema fecha. Cada página avisa o servidor quando abre e quando
 // fecha, e cada aba usada no login guarda uma marca. Uma aba nova só entra se outra, ainda aberta, responder.
 (() => {
@@ -47,12 +49,12 @@
     renew.hidden = ended;
     login.hidden = !ended;
     box.hidden = false;
-    document.title = (ended ? 'Sessão encerrada' : 'Sessão acabando') + ' · ' + title;
+    document.title = (ended ? TEXTS.ended : TEXTS.ending) + ' · ' + title;
   };
   const end = () => {
     clearInterval(timer);
     timer = null;
-    show('Sua sessão terminou. O que está nesta tela não será salvo. Copie o que precisar antes de entrar de novo.', true);
+    show(TEXTS.over, true);
   };
   const paint = () => {
     if (deadline - Date.now() > warnAt) {
@@ -60,8 +62,8 @@
       document.title = title;
       return;
     }
-    const at = new Date(deadline).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-    show(`Sua sessão termina às ${at}. Renove para continuar sem entrar de novo.`, false);
+    const at = new Date(deadline).toLocaleTimeString(document.documentElement.lang, { hour: '2-digit', minute: '2-digit' });
+    show(TEXTS.endsAt.replace('{hora}', at), false);
   };
   // Devolve falso se o servidor não respondeu.
   const ask = async (route, options) => {
@@ -94,7 +96,7 @@
   renew.addEventListener('click', async () => {
     renew.disabled = true;
     if (!await ask('sessao.renovar', { method: 'POST', body: body('') })) {
-      show('Não foi possível renovar agora. Confira a internet e tente de novo.', false);
+      show(TEXTS.failed, false);
     } else if (timer !== null) {
       channel.postMessage({ fim: deadline });
     }
@@ -155,10 +157,10 @@ document.addEventListener('click', async (ev) => {
   const items = [...el.querySelectorAll('code')].map((c) => c.textContent);
   try {
     await navigator.clipboard.writeText(items.length ? items.join('\n') : el.textContent);
-    btn.textContent = 'Copiado';
+    btn.textContent = TEXTS.copied;
   } catch {
     window.getSelection().selectAllChildren(el);
-    btn.textContent = 'Selecionado, use Ctrl+C';
+    btn.textContent = TEXTS.selected;
   }
 });
 
@@ -199,6 +201,13 @@ if (report) {
   sync();
 }
 
+// A barra de status do celular acompanha a cor do menu.
+function paintBar() {
+  const side = document.querySelector('.side');
+  document.querySelector('meta[name=theme-color]').content = getComputedStyle(side).backgroundColor;
+}
+paintBar();
+
 // Aparência: mostra o tema escolhido antes de salvar.
 const look = document.getElementById('aparencia');
 if (look) {
@@ -206,5 +215,39 @@ if (look) {
   look.addEventListener('change', () => {
     document.documentElement.dataset.tema = look.elements.tema.value;
     dark.media = { auto: '(prefers-color-scheme: dark)', claro: 'not all', escuro: 'all' }[look.elements.modo.value];
+    paintBar();
   });
 }
+
+// Celular: nas tabelas largas cada linha vira um bloco, e cada valor leva o título da coluna.
+for (const table of document.querySelectorAll('table.stack')) {
+  const titles = [...table.querySelectorAll('thead th')].map((th) => (th.querySelector('.sr') ? '' : th.textContent.trim()));
+  for (const row of table.querySelectorAll('tbody tr, tfoot tr')) {
+    let i = 0;
+    for (const cell of row.cells) {
+      if (titles[i]) cell.dataset.label = titles[i];
+      i += cell.colSpan;
+    }
+  }
+}
+
+// O teclado numérico do celular não tem o sinal de mais, usado para somar valores no lançamento.
+const amount = form?.elements.amount;
+if (amount && window.matchMedia('(pointer: coarse)').matches) {
+  const box = document.createElement('div');
+  const plus = document.createElement('button');
+  box.className = 'plus';
+  plus.type = 'button';
+  plus.className = 'btn alt';
+  plus.textContent = '+';
+  plus.setAttribute('aria-label', TEXTS.plus);
+  amount.replaceWith(box);
+  box.append(amount, plus);
+  plus.addEventListener('click', () => {
+    amount.setRangeText('+', amount.selectionStart, amount.selectionEnd, 'end');
+    amount.focus();
+  });
+}
+
+// O sistema instalado abre sem a barra do navegador. O service worker só mostra a página "sem internet".
+if (navigator.serviceWorker && document.querySelector('link[rel=manifest]')) navigator.serviceWorker.register('sw.js').catch(() => {});

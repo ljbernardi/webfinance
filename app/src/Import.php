@@ -39,7 +39,7 @@ final class Import
 
     public static function key(string $s): string
     {
-        $s = strtr(mb_strtolower($s), ['á' => 'a', 'à' => 'a', 'â' => 'a', 'ã' => 'a', 'ä' => 'a', 'é' => 'e', 'ê' => 'e', 'è' => 'e', 'í' => 'i', 'ó' => 'o', 'ô' => 'o', 'õ' => 'o', 'ö' => 'o', 'ú' => 'u', 'ü' => 'u', 'ç' => 'c']);
+        $s = strtr(mb_strtolower($s), ['á' => 'a', 'à' => 'a', 'â' => 'a', 'ã' => 'a', 'ä' => 'a', 'é' => 'e', 'ê' => 'e', 'è' => 'e', 'í' => 'i', 'ó' => 'o', 'ô' => 'o', 'õ' => 'o', 'ö' => 'o', 'ú' => 'u', 'ü' => 'u', 'ç' => 'c', 'ñ' => 'n']);
         return trim((string) preg_replace('/[^a-z]+/', ' ', $s));
     }
 
@@ -69,7 +69,7 @@ final class Import
         ksort($d['months']);
         if ($future) {
             sort($future);
-            $d['notes'][] = 'Meses depois de ' . Month::label(Month::current()) . ' não entram, porque são projeção: ' . Month::label($future[0]) . (count($future) > 1 ? ' a ' . Month::label(end($future)) : '') . '.';
+            $d['notes'][] = t('Meses depois de {mes} não entram, porque são projeção: {lista}.', ['mes' => Month::label(Month::current()), 'lista' => Month::label($future[0]) . (count($future) > 1 ? ' – ' . Month::label(end($future)) : '')]);
         }
         // Compras de meses sem bloco de conta ou futuros não são importadas.
         foreach ($d['cards'] as $k => $c) {
@@ -117,7 +117,7 @@ final class Import
                     continue;
                 }
                 if (isset($d['months'][$m])) {
-                    throw new UserError('O mês de ' . Month::label($m) . ' aparece duas vezes na planilha.');
+                    throw new UserError('O mês de {mes} aparece duas vezes na planilha.', ['mes' => Month::label($m)]);
                 }
                 $d['months'][$m] = self::parseRows($g, $r + 2, $c, $hasCat, self::cents($g[$r][$c + 1] ?? 0.0), $m, $d['notes']);
             }
@@ -152,7 +152,7 @@ final class Import
                     $doubts[] = $row;
                     continue;
                 }
-                $notes[] = Month::label($m) . ': o saldo da linha "' . ($row['desc'] ?: $row['cat']) . '" não segue as linhas anteriores.';
+                $notes[] = t('{mes}: o saldo da linha "{linha}" não segue as linhas anteriores.', ['mes' => Month::label($m), 'linha' => $row['desc'] ?: $row['cat']]);
                 $i = count($chain) - 1;
             }
             foreach (array_splice($chain, $i + 1) as $x) {
@@ -174,7 +174,8 @@ final class Import
         $blank = array_filter($skipped, static fn (array $x): bool => $x['desc'] === '' && $x['cat'] === '' && ($x['in'] || $x['out']));
         if ($blank) {
             $x = end($blank);
-            $notes[] = Month::label($m) . ': ' . (count($blank) === 1 ? '1 linha' : count($blank) . ' linhas') . ' sem descrição e fora do saldo da planilha (R$ ' . Money::plain($x['out'] ?: $x['in']) . (count($blank) > 1 ? ' cada' : '') . ') não entram.';
+            $notes[] = t(count($blank) === 1 ? '{mes}: 1 linha sem descrição e fora do saldo da planilha ({valor}) não entra.' : '{mes}: {n} linhas sem descrição e fora do saldo da planilha ({valor} cada) não entram.',
+                ['mes' => Month::label($m), 'n' => count($blank), 'valor' => 'R$ ' . Money::plain($x['out'] ?: $x['in'])]);
         }
         foreach ($skipped as $x) {
             if (($x['desc'] !== '' || $x['cat'] !== '') && ($x['in'] || $x['out'])) {
@@ -212,11 +213,11 @@ final class Import
                 $key = str_replace(' ', '', self::key($name));
                 $d['cards'][$key]['name'] ??= $name;
                 if (isset($d['cards'][$key]['invoices'][$m])) {
-                    $d['notes'][] = "O cartão $name tem duas faturas em " . Month::label($m) . '. As compras foram juntadas.';
+                    $d['notes'][] = t('O cartão {cartao} tem duas faturas em {mes}. As compras foram juntadas.', ['cartao' => $name, 'mes' => Month::label($m)]);
                 }
                 $total = $g[$r][$c + 4] ?? null;
                 if (is_float($total) && abs(self::cents($total) - array_sum(array_column($items, 'cents'))) > 1) {
-                    $d['notes'][] = "Cartão $name, " . Month::label($m) . ': a soma das compras é diferente do total da planilha (R$ ' . Money::plain(self::cents($total)) . ').';
+                    $d['notes'][] = t('Cartão {cartao}, {mes}: a soma das compras é diferente do total da planilha ({valor}).', ['cartao' => $name, 'mes' => Month::label($m), 'valor' => 'R$ ' . Money::plain(self::cents($total))]);
                 }
                 $d['cards'][$key]['invoices'][$m] = [...($d['cards'][$key]['invoices'][$m] ?? []), ...$items];
             }
@@ -244,7 +245,7 @@ final class Import
                     }
                 }
                 if ($cents <= 0 || !$date || $date > Month::today()) {
-                    $d['notes'][] = "Empréstimo de $name: sem valor ou data válida, não entra.";
+                    $d['notes'][] = t('Empréstimo de {nome}: sem valor ou data válida, não entra.', ['nome' => $name]);
                     continue;
                 }
                 $moves = [];
@@ -254,7 +255,7 @@ final class Import
                     if ($day && $p > 0 && $day <= Month::today()) {
                         $moves[] = ['date' => $day, 'cents' => $p];
                     } elseif ($p) {
-                        $d['notes'][] = "Empréstimo de $name: um pagamento de R$ " . Money::plain($p) . ' está sem data válida ou no futuro, não entra.';
+                        $d['notes'][] = t('Empréstimo de {nome}: um pagamento de {valor} está sem data válida ou no futuro, não entra.', ['nome' => $name, 'valor' => 'R$ ' . Money::plain($p)]);
                     }
                 }
                 $d['loans'][] = ['name' => $name, 'cents' => $cents, 'date' => $date, 'moves' => $moves];
@@ -307,7 +308,7 @@ final class Import
         $c = self::key($row['cat']);
         $text = "$d $c";
         $rest = trim((string) preg_replace('/^((resgate|retirad[ao]|transferencia|transf|transferido|aplicac(ao|oes)|investimentos?)( (d[aeo]|em|para))?\b\s*)+/', '', $d));
-        $name = $rest === '' ? 'Aplicações' : self::title($row['desc'], $rest);
+        $name = $rest === '' ? t('Aplicações') : self::title($row['desc'], $rest);
         if ($d === '' && $c === 'ajuste' || $d === 'ajuste') {
             return ['to' => 'ajuste', 'name' => ''];
         }
@@ -405,13 +406,20 @@ final class Import
     {
         $k = self::key($label);
         $k = self::SAME[$k] ?? $k;
+        // A planilha está em português, mas as categorias do espaço podem ter nascido em outro idioma.
+        $own = '';
+        foreach (Ledger::DEFAULT_CATEGORIES['casa'][$type] as $d) {
+            if (self::key($d) === $k) {
+                $own = self::key(t($d));
+            }
+        }
         $near = 0;
         foreach ($categories as $c) {
             $n = self::key($c['name']);
             if ($c['type'] !== $type || $c['archived']) {
                 continue;
             }
-            if ($n === $k) {
+            if ($n === $k || $n === $own) {
                 return $c['id'];
             }
             if (strlen($k) >= 6 && levenshtein($n, $k) <= 2) {
@@ -469,8 +477,9 @@ final class Import
             $start = $running ?? $month['open'];
             if ($start !== $month['open']) {
                 $diff = $month['open'] - $start;
-                $add(['type' => $diff > 0 ? 'ajuste_entra' : 'ajuste_sai', 'date' => $m, 'desc' => 'Ajuste para o saldo inicial da planilha', 'cents' => abs($diff), 'paid' => 1]);
-                $notes[] = Month::label($m) . ': a planilha abre com R$ ' . Money::plain($month['open']) . ', mas o mês anterior fechou com R$ ' . Money::plain($start) . '. Entra um ajuste de R$ ' . Money::plain($diff) . '.';
+                $add(['type' => $diff > 0 ? 'ajuste_entra' : 'ajuste_sai', 'date' => $m, 'desc' => t('Ajuste para o saldo inicial da planilha'), 'cents' => abs($diff), 'paid' => 1]);
+                $notes[] = t('{mes}: a planilha abre com {abre}, mas o mês anterior fechou com {fechou}. Entra um ajuste de {ajuste}.',
+                    ['mes' => Month::label($m), 'abre' => 'R$ ' . Money::plain($month['open']), 'fechou' => 'R$ ' . Money::plain($start), 'ajuste' => 'R$ ' . Money::plain($diff)]);
             }
             $running = $month['open'];
             $rows = $month['rows'];
@@ -485,7 +494,7 @@ final class Import
             $payments = [];
             foreach ($rows as $row) {
                 $running += $row['in'] - $row['out'];
-                $desc = $row['desc'] ?: ($row['cat'] ?: 'Sem descrição');
+                $desc = $row['desc'] ?: ($row['cat'] ?: t('Sem descrição'));
                 $card = str_starts_with(self::key($desc), 'cartao ') ? str_replace(' ', '', substr(self::key($desc), 7)) : '';
                 if ($card !== '' && isset($cards[$card]) && $row['out'] > 0) {
                     $payments[$card] = ($payments[$card] ?? 0) + $row['out'];
@@ -523,7 +532,7 @@ final class Import
                 $diff = $pay - array_sum(array_column($items, 'cents'));
                 foreach ($items as $i) {
                     $type = $i['cents'] > 0 ? 'despesa' : 'receita';
-                    $base = ['type' => $type, 'desc' => $i['desc'] ?: ($i['cat'] ?: 'Sem descrição'), 'cents' => abs($i['cents']), 'paid' => 1, 'card' => $k, 'label' => $type === 'receita' ? 'Reembolsos' : self::label($type, $i['desc'], $i['cat'], $known)];
+                    $base = ['type' => $type, 'desc' => $i['desc'] ?: ($i['cat'] ?: t('Sem descrição')), 'cents' => abs($i['cents']), 'paid' => 1, 'card' => $k, 'label' => $type === 'receita' ? 'Reembolsos' : self::label($type, $i['desc'], $i['cat'], $known)];
                     $group = $i['parts'] && $m === array_key_last($data['months']) && $i['part'] < $i['parts'] ? bin2hex(random_bytes(8)) : null;
                     // As parcelas que faltam só existem no último mês da planilha; nos outros, o mês seguinte já as traz.
                     for ($n = 0; $n <= ($group ? $i['parts'] - $i['part'] : 0); $n++) {
@@ -531,15 +540,17 @@ final class Import
                     }
                 }
                 if ($pay > 0 && $diff !== 0) {
-                    $add(['type' => $diff > 0 ? 'despesa' : 'receita', 'date' => $m, 'desc' => $items ? 'Diferença entre a fatura e as compras' : 'Compras sem detalhe', 'cents' => abs($diff), 'paid' => 1, 'card' => $k, 'invoice' => $m, 'label' => $diff > 0 ? self::NONE : 'Reembolsos']);
+                    $add(['type' => $diff > 0 ? 'despesa' : 'receita', 'date' => $m, 'desc' => t($items ? 'Diferença entre a fatura e as compras' : 'Compras sem detalhe'), 'cents' => abs($diff), 'paid' => 1, 'card' => $k, 'invoice' => $m, 'label' => $diff > 0 ? self::NONE : 'Reembolsos']);
                     if ($items) {
-                        $notes[] = "Cartão {$c['name']}, " . Month::label($m) . ': pago R$ ' . Money::plain($pay) . ', compras somam R$ ' . Money::plain($pay - $diff) . '. A diferença entra como uma linha na fatura.';
+                        $notes[] = t('Cartão {cartao}, {mes}: pago {pago}, compras somam {soma}. A diferença entra como uma linha na fatura.',
+                            ['cartao' => $c['name'], 'mes' => Month::label($m), 'pago' => 'R$ ' . Money::plain($pay), 'soma' => 'R$ ' . Money::plain($pay - $diff)]);
                     }
                 } elseif ($pay === 0 && $diff !== 0 && $paid) {
-                    $notes[] = "Cartão {$c['name']}, " . Month::label($m) . ': há compras de R$ ' . Money::plain(-$diff) . ' e nenhum pagamento na planilha. A fatura fica em aberto.';
+                    $notes[] = t('Cartão {cartao}, {mes}: há compras de {valor} e nenhum pagamento na planilha. A fatura fica em aberto.',
+                        ['cartao' => $c['name'], 'mes' => Month::label($m), 'valor' => 'R$ ' . Money::plain(-$diff)]);
                 }
                 if ($pay > 0 && $paid) {
-                    $add(['type' => 'fatura', 'date' => Month::day($m, $c['due']), 'desc' => "Fatura {$c['name']}, " . Month::label($m), 'cents' => $pay, 'paid' => 1, 'card' => $k, 'invoice' => $m]);
+                    $add(['type' => 'fatura', 'date' => Month::day($m, $c['due']), 'desc' => t('Fatura {cartao}, {mes}', ['cartao' => $c['name'], 'mes' => Month::label($m)]), 'cents' => $pay, 'paid' => 1, 'card' => $k, 'invoice' => $m]);
                 }
             }
             $months[$m] = ['sheet' => $month['close'], 'got' => $running, 'extra' => $extra, 'partial' => !$paid];
@@ -590,7 +601,7 @@ final class Import
                     throw new UserError('Escolha uma categoria do mesmo tipo.');
                 }
                 if (!$catIds[$k]) {
-                    $name = $l['label'] === self::NONE ? 'Diversos' : $l['label'];
+                    $name = $l['label'] === self::NONE ? t('Diversos') : $l['label'];
                     $catIds[$k] = Db::value('SELECT id FROM gf_categories WHERE workspace_id = ? AND type = ? AND name = ?', [$ws, $l['type'], $name])
                         ?: Ledger::saveItem('categoria', $ws, 0, 0, ['type' => $l['type'], 'name' => $name] + $mark);
                 }
@@ -611,7 +622,7 @@ final class Import
             foreach ($plan['loans'] as $l) {
                 $loan = Ledger::saveItem('emprestimo', $ws, 0, 0, ['direction' => 'fornecido', 'name' => $l['name']] + $mark);
                 foreach ($l['moves'] as $x) {
-                    Ledger::insert($ws, ['type' => $x['type'], 'date' => $x['date'], 'description' => ($x['type'] === 'emp_sai' ? 'Empréstimo para ' : 'Pagamento de ') . $l['name'], 'amount_cents' => $x['cents'],
+                    Ledger::insert($ws, ['type' => $x['type'], 'date' => $x['date'], 'description' => t($x['type'] === 'emp_sai' ? 'Empréstimo para {nome}' : 'Pagamento de {nome}', ['nome' => $l['name']]), 'amount_cents' => $x['cents'],
                         'interest_cents' => $x['interest'], 'account_id' => $x['account'] ? $account : null, 'loan_id' => $loan, 'paid' => 1] + $mark);
                 }
             }
@@ -623,10 +634,10 @@ final class Import
             Db::run("UPDATE gf_imports SET status = 'feita', data = ? WHERE id = ?", [json_encode(['account' => $account, 'months' => $check, 'n' => count($plan['entries']), 'notes' => $plan['notes']], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), $id]);
             foreach (self::check($ws, $account, $check) as $m => $x) {
                 if (!$x['ok']) {
-                    throw new UserError('A conferência falhou em ' . Month::label($m) . ', então nada foi gravado. Confira a planilha nesse mês.');
+                    throw new UserError('A conferência falhou em {mes}, então nada foi gravado. Confira a planilha nesse mês.', ['mes' => Month::label($m)]);
                 }
             }
-            Audit::log('importacao.feita', Auth::user(), $ws, count($plan['entries']) . ' lançamentos, ' . Month::label($first) . ' a ' . Month::label(array_key_last($data['months'])));
+            Audit::log('importacao.feita', Auth::user(), $ws, t('{n} lançamentos', ['n' => count($plan['entries'])]) . ', ' . Month::label($first) . ' – ' . Month::label(array_key_last($data['months'])));
         });
     }
 
@@ -657,7 +668,7 @@ final class Import
             $n = (int) Db::value("SELECT COUNT(*) FROM gf_entries WHERE workspace_id = ? AND deleted_at IS NULL AND import_id IS NULL AND ($mine)", [$ws]);
             $r = (int) Db::value("SELECT COUNT(*) FROM gf_recurring WHERE workspace_id = ? AND active = 1 AND ($where)", [$ws]);
             if ($n || $r) {
-                throw new UserError("Depois da importação foram criados $n lançamentos e $r contas fixas que usam a conta, os cartões, os empréstimos ou os investimentos importados. Exclua ou mude esses itens antes de desfazer.");
+                throw new UserError('Depois da importação foram criados {n} lançamentos e {fixas} contas fixas que usam a conta, os cartões, os empréstimos ou os investimentos importados. Exclua ou mude esses itens antes de desfazer.', ['n' => $n, 'fixas' => $r]);
             }
             Db::run("DELETE FROM gf_entries WHERE workspace_id = ? AND (import_id = ? OR (deleted_at IS NOT NULL AND ($mine)))", [$ws, $id]);
             Db::run("DELETE FROM gf_recurring WHERE workspace_id = ? AND ($where)", [$ws]);
@@ -666,7 +677,7 @@ final class Import
             }
             Db::run('DELETE FROM gf_categories WHERE workspace_id = ? AND import_id = ? AND id NOT IN (SELECT category_id FROM gf_entries WHERE category_id IS NOT NULL) AND id NOT IN (SELECT category_id FROM gf_recurring WHERE category_id IS NOT NULL)', [$ws, $id]);
             Db::run("UPDATE gf_imports SET status = 'desfeita', data = '{}' WHERE id = ?", [$id]);
-            Audit::log('importacao.desfeita', Auth::user(), $ws, "importação nº $id");
+            Audit::log('importacao.desfeita', Auth::user(), $ws, "#$id");
         });
     }
 }

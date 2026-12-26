@@ -1,0 +1,106 @@
+# Manual del Gestor Financiero
+
+[Português](MANUAL.md) · [English](MANUAL.en.md)
+
+1. [Instalar](#1-instalar)
+2. [Usar en el celular](#2-usar-en-el-celular)
+3. [Uso diario](#3-uso-diario)
+4. [Acceso y seguridad](#4-acceso-y-seguridad)
+5. [Copia de seguridad](#5-copia-de-seguridad)
+6. [Actualizar](#6-actualizar)
+7. [Cuando algo sale mal](#7-cuando-algo-sale-mal)
+
+## 1. Instalar
+
+Necesitas PHP 8.4 o más nuevo, MariaDB 12.3.2 o más nuevo y HTTPS activo en el dominio. Nada aquí usa SSH ni línea de comandos.
+
+**PHP.** En cPanel, abre "MultiPHP Manager" o "Select PHP Version" y elige 8.4 o más nuevo. Deja activas las extensiones `pdo_mysql`, `openssl` y `mbstring`. Para importar planillas, activa también `xmlreader` (en algunos servidores aparece solo como `xml`).
+
+**Base de datos.** Abre "Bases de datos MySQL" (se llama así aunque el servidor sea MariaDB).
+
+1. Crea una base vacía.
+2. Crea un usuario con una contraseña generada por cPanel.
+3. Agrega el usuario a la base con "Todos los privilegios".
+4. Anota los tres datos completos, con el prefijo de tu cuenta (por ejemplo, `cuenta_finanzas`).
+
+**Archivos.** En el Administrador de archivos, entra en `public_html`, sube el ZIP y usa "Extraer". Eso crea la carpeta `public_html/financeiro`, que puedes renombrar antes de instalar. Borra el ZIP del servidor después de extraerlo.
+
+**Instalador.** Abre `https://tudominio/financeiro/?idioma=es`, copia la clave que está en `app/storage/chave-instalacao.php` y completa el formulario. Al terminar, el instalador se bloquea. En el primer acceso, activa la aplicación autenticadora y guarda los códigos de recuperación.
+
+**Correo (opcional).** Sin él, la recuperación de contraseña queda desactivada y tú envías los enlaces de invitación. Para configurarlo después de instalar, edita `app/config/config.php` y cambia la parte `'smtp'` por:
+
+```php
+'smtp' => ['host' => 'mail.tudominio.com', 'port' => 465, 'security' => 'ssl',
+           'user' => 'cuenta@tudominio.com', 'pass' => 'contraseña', 'from' => 'cuenta@tudominio.com'],
+```
+
+## 2. Usar en el celular
+
+El sistema funciona en el navegador del celular y se puede instalar en la pantalla de inicio, sin tienda de aplicaciones.
+
+- **Android (Chrome):** abre el sistema, toca el menú del navegador (tres puntos) y "Agregar a la pantalla principal" o "Instalar app".
+- **iPhone (Safari):** abre el sistema, toca Compartir y "Agregar a Inicio".
+- **Computadora (Chrome o Edge):** usa el ícono de instalar en la barra de direcciones.
+
+En el celular, los accesos Mes, Agregar, Tarjetas e Informes están abajo, y lo demás está en "Menú". En el campo del importe, el botón "+" ayuda a sumar, porque el teclado numérico no tiene ese signo.
+
+El sistema necesita internet. Ninguna pantalla y ningún dato financiero quedan guardados en el dispositivo. Sin conexión, solo aparece un aviso.
+
+## 3. Uso diario
+
+**Espacios.** Cada espacio tiene sus cuentas, tarjetas y personas. Usa uno para el hogar y otro para el negocio, por ejemplo.
+
+**Primeros pasos.** En Cuentas, registra cada cuenta con el saldo de hoy. En Tarjetas, informa el día de cierre y el de vencimiento (basta un apodo, no escribas el número de la tarjeta).
+
+**Agregar.** Elige gasto, ingreso o transferencia. El importe acepta sumas, como `70+138,50`. Las compras con tarjeta se pueden dividir en cuotas y entran en el estado de cuenta correcto según el día de cierre. Las fechas futuras quedan pendientes hasta que alguien las marque como pagadas.
+
+**Mes.** Muestra el saldo inicial, las entradas, las salidas y el saldo final (o el previsto, en el mes actual y los siguientes). Una compra con tarjeta cuenta como salida en el mes en que vence el estado de cuenta. Pagar la tarjeta y transferir entre cuentas no son entrada ni salida.
+
+**Fijos.** Se repiten todos los meses. Al cambiar el importe o el vencimiento, el cambio vale desde la fecha informada y no toca lo ya pagado ni lo editado a mano.
+
+**Préstamos e inversiones.** El capital no cuenta como entrada ni salida, solo los intereses. En las inversiones, informa el valor actual de vez en cuando para ver el resultado.
+
+**Informes.** Filtra por período, tipo, categoría, cuenta, persona o texto y descarga en CSV o PDF. El resumen para el impuesto de Brasil (IRPF) es solo una ayuda: valen los certificados de ingresos y los recibos.
+
+**Importar planilla.** En el espacio, abre Personas > Importar planilla (solo administradores). El archivo va a una vista previa y no se guarda nada hasta que pulses Importar. En la misma página está "Deshacer importación", que borra todo lo que vino de la planilla, incluso lo que corregiste después.
+
+**Personas.** El lector solo consulta. El editor también agrega y cambia movimientos. El administrador también invita personas, importa planillas y hace copias de seguridad.
+
+**Apariencia e idioma.** Cada persona elige el color, el fondo claro u oscuro y el idioma (portugués, inglés o español). En todos los temas, los ingresos van en azul, los gastos en rojo y las inversiones en turquesa.
+
+- Lo que escribiste no se traduce, y los importes siguen en reales.
+- En inglés, los importes usan punto decimal (`1,234.56`) y el CSV sale separado por comas.
+- Las categorías de un espacio nuevo nacen en el idioma de quien lo creó.
+- El historial de cambios guarda los detalles en el idioma de quien hizo la acción.
+
+## 4. Acceso y seguridad
+
+- La sesión dura 8 horas, con o sin uso. Cuando faltan 10 minutos, aparece un aviso con el botón "Renovar por 2 horas". Vuelve 10 minutos antes del final de cada renovación, sin límite de veces. Renovar no borra lo que estás escribiendo.
+- Cerrar la última pestaña cierra la sesión. Con dos pestañas abiertas, cerrar una mantiene la otra. Ir a otro sitio en la misma pestaña también cierra la sesión, después de unos 30 segundos.
+- En el celular, cambiar de aplicación no cierra la sesión. Cerrar la app en la lista de recientes sí. El iPhone también puede cerrar por su cuenta una app que quedó en segundo plano, y entonces hay que volver a entrar.
+- Si el navegador falla o el dispositivo se apaga de repente, usa Seguridad > "Cerrar las otras sesiones".
+- El navegador necesita JavaScript activo.
+- `app/config/config.php` guarda la contraseña de la base y la clave que protege el autenticador. No publiques ni envíes ese archivo. Sin él, una copia de la base no restaura los accesos.
+
+## 5. Copia de seguridad
+
+En el espacio, abre Personas > Hacer copia de seguridad (solo administradores), elige una contraseña y guarda el archivo fuera del hosting. El sistema avisa cuando pasan 30 días sin copia. Cada archivo es de un espacio: si usas varios, descarga uno de cada uno.
+
+Para restaurar, abre Espacios > "Restaurar una copia de seguridad" y envía el archivo. Se convierte en un espacio nuevo, y nada de lo que existe cambia. Vuelve a invitar a las otras personas. También funciona en otra instalación.
+
+Para guardar todo de una vez, con accesos e historial de cambios, copia la base en cPanel ("Copia de seguridad") junto con el archivo `app/config/config.php`.
+
+## 6. Actualizar
+
+1. Haz una copia de la base (cPanel > "Copia de seguridad") y de la carpeta `app/config`.
+2. Sube el ZIP nuevo a la carpeta que contiene `financeiro` (en general `public_html`) y extráelo encima, aceptando reemplazar los archivos. Si renombraste la carpeta, extráelo en otro lugar y copia el contenido.
+3. Abre el sistema. La base se actualiza sola en el primer acceso.
+4. Borra el ZIP del servidor.
+
+El ZIP no contiene `config.php`, así que tu configuración se mantiene.
+
+## 7. Cuando algo sale mal
+
+- **Perdí el celular y los códigos de recuperación.** En el Administrador de archivos, crea el archivo `app/storage/redefinir-2fa.txt` solo con el correo de la cuenta. Entra con tu contraseña: el sistema borra el archivo y pide activar el autenticador de nuevo.
+- **Apareció un código de error.** Busca el código en los archivos de `app/storage/logs`.
+- **El código del autenticador no funciona.** Revisa que el reloj del celular esté en hora automática.

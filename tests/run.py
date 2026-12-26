@@ -76,7 +76,7 @@ ok('chave não vaza na página nem na URL',key not in c.t and key not in C().get
 form=dict(key=key,db_host=DB,db_port='3306',db_name='gf',db_user='gf',db_pass='senha-teste',name=NAME[A],email=A,password=PW[A],password2=PW[A],space='Casa <b>x</b>',kind='casa',smtp_host='')
 c=C(); c.req('POST','index.php',{**form,'key':'0'*32}); ok('chave errada é recusada',c.st==422 and 'Chave de instala' in c.t)
 c.req('POST','index.php',{**form,'password':'123456789012','password2':'123456789012'}); ok('senha fraca é recusada na instalação',c.st==422)
-c.req('POST','index.php',{**form,'db_pass':'errada'}); ok('erro de banco não mostra detalhes',c.st==422 and 'SQLSTATE' not in c.t and 'errada' not in c.t,c.t)
+c.req('POST','index.php',{**form,'db_pass':'xq7-invalida'}); ok('erro de banco não mostra detalhes',c.st==422 and 'SQLSTATE' not in c.t and 'xq7-invalida' not in c.t,c.t)
 c.req('POST','index.php',form)
 if KIND!='apache':
     ok('MariaDB antigo pede confirmação','accept_old' in c.t and sql("show tables")=='',c.t); c.req('POST','index.php',{**form,'accept_old':'1'})
@@ -90,7 +90,7 @@ def smtp():
 # ---------- arquivos e cabeçalhos
 secret=sh(PHP,'php','-r',"echo (require '%sapp/config/config.php')['app_key'];"%ROOT).stdout
 paths=['app/config/config.php','app/src/App.php','app/migrations/001.php','app/vendor/autoload.php','app/views/login.php','app/storage/logs/erros-%s.php'%time.strftime('%Y-%m',time.gmtime())]
-if KIND=='apache': paths+=['app/vendor/composer/installed.json','MANUAL.txt','.htaccess','app/','assets/','app/storage/']
+if KIND=='apache': paths+=['app/vendor/composer/installed.json','MANUAL.md','.htaccess','app/','assets/','app/storage/']
 for p in paths:
     c=C().req('GET',p); ok('arquivo interno não vaza: '+p,(KIND!='apache' or c.st in(403,404)) and secret not in c.t and 'SQLSTATE' not in c.t and '<?php' not in c.t and 'Index of' not in c.t,(c.st,c.t))
 c=C('http').req('GET','index.php'); ok('HTTP vira HTTPS',c.st==302 and c.loc.startswith('https://exemplo.test/'))
@@ -553,6 +553,28 @@ for x in({'tema':'../x','modo':'claro'},{'tema':'mata','modo':'x'},{}): ana.post
 ana.csrf(AP); ana.req('POST','index.php?r=aparencia.salvar',{'tema':'mata','modo':'claro','_csrf':'x'}); ok('trocar tema exige o código do formulário',ana.st==403 and sql(f"select theme from gf_users where id={uid[A]}")=='vinho'); ok('trocar tema exige login',C().req('GET',AP).st==303)
 ana.get('index.php?r=mes&e=1&mes=2025-03'); ok('receita e despesa têm classes de cor diferentes','class="in">+ R$' in ana.t and 'class="out">− R$' in ana.t); ana.get('index.php?r=mes&e=1&mes=2025-04'); ok('aplicação em investimento não usa a cor de despesa','class="inv">− R$' in ana.t)
 ok('fonte carrega do próprio site',"font-src 'self'" in ana.h['Content-Security-Policy'] and C().req('GET','assets/archivo.woff2').st==200)
+# ---------- idiomas, celular e rodapé
+LG='index.php?r=aparencia'; tag=lambda c:re.search(r'<html lang="([^"]+)"',c.t).group(1); foot=lambda c:re.search(r'<footer.*?</footer>',c.t,re.S).group(0)
+c=C().get(); ok('sem escolha, a entrada abre em português',tag(c)=='pt-BR' and 'hreflang' not in c.t and all(x in foot(c) for x in('idioma=en','idioma=es','https://bernardi.inf.br')))
+ok('quem não entrou não vê a versão','0.' not in re.sub(r'<[^>]+>','',foot(c)),foot(c)); ana.get('index.php?r=inicio'); ok('quem entrou vê versão e autoria','Versão ' in foot(ana) and 'bernardi.inf.br' in foot(ana),foot(ana))
+c.get('index.php?r=entrar&idioma=en'); ok('endereço escolhe o idioma da entrada',tag(c)=='en' and 'Password' in c.t and c.ck.get('gf_idioma')=='en',c.set); c.get('index.php?r=esqueci'); ok('o navegador lembra o idioma',tag(c)=='en')
+c.get('index.php?r=entrar&idioma=<script>'); ok('idioma inválido é ignorado',tag(c)=='en' and '<script>' not in c.t)
+ana.post('idioma.salvar',{'idioma':'xx'},LG); ok('recusa idioma fora da lista','Escolha um dos idiomas' in ana.t and sql(f"select lang from gf_users where id={uid[A]}")=='pt')
+ana.csrf(LG); ana.req('POST','index.php?r=idioma.salvar',{'idioma':'en','_csrf':'x'}); ok('trocar idioma exige o código do formulário',ana.st==403 and sql(f"select lang from gf_users where id={uid[A]}")=='pt')
+def csv(cl): return cl.req('GET','index.php?r=relatorios.csv&e=1&periodo=mes&mes=2025-03').t
+ana.get('index.php?r=relatorios&e=1&periodo=mes&mes=2025-03'); vals=lambda t:re.findall(r'R\$(?:&nbsp;|\s|\xa0)(-?[\d.,]+)',t); vpt=vals(ana.t); cpt=csv(ana)
+ana.post('idioma.salvar',{'idioma':'en'},LG); ok('troca para inglês',tag(ana)=='en' and 'Language saved.' in ana.t); edu.get('index.php?r=aparencia'); ok('o idioma é de cada pessoa',tag(edu)=='pt-BR')
+ana.get('index.php?r=relatorios&e=1&periodo=mes&mes=2025-03'); sw=lambda v:v.translate(str.maketrans('.,',',.')); ok('mesmos valores no formato inglês',vpt and [sw(v) for v in vpt]==vals(ana.t),(vpt[:5],vals(ana.t)[:5])); ok('mês em inglês','March 2025' in ana.t)
+cen=csv(ana); rows=lambda t:len(t.strip().splitlines()); ok('CSV em inglês usa vírgula e ponto decimal',rows(cpt)==rows(cen)>1 and cen.lstrip('\ufeff').splitlines()[0].count(',')>=5 and re.search(r'2025-03-\d\d',cen),cen[:300])
+for r in('mes','lancamento.novo','contas','cartoes','emprestimos','investimentos','fixas','categorias','relatorios','irpf','backup'):
+    ana.get(f'index.php?r={r}&e=1'); body=re.sub(r'<option.*?</option>|<td.*?</td>|<li>.*?</li>|<[^>]+>',' ',ana.t.split('<main')[1].split('</main>')[0],flags=re.S); ok('tela em inglês sem sobra: '+r,ana.st==200 and not re.search(r'\b(Salvar|Editar|Valor|Conta|Cartão|Nenhum\w*|Lançamento\w*|Despesas?|Receitas?|Data|Nome|Tipo)\b',body),body[:500])
+ana.post('idioma.salvar',{'idioma':'es'},LG); ok('troca para espanhol',tag(ana)=='es' and 'Idioma guardado.' in ana.t); ana.get('index.php?r=mes&e=1&mes=2025-03'); ok('mês em espanhol','arzo de 2025' in ana.t and 'Movimientos' in ana.t)
+MAIL.clear(); d=C(); d.get('index.php?r=esqueci&idioma=es'); d.post('esqueci.enviar',{'email':'nada@exemplo.test'}); ok('mensagem da recuperação no idioma','Si existe una cuenta' in d.t,d.t)
+ana.post('idioma.salvar',{'idioma':'pt'},LG); ok('volta ao português',tag(ana)=='pt-BR'); unlock()
+r=sh(PHP,'php','-r',"require '%sapp/vendor/autoload.php';foreach(['pt','es','en'] as $l){Gf\\Lang::use($l);foreach(['1.234,56','1,234.56','12,5','12.50','1.234','1,234','70+138,50'] as $v){try{echo Gf\\Money::parse($v),' ';}catch(Gf\\UserError){echo '- ';}}}"%ROOT).stdout.split(); BR=['123456','-','1250','1250','123400','-','20850']
+ok('valores digitados em cada idioma',r==BR+BR+['-','123456','1250','1250','-','123400','20850'],r)
+c=C().req('GET','index.php?r=manifesto&idioma=en'); mf=json.loads(c.t); ok('manifesto para instalar no celular','manifest+json' in c.h['Content-Type'] and mf['display']=='standalone' and mf['scope']==B and mf['short_name']=='Finance' and all(C().req('GET',i['src'][len(B):]).st==200 for i in mf['icons']),mf)
+c=C().req('GET','sw.js'); ok('service worker só guarda a página sem internet',c.st==200 and 'javascript' in c.h['Content-Type'] and c.t.count('.add(')==1 and '.put(' not in c.t and C().req('GET','assets/offline.html').st==200)
 # ---------- conta
 ana.get('index.php?r=espaco.registro&id=1'); reg=ana.t
 while (m:=re.search(r'antes=(\d+)',ana.t)): ana.get('index.php?r=espaco.registro&id=1&antes='+m.group(1)); reg+=ana.t

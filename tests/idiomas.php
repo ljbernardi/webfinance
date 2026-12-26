@@ -1,0 +1,77 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Confere as traduções sem abrir o sistema: todo texto da interface tem inglês e espanhol, com os mesmos valores
+ * e a mesma marcação, e não sobra tradução sem uso. Uso: php tests/idiomas.php
+ */
+$root = dirname(__DIR__);
+$texts = is_file("$root/app/textos.php") ? require "$root/app/textos.php" : [];
+$bad = 0;
+$fail = static function (string $m) use (&$bad): void {
+    $bad++;
+    echo "FALHA $m\n";
+};
+/** Textos em português que não aparecem na tela: comparações com a planilha, registro de erros e banco. */
+$ignore = ['Saldo Inicial', 'Sem categoria', 'Beleza', 'Animais de estimação', 'Helvetica', 'Lax', 'Relationship', 'Target', 'Id', 'not all', '(prefers-color-scheme: dark)'];
+$found = [];
+$files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$root/app", FilesystemIterator::SKIP_DOTS));
+foreach ($files as $f) {
+    $p = substr((string) $f, strlen("$root/app/"));
+    if ($f->getExtension() !== 'php' || preg_match('#^(vendor|storage|config|migrations)/|^textos\.php$#', $p)) {
+        continue;
+    }
+    $prev = $calls = [];
+    // Guarda os últimos pedaços do código para saber se o texto é argumento de t(), h() ou de um campo.
+    foreach (token_get_all((string) file_get_contents((string) $f)) as $t) {
+        if (!is_array($t)) {
+            if ($t === '(') {
+                $calls[] = end($prev);
+            } elseif ($t === ')') {
+                array_pop($calls);
+            }
+            $prev[] = $t;
+            continue;
+        }
+        [$id, $v, $line] = $t;
+        if ($id === T_WHITESPACE || $id === T_COMMENT || $id === T_DOC_COMMENT) {
+            continue;
+        }
+        if ($id === T_CONSTANT_ENCAPSED_STRING) {
+            $s = $v[0] === "'" ? strtr(substr($v, 1, -1), ["\\'" => "'", '\\\\' => '\\']) : stripcslashes(substr($v, 1, -1));
+            $found[$s] ??= "$p:$line";
+            $near = implode('', array_slice($prev, -4));
+            $internal = in_array($s, $ignore, true) || str_contains($near, 'RuntimeException(') || $p === 'src/Lang.php' || mb_strlen($s) < 2 || $p === 'src/Import.php' && preg_match('/[|]|^[a-z ]+$/', $s);
+            $last = end($prev);
+            $called = array_intersect(['t', 'h', 'UserError', 'OldDatabase'], $calls) && !in_array($last, ['===', '!==', '[', ',', '=>', '.'], true) && !in_array(end($calls), ['e', 'u', 'extension_loaded'], true) && !str_starts_with($s, '<') && $s !== '{nb}'
+                || preg_match("/^(field|select|name)\('[^']*',$/", $near);
+            $sentence = str_starts_with($p, 'views/') && str_contains($s, ' ') && preg_match('/^[\p{L}\d(<{][^="]*[\p{L}.?:!)}]$/u', $s) && !preg_match('/^(note|btn|link|required|num|inv|scroll|code) /', $s);
+            if (!isset($texts[$s]) && !$internal && !str_starts_with($s, '<?php') && ($called && preg_match('/\pL{2}/u', $s) || $sentence || preg_match('/[à-úÀ-Ú]|^[A-Z][a-z]+( [a-z]+)*[.?]?$/u', $s))) {
+                $fail("sem tradução: \"$s\" ($p:$line)");
+            }
+        } elseif (($id === T_ENCAPSED_AND_WHITESPACE || $id === T_INLINE_HTML) && preg_match('/[à-úÀ-Ú]/u', $v)) {
+            $fail("texto fora do t(): \"" . trim($v) . "\" ($p:$line)");
+        }
+        $prev[] = $v;
+    }
+}
+foreach ($texts as $pt => $pair) {
+    // Dois títulos são montados com o tipo do lançamento.
+    if (!isset($found[$pt]) && !preg_match('/ por categoria$/', $pt)) {
+        $fail("tradução sem uso: \"$pt\"");
+    }
+    foreach (['inglês', 'espanhol'] as $i => $lang) {
+        $marks = static function (string $s): array {
+            preg_match_all('/\{\w+\}|<[^>]+>/', $s, $m);
+            sort($m[0]);
+            return $m[0];
+        };
+        if (count($pair) !== 2 || trim($pair[$i] ?? '') === '') {
+            $fail("falta $lang: \"$pt\"");
+        } elseif ($marks($pt) !== $marks($pair[$i])) {
+            $fail("valores ou marcação diferentes em $lang: \"$pt\"");
+        }
+    }
+}
+echo $bad ? "$bad problemas\n" : count($texts) . " textos em português, inglês e espanhol\n";
+exit($bad ? 1 : 0);

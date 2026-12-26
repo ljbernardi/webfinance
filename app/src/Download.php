@@ -15,12 +15,12 @@ final class Download
         echo $body;
     }
 
-    /** CSV no formato que o Excel em português abre direto. @param list<list<string>> $rows */
+    /** CSV no formato que o Excel abre direto: vírgula entre as colunas em inglês, ponto e vírgula nos outros idiomas. @param list<list<string>> $rows */
     public static function csv(array $rows): string
     {
         $out = "\u{FEFF}";
         foreach ($rows as $r) {
-            $out .= implode(';', array_map(static fn (string $v): string => '"' . str_replace('"', '""', $v) . '"', $r)) . "\r\n";
+            $out .= implode(Lang::now() === 'en' ? ',' : ';', array_map(static fn (string $v): string => '"' . str_replace('"', '""', $v) . '"', $r)) . "\r\n";
         }
         return $out;
     }
