@@ -127,7 +127,7 @@ ok('nome com HTML aparece como texto','<b>x</b>' not in c.t and '&lt;b&gt;x' in 
 ana=c
 ok('segredo do autenticador cifrado no banco',SEC[A] not in sql('select totp_secret from gf_users'))
 ok('token da sessão não fica no banco',ana.ck['gf_sessao'] not in sql('select * from gf_sessions'))
-c=login1(A); code=totp(SEC[A]); c.post('codigo.enviar',{'code':code}); ok('código já usado é recusado','já usado' in c.t,c.t)
+c=login1(A); code=totp(SEC[A],int(sql(f"select totp_last_step from gf_users where email='{A}'"))); c.post('codigo.enviar',{'code':code}); ok('código já usado é recusado','já usado' in c.t,c.t)
 c=login1(A); ok('senha certa com 2FA pede código','r=codigo.enviar' in c.t); d=C();d.ck=dict(c.ck);d.req('GET','index.php?r=ativar');ok('não dá para reativar por cima',d.st==303)
 c.post('codigo.enviar',{'code':RC[0].lower()}); ok('código de recuperação entra','Meus espaços' in c.t,c.t)
 c=login1(A); c.post('codigo.enviar',{'code':RC[0]}); ok('código de recuperação só vale uma vez','incorreto' in c.t)
@@ -636,6 +636,15 @@ ana.post('administracao.backups',{'guardar':'1'},AD); ok('o limite de quantidade
 DP=f'index.php?r=restaurar&e=0&id={did}'; ana.get('index.php?r=restaurar'); ok('último backup aparece para o administrador do sistema','espaço apagado' in ana.t and 'e=0&' in ana.t)
 for who,cl in(('administrador só do espaço',edu),('estranho',xav)): cl.get('index.php?r=restaurar'); a_='espaço apagado' in cl.t; tk_=cl.csrf(); ok(f'{who} não alcança o backup do espaço apagado',not a_ and cl.req('GET',DP).st==404 and cl.req('POST','index.php?r=backup.restaurar',{'e':0,'id':did,'current':'x','phrase':'restaurar backup','_csrf':tk_}).st==404)
 unlock(); ana.post('backup.restaurar',{'e':0,'id':did,'current':PW[A],'phrase':'restaurar backup'},DP); vv=sql('select max(id) from gf_workspaces'); ok('espaço apagado volta igual','restaurado e conferido' in ana.t and nomes()=='Sítio  <b>A&B</b>_restaurado' and [fig(ana,m_,vv) for m_ in('2025-03','2025-05',MES)]==figs,(nomes(),c1(ana.t)[:200])); unlock()
+XP=f'index.php?r=administracao.backup&id={did}'; XF='confirmo que quero excluir o backup do espaço Sítio <b>A&B</b>'; tem=lambda:(sql(f'select count(*) from gf_deleted_workspaces where id={did}'),sh(PHP,'ls',SB+df).returncode)==('1',0); XX=lambda **x:ana.post('administracao.backup-excluir',{'id':did,'current':PW[A],'phrase':XF,**x},XP)
+for who,cl in(('administrador só do espaço',edu),('estranho',xav)): cl.get('index.php?r=inicio'); tk_=cl.csrf(); ok(f'{who} não exclui backup de espaço apagado',(cl.req('GET',XP).st,cl.req('POST','index.php?r=administracao.backup-excluir',{'id':did,'current':'x','phrase':XF,'_csrf':tk_}).st)==(404,404) and tem())
+ana.get('index.php?r=restaurar'); ok('só backup de espaço apagado tem Excluir',len(re.findall('r=administracao.backup&',ana.t))==int(sql('select count(*) from gf_deleted_workspaces'))>0)
+ana.get(XP); ok('tela de excluir backup mostra a frase','confirmo que quero excluir o backup do espaço Sítio' in ana.t and '<b>A&B' not in ana.t)
+for nome,x in(('sem a frase',{'phrase':''}),('com a frase de apagar espaço',{'phrase':FR}),('com a senha errada',{'current':'errada'})): XX(**x); ok('não exclui o backup '+nome,tem() and 'role="alert"' in ana.t and 'name="phrase"' in ana.t)
+unlock(); ana.csrf(XP); ana.req('POST','index.php?r=administracao.backup-excluir',{'id':did,'current':PW[A],'phrase':XF,'_csrf':'x'}); ok('excluir backup exige o código do formulário',ana.st==403 and tem())
+if KIND=='apache':  # o outro ambiente roda como root, que remove qualquer arquivo
+    sh(PHP,'sh','-c',f'chown root {SB}; chmod 755 {SB}'); XX(); ok('se o arquivo não sai do disco, continua na lista',tem() and 'nada foi excluído' in ana.t,c1(ana.t)[:300]); sh(PHP,'sh','-c',f'chown www-data {SB}; chmod 700 {SB}'); unlock()
+XX(); ok('exclui o backup do servidor',not tem() and sh(PHP,'ls',SB+df).returncode!=0 and sql(f'select count(*) from gf_deleted_workspaces where id={did}')=='0' and 'excluído do servidor' in ana.t,c1(ana.t)[:300]); ok('excluir não mexe no espaço restaurado',ws_(vv) and ana.req('GET',DP).st==404 and sql("select count(*) from gf_audit where action='backup.excluido'")=='1'); unlock()
 vz=ana.post('espaco.criar',{'name':'Vazio','kind':'casa'},'index.php'); vi=sql("select id from gf_workspaces where name='Vazio'"); ana.post('administracao.espaco-apagar',{'id':vi,'current':PW[A],'phrase':'Confirmo que quero apagar o  espaço VAZIO'},f'index.php?r=administracao.espaco&id={vi}'); ok('apaga espaço sem lançamentos',not ws_(vi)); unlock()
 ana.get(f'index.php?r=administracao.espaco&id={xw}'); ok('avisa quem fica sem nenhum espaço','Xavier Luz, que fica sem nenhum espaço' in c1(ana.t).replace(' ,',',') or sql(f"select count(*) from gf_members where user_id={uid[X]}")!='1',c1(ana.t)[:600]); ok('painel lista os espaços','Espaços do sistema' in ana.get(AD).t and 'r=administracao.espaco&' in ana.t)
 # ---------- aparência

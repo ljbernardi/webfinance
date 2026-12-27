@@ -67,7 +67,7 @@ O sistema precisa de internet. Nenhuma tela e nenhum dado financeiro ficam guard
 
 **Importar planilha.** No espaço, abra Pessoas > Importar planilha (só administrador). O arquivo vai para uma prévia e nada é gravado até você clicar em Importar. Na mesma página há "Desfazer importação", que apaga tudo o que veio da planilha, inclusive o que você corrigiu depois.
 
-**Apagar um espaço.** Só o administrador do sistema apaga, em Administração > Espaços do sistema. A tela mostra quem perde o acesso e pede a sua senha e a frase "confirmo que quero apagar o espaço" seguida do nome. Os lançamentos, o registro de alterações e os backups automáticos do espaço somem. Antes, o sistema guarda um último backup em `app/storage/backups` e, se ele falhar, nada é apagado. Esse backup não é removido com o tempo e aparece para o administrador do sistema em Espaços > "Restaurar um backup".
+**Apagar um espaço.** Só o administrador do sistema apaga, em Administração > Espaços do sistema. A tela mostra quem perde o acesso e pede a sua senha e a frase "confirmo que quero apagar o espaço" seguida do nome. Os lançamentos, o registro de alterações e os backups automáticos do espaço somem. Antes, o sistema guarda um último backup em `app/storage/backups` e, se ele falhar, nada é apagado. Esse backup aparece para o administrador do sistema em Espaços > "Restaurar um backup" e fica lá até ele clicar em "Excluir". A exclusão também pede a senha e uma frase, e não tem volta.
 
 **Pessoas.** O leitor só consulta. O editor também lança e altera valores. O administrador também convida pessoas, importa planilhas e faz backup.
 

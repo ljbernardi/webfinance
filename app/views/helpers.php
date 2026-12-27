@@ -201,6 +201,7 @@ const ACTION_NAMES = [
     'importacao.feita' => 'Importou planilha',
     'importacao.desfeita' => 'Desfez importação',
     'backup.baixado' => 'Baixou backup',
+    'backup.excluido' => 'Excluiu o backup de espaço apagado',
     'backup.frequencia' => 'Mudou o backup automático',
     'backup.restaurado' => 'Restaurou backup',
     'fixa.criada' => 'Criou conta fixa',

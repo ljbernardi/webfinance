@@ -146,6 +146,40 @@ final class AdminController
         }
     }
 
+    /** @return array<string,mixed> */
+    private static function targetBackup(): array
+    {
+        return Db::one('SELECT id, name, bytes, created_at FROM gf_deleted_workspaces WHERE id = ?', [Request::int('id')]) ?? throw HttpError::notFound();
+    }
+
+    private static function dropPhrase(array $b): string
+    {
+        return t('confirmo que quero excluir o backup do espaço {nome}', ['nome' => $b['name']]);
+    }
+
+    /** Confirmação para excluir o último backup de um espaço apagado. */
+    public function deletedBackup(): void
+    {
+        self::admin();
+        $b = self::targetBackup();
+        View::show('apagar-backup', t('Excluir backup'), ['b' => $b, 'phrase' => self::dropPhrase($b)]);
+    }
+
+    public function dropBackup(): void
+    {
+        $u = self::admin();
+        $b = self::targetBackup();
+        try {
+            Auth::confirm(self::dropPhrase($b));
+            AutoBackup::dropDeleted($b['id'], $u);
+            Session::flash('ok', t('Backup do espaço {nome} excluído do servidor.', ['nome' => $b['name']]));
+            App::redirect('restaurar');
+        } catch (UserError $e) {
+            Session::flash('erro', $e->getMessage());
+            App::redirect('administracao.backup', ['id' => $b['id']]);
+        }
+    }
+
     /** Para aparelho perdido: a pessoa precisa entrar de novo em todos. */
     public function endSessions(): void
     {

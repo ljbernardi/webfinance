@@ -166,6 +166,21 @@ final class AutoBackup
         return array_values(array_filter($list, static fn (array $b): bool => is_file(self::dir() . '/' . $b['file'])));
     }
 
+    /** Remove de vez o último backup de um espaço apagado. Se o arquivo não sair do disco, ele continua na lista. */
+    public static function dropDeleted(int $id, array $user): void
+    {
+        Db::tx(static function () use ($id, $user): void {
+            $b = Db::one('SELECT name, file FROM gf_deleted_workspaces WHERE id = ? FOR UPDATE', [$id]) ?? throw HttpError::notFound();
+            Db::run('DELETE FROM gf_deleted_workspaces WHERE id = ?', [$id]);
+            Audit::log('backup.excluido', $user, null, $b['name']);
+            // Por último, porque o arquivo não volta se o banco desfizer a transação.
+            $path = self::dir() . '/' . basename($b['file']);
+            if (is_file($path) && !@unlink($path)) {
+                throw new UserError('Não foi possível remover o arquivo do backup, então nada foi excluído. Confira a permissão da pasta app/storage/backups.');
+            }
+        });
+    }
+
     /** Só para o administrador do sistema. */
     public static function readDeleted(int $id): string
     {

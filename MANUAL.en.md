@@ -67,7 +67,7 @@ The system needs an internet connection. No screen and no financial data is stor
 
 **Import a spreadsheet.** In the space, open People > Import spreadsheet (administrators only). The file goes to a preview and nothing is saved until you click Import. The same page has "Undo import", which deletes everything that came from the spreadsheet, including what you corrected later.
 
-**Deleting a space.** Only the system administrator can delete one, in Administration > Spaces in the system. The screen shows who loses access and asks for your password and the phrase "I confirm that I want to delete the space" followed by its name. The entries, the change log and the automatic backups of that space are gone. Before that, the system stores one last backup in `app/storage/backups`, and if it fails, nothing is deleted. That backup is not removed over time, and the system administrator finds it in Spaces > "Restore a backup".
+**Deleting a space.** Only the system administrator can delete one, in Administration > Spaces in the system. The screen shows who loses access and asks for your password and the phrase "I confirm that I want to delete the space" followed by its name. The entries, the change log and the automatic backups of that space are gone. Before that, the system stores one last backup in `app/storage/backups`, and if it fails, nothing is deleted. The system administrator finds that backup in Spaces > "Restore a backup", and it stays there until they click "Delete". That also asks for the password and a phrase, and cannot be undone.
 
 **People.** Viewers can only look. Editors can also add and change entries. Administrators can also invite people, import spreadsheets and make backups.
 
