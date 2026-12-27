@@ -90,7 +90,7 @@ td form{margin:0}
 .entries:not(.first) td:nth-child(2),.entries.first td:first-child{white-space:normal;min-width:11rem;width:32%}
 .acts{white-space:nowrap;text-align:right}
 .acts form{display:inline;margin-left:.9rem}
-.hint+.scroll,.figures+.scroll,.hint+.form{margin-top:1.25rem}
+.hint+.scroll,.figures+.scroll,.hint+.form,.form+.form{margin-top:1.25rem}
 .tag{font-size:.8125rem;color:var(--soft);white-space:nowrap}
 .tag::before{content:"· "}
 .bar{display:block;width:100%;height:.5rem;fill:currentColor}

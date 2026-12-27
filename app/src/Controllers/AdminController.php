@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Audit, Auth, AutoBackup, Db, HttpError, Log, RateLimit, Request, Session, Settings, UserError, View};
+use Gf\{App, Audit, Auth, AutoBackup, Crypto, Db, HttpError, Log, RateLimit, Request, Session, Settings, UserError, View};
 
 /** Painel de quem instalou o sistema. Ele não dá acesso ao conteúdo dos espaços dos outros. */
 final class AdminController
@@ -17,9 +17,14 @@ final class AdminController
     public function show(): void
     {
         self::admin();
+        $link = Session::get('admin_link');
+        if ($link) {
+            Session::set('admin_link', null);
+        }
         View::show('admin', t('Administração'), [
+            'invites' => InviteController::undelivered(), 'link' => is_array($link) ? $link : null,
             'hours' => Settings::sessionHours(), 'keep' => Settings::keep(),
-            'spaces' => Db::all('SELECT id, name, backup_every, backup_at, backup_failed, (SELECT COUNT(*) FROM gf_backups b WHERE b.workspace_id = w.id) AS n,
+            'spaces' => Db::all('SELECT id, name, backup_every, backup_at, backup_failed, backup_public IS NOT NULL AS locked, (SELECT COUNT(*) FROM gf_backups b WHERE b.workspace_id = w.id) AS n,
                 (SELECT COALESCE(SUM(bytes), 0) FROM gf_backups b WHERE b.workspace_id = w.id) AS bytes,
                 (SELECT COUNT(*) FROM gf_members m WHERE m.workspace_id = w.id) AS people FROM gf_workspaces w ORDER BY name, id'),
             'users' => Db::all('SELECT id, name, email, admin, (SELECT COUNT(*) FROM gf_sessions WHERE user_id = u.id AND ' . Session::LIVE . ') AS sessions FROM gf_users u ORDER BY name, id'),
@@ -178,6 +183,18 @@ final class AdminController
             Session::flash('erro', $e->getMessage());
             App::redirect('administracao.backup', ['id' => $b['id']]);
         }
+    }
+
+    /** Link novo de um convite que não saiu por e-mail. O anterior deixa de valer, e o espaço fica sabendo. */
+    public function inviteLink(): void
+    {
+        $u = self::admin();
+        $i = array_find(InviteController::undelivered(), static fn (array $i): bool => $i['id'] === Request::int('id')) ?? throw HttpError::notFound();
+        $t = Crypto::token();
+        Db::run('UPDATE gf_invites SET token_hash = ? WHERE id = ?', [Crypto::mac($t, 'invite'), $i['id']]);
+        Audit::log('convite.link', $u, $i['workspace_id'], $i['email']);
+        Session::set('admin_link', [$i['email'], App::fullUrl('convite', ['t' => $t])]);
+        App::redirect('administracao');
     }
 
     /** Para aparelho perdido: a pessoa precisa entrar de novo em todos. */

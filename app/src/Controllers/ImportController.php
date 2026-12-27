@@ -57,6 +57,10 @@ final class ImportController
             }
             // O arquivo é lido direto da pasta temporária e nunca é guardado no servidor.
             $data = json_encode(Import::parse((string) file_get_contents($f['tmp_name'])), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+            // A prévia é aberta de novo a cada passo, então precisa caber com folga.
+            if (strlen($data) > 4_000_000) {
+                throw new UserError('A planilha é grande demais para importar.');
+            }
             Db::tx(static function () use ($w, $data): void {
                 Db::run("DELETE FROM gf_imports WHERE workspace_id = ? AND status = 'previa'", [$w['id']]);
                 Db::run("INSERT INTO gf_imports (workspace_id, user_id, status, data, created_at) VALUES (?, ?, 'previa', ?, UTC_TIMESTAMP())", [$w['id'], Session::userId(), $data]);

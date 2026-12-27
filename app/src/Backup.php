@@ -13,7 +13,6 @@ final class Backup
     private const int MAX_FILE = 20_000_000;
     private const int MAX_JSON = 60_000_000;
     private const int MAX_ROWS = 100_000;
-    private const int ROUNDS = 600_000;
 
     /** tabela => [colunas copiadas, colunas que apontam para outra tabela], na ordem em que são recriadas. */
     private const array TABLES = [
@@ -67,10 +66,20 @@ final class Backup
         return $d;
     }
 
+    /** Com senha digitada, cifra com ela. Sem senha, o arquivo fica aberto. */
     public static function make(array $w, #[\SensitiveParameter] string $secret): string
     {
         // A transação garante um retrato único, mesmo com outra pessoa lançando ao mesmo tempo.
-        return self::pack(Db::tx(static fn (): array => self::snapshot($w)), $secret);
+        $body = self::pack(Db::tx(static fn (): array => self::snapshot($w)));
+        return $secret === '' ? $body : self::MAGIC . "cifrado\n" . BackupKey::encrypt(substr($body, strlen(self::MAGIC . "aberto\n")), $secret, self::MAGIC);
+    }
+
+    /** Fecha um backup aberto com a chave do espaço, se ele tiver uma. */
+    public static function lock(string $raw, array $w): string
+    {
+        $open = self::MAGIC . "aberto\n";
+        return ($w['backup_public'] ?? null) === null || !str_starts_with($raw, $open) ? $raw
+            : self::MAGIC . "chave\n" . BackupKey::seal(substr($raw, strlen($open)), $w['backup_public'], $w['backup_private']);
     }
 
     /** Apaga tudo o que é do espaço e devolve antes o último backup, já conferido. Chame dentro de Db::tx. */
@@ -83,7 +92,7 @@ final class Backup
         }
         Db::run('SELECT v.date FROM gf_investment_values v JOIN gf_investments i ON i.id = v.investment_id WHERE i.workspace_id = ? FOR UPDATE', [$w['id']])->fetchAll();
         $data = self::snapshot($w);
-        $raw = self::pack($data, '');
+        $raw = self::pack($data);
         try {
             $same = self::open($raw, '')['tables'] == $data['tables'];
         } catch (UserError $e) {
@@ -98,18 +107,12 @@ final class Backup
         }
         Db::run('DELETE FROM gf_audit WHERE workspace_id = ?', [$w['id']]);
         Db::run('DELETE FROM gf_workspaces WHERE id = ?', [$w['id']]);
-        return $raw;
+        return self::lock($raw, $w);
     }
 
-    private static function pack(array $data, #[\SensitiveParameter] string $secret): string
+    private static function pack(array $data): string
     {
-        $zip = gzencode(json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), 6);
-        if ($secret === '') {
-            return self::MAGIC . "aberto\n$zip";
-        }
-        [$salt, $iv, $tag] = [random_bytes(16), random_bytes(12), ''];
-        $ct = openssl_encrypt($zip, 'aes-256-gcm', hash_pbkdf2('sha256', $secret, $salt, self::ROUNDS, 32, true), OPENSSL_RAW_DATA, $iv, $tag, self::MAGIC);
-        return self::MAGIC . "cifrado\n$salt$iv$tag$ct";
+        return self::MAGIC . "aberto\n" . gzencode(json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), 6);
     }
 
     /** @return array<string,mixed> */
@@ -119,14 +122,15 @@ final class Backup
         if (strlen($raw) > self::MAX_FILE || !str_starts_with($raw, self::MAGIC)) {
             throw $bad;
         }
+        Memory::raise();
         $body = substr($raw, strlen(self::MAGIC));
-        if (str_starts_with($body, "cifrado\n")) {
+        if (preg_match('/^(cifrado|chave)\n/', $body, $m)) {
             if ($secret === '') {
-                throw new UserError('Este backup tem senha. Informe a senha escolhida ao baixar.');
+                throw new UserError('Este backup tem senha. Informe a senha dele.');
             }
-            $b = substr($body, 8);
-            $body = strlen($b) < 45 ? false : openssl_decrypt(substr($b, 44), 'aes-256-gcm', hash_pbkdf2('sha256', $secret, substr($b, 0, 16), self::ROUNDS, 32, true), OPENSSL_RAW_DATA, substr($b, 16, 12), substr($b, 28, 16), self::MAGIC);
-            if ($body === false) {
+            $b = substr($body, strlen($m[0]));
+            $body = $m[1] === 'chave' ? BackupKey::unseal($b, $secret) : BackupKey::decrypt($b, $secret, self::MAGIC);
+            if ($body === null) {
                 throw new UserError('A senha do backup está incorreta ou o arquivo foi alterado.');
             }
         } elseif (str_starts_with($body, "aberto\n")) {
@@ -134,7 +138,12 @@ final class Backup
         } else {
             throw $bad;
         }
-        $json = @gzdecode($body, self::MAX_JSON);
+        $max = min(self::MAX_JSON, intdiv(Memory::free(), 3));
+        $json = @gzdecode($body, $max);
+        // O fim do arquivo diz o tamanho original.
+        if ((is_string($json) && !Memory::fitsJson($json)) || ($json === false && strlen($body) > 18 && unpack('V', $body, strlen($body) - 4)[1] > $max)) {
+            throw new UserError('Este backup é grande demais para a memória da hospedagem.');
+        }
         $d = is_string($json) ? json_decode($json, true, 8) : null;
         if (!is_array($d) || !is_string($d['name'] ?? null) || !in_array($d['kind'] ?? null, ['casa', 'negocio'], true) || !is_array($d['tables'] ?? null) || !is_array($d['people'] ?? null) || !is_array($d['sums'] ?? null)) {
             throw $bad;
@@ -174,17 +183,24 @@ final class Backup
         }
     }
 
-    /** Cria um espaço novo a partir do arquivo. @return int id do espaço */
-    public static function restore(string $raw, #[\SensitiveParameter] string $secret, array $user): int
+    /**
+     * Cria um espaço novo a partir do arquivo. Sem $members, ele é de quem restaura.
+     *
+     * @param array<int,string> $members pessoa => papel
+     * @return int id do espaço
+     */
+    public static function restore(string $raw, #[\SensitiveParameter] string $secret, array $user, array $members = []): int
     {
         $d = self::open($raw, $secret);
         $bad = new UserError('O backup tem dados inválidos, então nada foi restaurado.');
         try {
-            return Db::tx(static function () use ($d, $user, $bad): int {
+            return Db::tx(static function () use ($d, $user, $bad, $members): int {
                 $name = trim((string) preg_replace('/[\p{Cc}\x{202A}-\x{202E}\x{2066}-\x{2069}]+/u', ' ', $d['name']));
                 Db::run('INSERT INTO gf_workspaces (name, kind, created_at) VALUES (?, ?, UTC_TIMESTAMP())', [self::restoredName($name === '' ? t('Espaço') : $name, $user), $d['kind']]);
                 $ws = Db::id();
-                Db::run("INSERT INTO gf_members VALUES (?, ?, 'admin', UTC_TIMESTAMP())", [$ws, $user['id']]);
+                foreach ($members ?: [$user['id'] => 'admin'] as $id => $role) {
+                    Db::run('INSERT INTO gf_members VALUES (?, ?, ?, UTC_TIMESTAMP())', [$ws, $id, $role]);
+                }
                 $map = ['people' => []];
                 foreach ($d['people'] as $old => $email) {
                     // Só reconhece quem já divide algum espaço com quem restaura, para não revelar outros usuários. O administrador do sistema já vê todos.

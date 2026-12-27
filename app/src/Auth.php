@@ -126,6 +126,12 @@ final class Auth
         if ($plain(Request::text('phrase')) !== $plain($phrase)) {
             throw new UserError('Para confirmar, escreva "{frase}" no campo de confirmação.', ['frase' => $phrase]);
         }
+        self::password();
+    }
+
+    /** Confere a senha de quem está conectado, enviada no campo "current". */
+    public static function password(): void
+    {
         $u = self::user();
         RateLimit::hit('confirmar:' . $u['id'], 8, 900);
         if (!Crypto::verifyPassword(Request::raw('current'), $u['password_hash'])) {

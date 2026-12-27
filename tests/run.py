@@ -117,7 +117,9 @@ def t(em):
     return sorted(v)[1]
 a,b=t(A),t('nada@exemplo.test'); ok('tempo igual para conta inexistente',abs(a-b)<0.6*max(a,b) and min(a,b)>.08,(a,b)); unlock()
 c=C();c.csrf('index.php?r=entrar');c.req('POST','index.php?r=entrar.enviar',{'email':A,'password':PW[A],'_csrf':'x'}); ok('formulário forjado é recusado',c.st==403)
-c=C();c.csrf('index.php?r=entrar');old=c.ck['gf_sessao'];c.post('entrar.enviar',{'email':A,'password':PW[A]})
+n0=sql('select count(*) from gf_sessions');c=C();c.csrf('index.php?r=entrar');C().get('index.php?r=esqueci');ok('abrir as telas de entrada não grava sessão no banco',sql('select count(*) from gf_sessions')==n0 and 'gf_sessao' not in c.ck and all(x in c.set[0].lower() for x in('gf_visita','secure','httponly','samesite=lax')),c.set)
+d=C();d.ck={'gf_visita':'a'*43};d.req('POST','index.php?r=entrar.enviar',{'email':A,'password':PW[A],'_csrf':c.csrf()});ok('código do formulário de outra visita não serve',d.st==403)
+old=c.ck.get('gf_sessao');c.post('entrar.enviar',{'email':A,'password':PW[A]})
 ok('primeiro acesso exige ativar o autenticador','svg' in c.t and 'ativar' in c.t,c.t); ok('sessão muda no login',c.ck['gf_sessao']!=old)
 for r in('inicio','seguranca','espaco&id=1'): 
     d=C();d.ck=dict(c.ck);d.req('GET','index.php?r='+r);ok('sem 2ª etapa não entra: '+r,d.st==303 and 'codigo' in d.loc,(d.st,d.loc))
@@ -150,8 +152,9 @@ c=C().req('GET','index.php?r=espaco.remover&id=1&user=1'); ok('ação por link �
 # ---------- convites e permissões
 smtp()
 def invite(cl,wid,em,role):
-    cl.post('espaco.convidar',{'id':wid,'email':em,'role':role},f'index.php?r=espaco&id={wid}'); m=re.search(r'id="link" class="break">([^<]+)',cl.t)
-    return U.parse_qs(U.urlparse(html.unescape(m.group(1))).query)['t'][0] if m else None
+    n_=len(MAIL); who=next(k for k,v in NAME.items() if v in cl.get('index.php?r=seguranca').t); cl.post('espaco.convidar',{'id':wid,'email':em,'role':role,'current':PW[who]},f'index.php?r=espaco&id={wid}')
+    if len(MAIL)>n_: ok('com e-mail, o link do convite não aparece na tela','id="link"' not in cl.t and 'convite&amp;t=' not in cl.t); return re.search(r't=([\w-]{43})',mailtext().replace('=\n','')).group(1)
+    m=re.search(r'id="link" class="break">([^<]+)',cl.t); return U.parse_qs(U.urlparse(html.unescape(m.group(1))).query)['t'][0] if m else None
 def register(tok,em):
     cl=C();cl.post('convite.cadastrar',{'t':tok,'name':NAME[em],'password':PW[em],'password2':PW[em]},'index.php?r=convite&t='+tok);enroll(cl,em);return cl.get()
 tk=invite(ana,1,E,'editor'); ok('convite por e-mail',tk and len(MAIL)==1 and tk in mailtext().replace('=\n',''),MAIL[-1:])
@@ -185,7 +188,7 @@ deny(ana,'última administradora saindo','espaco.remover',{'id':1,'user':uid[A]}
 deny(ana,'última administradora se rebaixando','espaco.papel',{'id':1,'user':uid[A],'role':'leitor'},[303])
 lia.csrf('index.php?r=convite&t='+pend); lia.csrf('index.php?r=seguranca'); lia.post('convite.aceitar',{'t':pend},follow=False); ok('convite de outro e-mail é recusado',lia.st==403)
 # ---------- uso simultâneo
-ana.post('espaco.papel',{'id':1,'user':uid[E],'role':'admin'},'index.php?r=espaco&id=1')
+ana.post('espaco.papel',{'id':1,'user':uid[E],'role':'admin','current':PW[A]},'index.php?r=espaco&id=1')
 ana.get('index.php?r=espaco&id=1');edu.get('index.php?r=espaco&id=1');v=re.search(r'name="version" value="(\d+)"',ana.t).group(1)
 f=[(ana,{'id':1,'version':v,'name':'Casa da Ana','_csrf':ana.csrf()}),(edu,{'id':1,'version':v,'name':'Casa do Edu','_csrf':edu.csrf()})]
 with ThreadPoolExecutor(2) as p: list(p.map(lambda z:z[0].req('POST','index.php?r=espaco.salvar',z[1]),f))
@@ -478,7 +481,7 @@ for cl,who in((edu,'editor'),(lia,'leitor')):
     rep(cl,r='backup'); s1=cl.st; cl.csrf('index.php?r=seguranca'); cl.post('backup.baixar',{'e':1},follow=False); ok(f'{who} não faz backup',(s1,cl.st)==(403,403))
 xav.csrf('index.php?r=seguranca'); xav.post('backup.baixar',{'e':1},follow=False); ok('estranho não faz backup',xav.st==404); st,h,b_=raw(ana,'backup.baixar',{'e':1}); ok('backup exige o token do formulário',st in(400,403,419) and b'GERENCIADOR' not in b_[:40],st)
 # backup e restauração
-SB='pato manco nada bem'; mk=lambda **x:raw(ana,'backup.baixar',{'e':1,'_csrf':ana.csrf('index.php?r=backup&e=1'),**x})
+SB='pato manco nada bem'; mk=lambda **x:raw(ana,'backup.baixar',{'e':1,'current':PW[A],'_csrf':ana.csrf('index.php?r=backup&e=1'),**x})
 st,h,b_=mk(secret='curta',secret2='curta'); ok('backup recusa senha curta',st==303); st,h,ENC=mk(secret=SB,secret2=SB); st2,h,OPEN=mk(); ok('baixa backup com e sem senha',st==st2==200 and ENC.startswith(b'GERENCIADOR') and len(OPEN)>500,(st,st2))
 import gzip
 PL=json.loads(gzip.decompress(OPEN.split(b'\n',1)[1])); ok('backup não leva senhas, segredos nem outros espaços',not any(z in json.dumps(PL,ensure_ascii=False) for z in('password','totp','Venda secreta','Segredo','$2y$')) and b'Mercado' not in ENC)
@@ -585,7 +588,7 @@ with ThreadPoolExecutor(8) as p: list(p.map(lambda _:C().req('GET',CR).st,range(
 time.sleep(1); ok('execuções ao mesmo tempo não repetem o backup',sql(f'select count(*) from gf_backups where id>{n0} and workspace_id=1')=='1')
 sql("update gf_workspaces set backup_at=null,backup_tried_at=null where id=1"); n0=sql('select max(id) from gf_backups'); ana.get('index.php?r=mes&e=1'); time.sleep(1.5); ok('sem agendamento, um acesso faz o backup vencido',ana.st==200 and sql(f'select count(*) from gf_backups where id>{n0} and workspace_id=1')=='1')
 BK='index.php?r=backup&e=1'; ana.get(BK); bid=sql('select max(id) from gf_backups where workspace_id=1'); ok('espaço lista os automáticos','Backups automáticos' in ana.t and ana.t.count('r=backup.guardado')==3 and 'Todo dia' in ana.t)
-b1=ana.post('backup.guardado',{'e':'1','id':bid},BK,follow=False); ok('baixa o automático','attachment' in (b1.h['Content-Disposition'] or '') and b1.t.startswith('GERENCIADOR-FINANCEIRO-BACKUP'))
+b1=ana.post('backup.guardado',{'e':'1','id':bid},BK,follow=False); ok('baixar o automático pede a senha','name="current"' in b1.t and 'GERENCIADOR' not in b1.t); b1=ana.post('backup.guardado',{'e':'1','id':bid,'current':'errada'},BK,follow=False); ok('senha errada não baixa o automático',b1.st==422 and 'GERENCIADOR' not in b1.t); b1=ana.post('backup.guardado',{'e':'1','id':bid,'current':PW[A]},BK,follow=False); ok('baixa o automático','attachment' in (b1.h['Content-Disposition'] or '') and b1.t.startswith('GERENCIADOR-FINANCEIRO-BACKUP'))
 other=sql(f"select max(id) from gf_backups"); ana.csrf(BK); ana.req('POST','index.php?r=backup.guardado',{'e':rw,'id':bid,'_csrf':ana.csrf()}); ok('backup de um espaço não sai por outro',ana.st==404)
 for who,cl in(('editor',edu),('leitor',lia)): cl.get('index.php?r=inicio'); ok(f'{who} não baixa nem restaura automático',{cl.req('POST','index.php?r='+x,{'e':'1','id':bid,'_csrf':tk_}).st for tk_ in[cl.csrf()] for x in('backup.guardado','backup.restaurar')}=={403})
 xav.get('index.php?r=inicio'); ok('quem não é do espaço não alcança o backup',xav.req('POST','index.php?r=backup.guardado',{'e':'1','id':bid,'_csrf':xav.csrf()}).st==404)
@@ -647,6 +650,57 @@ if KIND=='apache':  # o outro ambiente roda como root, que remove qualquer arqui
 XX(); ok('exclui o backup do servidor',not tem() and sh(PHP,'ls',SB+df).returncode!=0 and sql(f'select count(*) from gf_deleted_workspaces where id={did}')=='0' and 'excluído do servidor' in ana.t,c1(ana.t)[:300]); ok('excluir não mexe no espaço restaurado',ws_(vv) and ana.req('GET',DP).st==404 and sql("select count(*) from gf_audit where action='backup.excluido'")=='1'); unlock()
 vz=ana.post('espaco.criar',{'name':'Vazio','kind':'casa'},'index.php'); vi=sql("select id from gf_workspaces where name='Vazio'"); ana.post('administracao.espaco-apagar',{'id':vi,'current':PW[A],'phrase':'Confirmo que quero apagar o  espaço VAZIO'},f'index.php?r=administracao.espaco&id={vi}'); ok('apaga espaço sem lançamentos',not ws_(vi)); unlock()
 ana.get(f'index.php?r=administracao.espaco&id={xw}'); ok('avisa quem fica sem nenhum espaço','Xavier Luz, que fica sem nenhum espaço' in c1(ana.t).replace(' ,',',') or sql(f"select count(*) from gf_members where user_id={uid[X]}")!='1',c1(ana.t)[:600]); ok('painel lista os espaços','Espaços do sistema' in ana.get(AD).t and 'r=administracao.espaco&' in ana.t)
+# ---------- senha em ações sensíveis, convites, senha dos backups, bloqueio de login e memória
+E1='index.php?r=espaco&id=1'; unlock()
+ok('baixar backup exige a senha de acesso',mk(current='')[0]==303 and mk(current='errada')[0]==303); unlock()
+sql(f"update gf_members set role='editor' where workspace_id=1 and user_id={uid[E]}"); papel=lambda:sql(f'select role from gf_members where workspace_id=1 and user_id={uid[E]}')
+ana.post('espaco.papel',{'id':1,'user':uid[E],'role':'admin'},E1); ok('promover a administrador pede a senha',papel()=='editor' and 'name="current"' in ana.t and 'Edu Prado' in ana.t); ana.post('espaco.papel',{'id':1,'user':uid[E],'role':'admin','current':'errada'},E1); ok('senha errada não promove',papel()=='editor' and 'role="alert"' in ana.t)
+ana.post('espaco.papel',{'id':1,'user':uid[E],'role':'admin','current':PW[A]},E1); ok('promove com a senha',papel()=='admin')
+ana.post('espaco.convidar',{'id':1,'email':'adm@exemplo.test','role':'admin'},E1); ok('convidar administrador pede a senha','name="current"' in ana.t and sql("select count(*) from gf_invites where email='adm@exemplo.test'")=='0')
+unlock(); tz=invite(edu,1,'alt@exemplo.test','admin'); ok('convite de administrador vale',C().req('GET','index.php?r=convite&t='+tz).st==200)
+ana.post('espaco.papel',{'id':1,'user':uid[E],'role':'editor'},E1); ok('rebaixar cancela os convites de quem os fez',C().req('GET','index.php?r=convite&t='+tz).st==404 and sql("select count(*) from gf_invites where email='alt@exemplo.test'")=='0')
+sql(f"update gf_members set role='admin' where workspace_id=1 and user_id={uid[E]}"); tz=invite(edu,1,'alt@exemplo.test','admin'); sql(f"update gf_members set role='leitor' where workspace_id=1 and user_id={uid[E]}"); ok('convite só vale enquanto quem convidou administra',C().req('GET','index.php?r=convite&t='+tz).st==404)
+sql(f"update gf_members set role='admin' where workspace_id=1 and user_id={uid[E]}"); ana.post('espaco.remover',{'id':1,'user':uid[E]},E1); ok('remover cancela os convites da pessoa',sql("select count(*) from gf_invites where email='alt@exemplo.test'")=='0'); sql(f"insert into gf_members values (1,{uid[E]},'admin',utc_timestamp())")
+# sem envio de e-mail
+cfg=lambda h_:(sh(PHP,'php','-r',"$f='%sapp/config/config.php';$c=require $f;$c['smtp']['host']='%s';file_put_contents($f,'<?php return '.var_export($c,true).';');"%(ROOT,h_)),time.sleep(5)); cfg('')
+unlock(); edu.post('espaco.convidar',{'id':1,'email':'semlink@exemplo.test','role':'leitor'},E1); ok('sem e-mail, quem convida não vê o link','id="link"' not in edu.t and 'peça o link a quem administra o sistema' in edu.t,c1(edu.t)[:400])
+edu.post('espaco.convidar',{'id':1,'email':X,'role':'leitor'},E1); r1=re.search(r'role="status">([^<]+)',edu.t).group(1); edu.post('espaco.convidar',{'id':1,'email':'outro9@exemplo.test','role':'leitor'},E1); ok('a mensagem não revela se o e-mail já tem conta',r1==re.search(r'role="status">([^<]+)',edu.t).group(1))
+xav.get('index.php?r=inicio'); vid=sql(f"select id from gf_invites where email='{X}' and workspace_id=1"); ok('quem já tem conta vê o convite nos seus espaços','Edu Prado convidou você' in xav.t and 'Aceitar convite' in xav.t)
+lia.csrf('index.php?r=seguranca'); lia.post('convite.aceitar',{'id':vid},follow=False); ok('ninguém aceita convite de outra pessoa pelo número',lia.st==403); xav.post('convite.aceitar',{'id':vid},'index.php?r=inicio'); ok('aceita sem link',sql(f'select role from gf_members where workspace_id=1 and user_id={uid[X]}')=='leitor'); sql(f'delete from gf_members where workspace_id=1 and user_id={uid[X]}')
+pid=sql("select id from gf_invites where email='semlink@exemplo.test'"); edu.csrf('index.php?r=seguranca'); edu.post('administracao.convite',{'id':pid},follow=False); ok('só o administrador do sistema gera o link',edu.st==404)
+ana.post('administracao.convite',{'id':pid},AD); lk=re.search(r'id="link" class="break">([^<]+)',ana.t); tz=U.parse_qs(U.urlparse(html.unescape(lk.group(1))).query)['t'][0]; ok('link gerado abre o cadastro, e o espaço registra',C().req('GET','index.php?r=convite&t='+tz).st==200 and sql("select count(*) from gf_audit where action='convite.link' and workspace_id=1")=='1'); ok('link aparece uma vez só','id="link"' not in ana.get(AD).t)
+cfg(gw); sql('delete from gf_invites')
+# senha dos backups automáticos
+unlock(); SA='mesa torta canta alto'; ana.get(BK); ab=int(sql('select count(*) from gf_backups where workspace_id=1 and locked=0')); SS=lambda **x:ana.post('backup.senha',{'e':1,'secret':SA,'secret2':SA,'current':PW[A],'antigos':'1',**x},BK); tem=lambda:sql('select backup_public is not null from gf_workspaces where id=1')=='1'
+for nome,x in(('curta',dict(secret='curta',secret2='curta')),('diferente na repetição',dict(secret2='outra coisa aqui')),('vazia',dict(secret='',secret2='')),('sem a senha de acesso',dict(current='')),('com a senha de acesso errada',dict(current='x'))): SS(**x); ok('recusa senha de backup '+nome,not tem() and 'role="alert"' in ana.t)
+for who,cl,cd in(('leitor',lia,403),('estranho',xav,404)): cl.csrf('index.php?r=seguranca'); cl.post('backup.senha',{'e':1,'secret':SA,'secret2':SA,'current':PW[L]},follow=False); ok(f'{who} não define a senha dos backups',cl.st==cd and not tem())
+unlock(); vb=sql('select max(id) from gf_backups where workspace_id=1'); va=sql(f'select file from gf_backups where id={vb}'); SS(); ok('define a senha e fecha os já guardados',ab>0 and tem() and 'Senha dos backups automáticos salva' in ana.t and sql('select min(locked) from gf_backups where workspace_id=1')=='1' and va not in files(1) and set(sql('select file from gf_backups where workspace_id=1').split())<=set(files(1)),(c1(ana.t)[:300],files(1)))
+dump=sql('select backup_public,backup_private from gf_workspaces where id=1'); ok('a senha não fica no servidor',SA not in dump and 'PRIVATE KEY' not in dump and sh(PHP,'grep','-rl',SA,ROOT+'app').stdout=='')
+ana.post('administracao.backup-agora',{},AD); nb_=sql('select max(id) from gf_backups where workspace_id=1'); ff_=sql(f'select file from gf_backups where id={nb_}'); hd=subprocess.run(['docker','exec',PHP,'head','-c','46',SB+ff_],capture_output=True).stdout; ok('o backup automático novo sai fechado',b'BACKUP 1 chave' in hd and b'aberto' not in hd,hd)
+for i_,qual in((vb,'antigo'),(nb_,'novo')):
+    unlock(); n0=nws(); R_=lambda **x:ana.post('backup.restaurar',{'e':1,'id':i_,'current':PW[A],'phrase':'restaurar backup',**x},f'index.php?r=restaurar&e=1&id={i_}'); R_(); s0=nws()==n0 and 'Este backup tem senha' in ana.t; R_(secret='errada errada'); s1=nws()==n0 and 'incorreta' in ana.t; R_(secret=SA); ok(f'backup {qual} com senha só abre com ela',s0 and s1 and nws()==n0+1 and fig(ana,MES,1)==fig(ana,MES,sql('select max(id) from gf_workspaces')),(s0,s1,c1(ana.t)[:300]))
+unlock(); cf=raw(ana,'backup.guardado',{'e':1,'id':nb_,'current':PW[A],'_csrf':ana.csrf(BK)})[2]; ok('arquivo baixado com senha restaura',rest(ana,cf,SA)); ok('arquivo com senha alterado é recusado',rest(ana,cf[:-1]+bytes([cf[-1]^1]),SA) is None)
+unlock(); SS(secret='outra senha bem longa',secret2='outra senha bem longa'); n0=nws(); unlock(); i_=nb_; R_(secret=SA); ok('trocar a senha não invalida os backups antigos',nws()==n0+1)
+unlock(); SS(tirar='1'); ok('tira a senha dos próximos',not tem() and sql(f'select locked from gf_backups where id={nb_}')=='1')
+# espaço alheio apagado e restaurado volta para os donos
+unlock(); xav.post('espaco.criar',{'name':'Quitanda','kind':'negocio'},'index.php'); qi=sql("select id from gf_workspaces where name='Quitanda'"); sql(f"insert into gf_members values({qi},{uid[L]},'leitor',utc_timestamp())"); xav.post('backup.senha',{'e':qi,'secret':SA,'secret2':SA,'current':PW[X]},f'index.php?r=backup&e={qi}')
+ana.post('administracao.espaco-apagar',{'id':qi,'current':PW[A],'phrase':'confirmo que quero apagar o espaço Quitanda'},f'index.php?r=administracao.espaco&id={qi}'); di=sql('select max(id) from gf_deleted_workspaces'); RD=lambda **x:ana.post('backup.restaurar',{'e':0,'id':di,'current':PW[A],'phrase':'restaurar backup',**x},f'index.php?r=restaurar&e=0&id={di}')
+n0=nws(); RD(); ok('o último backup usa a senha do espaço',nws()==n0 and 'Este backup tem senha' in ana.t); RD(secret=SA); nq=sql('select max(id) from gf_workspaces'); ok('espaço alheio restaurado volta para os donos, não para o administrador',nws()==n0+1 and sql(f'select group_concat(user_id,role order by user_id) from gf_members where workspace_id={nq}')==f'{uid[L]}leitor,{uid[X]}admin' and ana.req('GET',f'index.php?r=mes&e={nq}').st==404,sql(f'select * from gf_members where workspace_id={nq}'))
+# bloqueio de login: o aparelho conhecido tem limite próprio
+unlock(); fora=lambda n_:sh(PHP,'php','-r',"require '%sapp/vendor/autoload.php';foreach(['login-conta:%s'=>200,'login-ip:%s'=>200] as $k=>$v)Gf\\Db::run('REPLACE INTO gf_rate_limits VALUES(?,?,UTC_TIMESTAMP()+INTERVAL 1 HOUR)',[Gf\\Crypto::mac($k,'rate'),$v]);"%(ROOT,n_,gw)); fora(X)
+novo_=login1(X); ok('aparelho desconhecido respeita o limite geral',novo_.first==429); dv=C(); dv.ck={'gf_aparelho':xav.ck['gf_aparelho']}; login1(X,cl=dv); ok('aparelho conhecido entra mesmo com a conta sob ataque',dv.first==303 and 'r=codigo.enviar' in dv.t,(dv.first,c1(dv.t)[:200]))
+dv=C(); dv.ck={'gf_aparelho':xav.ck['gf_aparelho']}; st=[login1(X,'errada errada',cl=dv).first for _ in range(11)]; ok('aparelho conhecido também tem limite',st==[303]*10+[429],st)
+fora(E); dv=C(); dv.ck={'gf_aparelho':xav.ck['gf_aparelho']}; login1(E,cl=dv); ok('aparelho de uma pessoa não serve para outra',dv.first==429); dv=C(); dv.ck={'gf_aparelho':xav.ck['gf_aparelho'][:-1]+'g'}; fora(X); login1(X,cl=dv); ok('marca de aparelho alterada não vale',dv.first==429); unlock()
+# arquivos que estouram a memória são recusados com aviso
+bomba=lambda t_:OPEN.split(b'\n',1)[0]+b'\n'+gzip.compress(t_)
+for nome,t_ in(('muitas listas vazias',b'{"a":['+b'[],'*18_000_000+b'[]]}'),('listas pequenas',b'{"a":['+b'[1],'*12_000_000+b'[1]]}'),('objetos',b'{"a":['+b'{"b":1},'*6_000_000+b'{}]}')): unlock(); ok('backup com '+nome+' é recusado com aviso',rest(ana,bomba(t_)) is None and ana.first==303 and 'grande demais' in ana.t,(ana.first,c1(ana.t)[:200]))
+def bz(**p_):
+    b_=io.BytesIO(); z_=zipfile.ZipFile(b_,'w',zipfile.ZIP_DEFLATED); [z_.writestr(k.replace('__','/')+'.xml',v) for k,v in p_.items()]; z_.close(); return b_.getvalue()
+def manda(dt_):
+    unlock(); tk_=ana.csrf('index.php?r=importar&e=1'); bd='xxFRxx'; z_=f'--{bd}\r\nContent-Disposition: form-data; name="_csrf"\r\n\r\n{tk_}\r\n--{bd}\r\nContent-Disposition: form-data; name="e"\r\n\r\n1\r\n--{bd}\r\nContent-Disposition: form-data; name="file"; filename="a.xlsx"\r\n\r\n'.encode()+dt_+f'\r\n--{bd}--\r\n'.encode()
+    q=http.client.HTTPConnection('127.0.0.1',PORT,timeout=60);q.request('POST',B+'index.php?r=importar.enviar',z_,{'Host':'exemplo.test','X-Forwarded-Proto':'https','Cookie':'; '.join(f'{k}={v}' for k,v in ana.ck.items()),'Content-Type':'multipart/form-data; boundary='+bd}); s_=q.getresponse().status; ana.get('index.php?r=importar&e=1'); return s_,'grande demais' in ana.t
+ok('planilha com milhões de textos é recusada com aviso',manda(bz(xl__workbook='<workbook/>',xl__sharedStrings='<sst>'+'<si/>'*5_800_000+'</sst>'))==(303,True),c1(ana.t)[:300])
+lg=[l_ for l_ in subprocess.run(['docker','logs',PHP],capture_output=True,text=True).stderr.split('\n') if 'Allowed memory' in l_]; ok('nenhum pedido caiu por falta de memória',not lg,lg[:2]); unlock()
 # ---------- aparência
 unlock(); look=lambda t:(re.search(r'<html[^>]*data-tema="(\w+)"',t).group(1),re.search(r'id="escuro" media="([^"]+)"',t).group(1)); AP='index.php?r=aparencia'
 ok('tema inicial segue o aparelho',look(ana.get(AP).t)==('tinta','(prefers-color-scheme: dark)'),ana.t[:900])

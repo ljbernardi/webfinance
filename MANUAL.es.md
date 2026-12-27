@@ -30,7 +30,7 @@ Necesitas PHP 8.4 o más nuevo, MariaDB 12.3.2 o más nuevo y HTTPS activo en el
 
 **Instalador.** Abre `https://tudominio/financeiro/?idioma=es`, copia la clave que está en `app/storage/chave-instalacao.php` y completa el formulario. Al terminar, el instalador se bloquea. En el primer acceso, activa la aplicación autenticadora y guarda los códigos de recuperación.
 
-**Correo (opcional).** Sin él, la recuperación de contraseña queda desactivada y tú envías los enlaces de invitación. Para configurarlo después de instalar, edita `app/config/config.php` y cambia la parte `'smtp'` por:
+**Correo (opcional).** Sin él, la recuperación de contraseña queda desactivada y el sistema no entrega invitaciones: quien administra el sistema genera el enlace en Administración > Invitaciones sin correo y lo entrega. Para configurarlo después de instalar, edita `app/config/config.php` y cambia la parte `'smtp'` por:
 
 ```php
 'smtp' => ['host' => 'mail.tudominio.com', 'port' => 465, 'security' => 'ssl',
@@ -67,9 +67,11 @@ El sistema necesita internet. Ninguna pantalla y ningún dato financiero quedan 
 
 **Importar planilla.** En el espacio, abre Personas > Importar planilla (solo administradores). El archivo va a una vista previa y no se guarda nada hasta que pulses Importar. En la misma página está "Deshacer importación", que borra todo lo que vino de la planilla, incluso lo que corregiste después.
 
-**Borrar un espacio.** Solo el administrador del sistema puede borrarlo, en Administración > Espacios del sistema. La pantalla muestra quién pierde el acceso y pide tu contraseña y la frase "confirmo que quiero borrar el espacio" seguida del nombre. Los movimientos, el registro de cambios y las copias automáticas de ese espacio desaparecen. Antes, el sistema guarda una última copia en `app/storage/backups` y, si falla, no se borra nada. El administrador del sistema encuentra esa copia en Espacios > "Restaurar una copia de seguridad", y se queda allí hasta que haga clic en "Eliminar". También pide la contraseña y una frase, y no se puede deshacer.
+**Borrar un espacio.** Solo el administrador del sistema puede borrarlo, en Administración > Espacios del sistema. La pantalla muestra quién pierde el acceso y pide tu contraseña y la frase "confirmo que quiero borrar el espacio" seguida del nombre. Los movimientos, el registro de cambios y las copias automáticas de ese espacio desaparecen. Antes, el sistema guarda una última copia en `app/storage/backups` y, si falla, no se borra nada. El administrador del sistema encuentra esa copia en Espacios > "Restaurar una copia de seguridad", y se queda allí hasta que haga clic en "Eliminar". También pide la contraseña y una frase, y no se puede deshacer. Si el espacio se restaura, vuelve a las personas que participaban, con los mismos roles. Los espacios borrados antes de la versión 0.7.6 no tienen esa lista y quedan con quien los restauró.
 
-**Personas.** El lector solo consulta. El editor también agrega y cambia movimientos. El administrador también invita personas, importa planillas y hace copias de seguridad.
+**Personas.** El lector solo consulta. El editor también agrega y cambia movimientos. El administrador también invita personas, importa planillas y hace copias de seguridad. Invitar o ascender a un administrador pide tu contraseña.
+
+**Invitaciones.** El enlace va solo al correo invitado y vale 7 días, mientras quien invitó administre el espacio. Quien ya tiene cuenta también encuentra la invitación en Espacios, sin necesitar el enlace. Si el correo no sale, el administrador del sistema genera el enlace en Administración > Invitaciones sin correo.
 
 **Apariencia e idioma.** Cada persona elige el color, el fondo claro u oscuro y el idioma (portugués, inglés o español). En todos los temas, los ingresos van en azul, los gastos en rojo y las inversiones en turquesa.
 
@@ -100,11 +102,13 @@ La copia se hace en el primer acceso después del plazo. Si nadie entra, no pasa
 2. En cPanel, abre "Cron Jobs" y elige "Once Per Day".
 3. Pega el comando y guarda. Al día siguiente, el panel muestra cuándo se ejecutó.
 
-Los archivos están en `app/storage/backups`, cerrada para la web, y no tienen contraseña. Quien administra el espacio los descarga o restaura en Personas > Hacer copia de seguridad. Están en el mismo hosting del sistema, así que no protegen contra la pérdida de la cuenta: descarga uno de vez en cuando y guárdalo en otro lugar.
+Los archivos están en `app/storage/backups`, cerrada para la web. Quien administra el espacio los descarga o restaura en Personas > Hacer copia de seguridad. Descargar pide tu contraseña de acceso. Están en el mismo hosting del sistema, así que no protegen contra la pérdida de la cuenta: descarga uno de vez en cuando y guárdalo en otro lugar.
 
-**Manual.** En el espacio, abre Personas > Hacer copia de seguridad (solo administradores), elige una contraseña y guarda el archivo fuera del hosting. Cada archivo es de un espacio: si usas varios, descarga uno de cada uno. El sistema avisa cuando pasan 30 días sin ninguna copia, ni automática.
+**Contraseña de las automáticas (opcional).** En Personas > Hacer copia de seguridad, quien administra el espacio define una contraseña para sus copias automáticas. Vale también para la última copia, hecha si el espacio se borra. El sistema no guarda esa contraseña: **si la olvidas, nadie puede abrir las copias hechas con ella**. Anótala en un lugar seguro. Al definirla, eliges si las copias ya guardadas sin contraseña también pasan a tenerla. Cambiar la contraseña vale para las próximas, y cada archivo antiguo sigue abriéndose con la contraseña de su época.
 
-Para restaurar, abre Espacios > "Restaurar una copia de seguridad". La pantalla muestra las copias guardadas en el servidor de los espacios que administras y también acepta un archivo del ordenador. Elige una, escribe tu contraseña de acceso y escribe "restaurar copia" para confirmar. La copia se convierte en un espacio nuevo, con "_restaurado" al final del nombre, y nada de lo que existe cambia. Vuelve a invitar a las otras personas. El archivo también funciona en otra instalación.
+**Manual.** En el espacio, abre Personas > Hacer copia de seguridad (solo administradores), escribe tu contraseña de acceso, elige una contraseña para el archivo (opcional, pero recomendada) y guarda el archivo fuera del hosting. Cada archivo es de un espacio: si usas varios, descarga uno de cada uno. El sistema avisa cuando pasan 30 días sin ninguna copia, ni automática.
+
+Para restaurar, abre Espacios > "Restaurar una copia de seguridad". La pantalla muestra las copias guardadas en el servidor de los espacios que administras y también acepta un archivo del ordenador. Elige una, escribe tu contraseña de acceso y escribe "restaurar copia" para confirmar. Si la copia tiene contraseña, la pantalla también la pide. La copia se convierte en un espacio nuevo, con "_restaurado" al final del nombre, y nada de lo que existe cambia. Vuelve a invitar a las otras personas. El archivo también funciona en otra instalación.
 
 Para guardar todo de una vez, con accesos e historial de cambios, copia la base en cPanel ("Copia de seguridad") junto con el archivo `app/config/config.php`.
 

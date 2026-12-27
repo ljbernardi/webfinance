@@ -26,6 +26,7 @@ final class Xlsx
         if (!extension_loaded('xmlreader') || !function_exists('gzinflate')) {
             throw new UserError('A hospedagem está sem a extensão xmlreader do PHP. Ative no cPanel, em Select PHP Version, para importar planilhas.');
         }
+        Memory::raise();
         if (strlen($raw) > self::MAX_FILE) {
             throw new UserError('A planilha passa de 10 MB.');
         }
@@ -36,6 +37,11 @@ final class Xlsx
         if (isset($this->parts['xl/sharedStrings.xml'])) {
             $this->readStrings();
         }
+    }
+
+    private static function tooBig(): UserError
+    {
+        return new UserError('A planilha é grande demais para importar.');
     }
 
     private static function bad(): UserError
@@ -68,8 +74,9 @@ final class Xlsx
     private function part(string $name): string
     {
         [$method, $packed, $size, $pos] = $this->parts[$name] ?? throw self::bad();
-        if ($size > self::MAX_PART) {
-            throw new UserError('A planilha é grande demais para importar.');
+        $max = min(self::MAX_PART, intdiv(Memory::free(), 3));
+        if ($size > $max) {
+            throw self::tooBig();
         }
         if (substr($this->raw, $pos, 4) !== "PK\3\4" || strlen($this->raw) < $pos + 30) {
             throw self::bad();
@@ -78,7 +85,7 @@ final class Xlsx
         $data = substr($this->raw, $pos + 30 + $h['name'] + $h['extra'], $packed);
         if ($method === 8) {
             // O limite vale para o tamanho real, não para o declarado.
-            $data = @gzinflate($data, self::MAX_PART);
+            $data = @gzinflate($data, $max);
         } elseif ($method !== 0) {
             $data = false;
         }
@@ -98,7 +105,10 @@ final class Xlsx
             if (!$x->XML($this->part($name), null, LIBXML_NONET)) {
                 throw self::bad();
             }
-            while ($x->read()) {
+            for ($n = 1; $x->read(); $n++) {
+                if ($n % 1000 === 0 && Memory::half()) {
+                    throw self::tooBig();
+                }
                 if ($x->nodeType === \XMLReader::DOC_TYPE) {
                     throw self::bad();
                 }
@@ -206,7 +216,7 @@ final class Xlsx
                         return;
                     }
                     if (++$this->cells > self::MAX_CELLS) {
-                        throw new UserError('A planilha é grande demais para importar.');
+                        throw self::tooBig();
                     }
                     $v = match ($type) {
                         's' => $this->strings[(int) $value] ?? '',

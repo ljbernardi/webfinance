@@ -1,4 +1,9 @@
 <h1><?= h('Meus espaços') ?></h1>
+<?php foreach ($invites as $i): ?>
+<form method="post" action="<?= u('convite.aceitar') ?>" class="note"><?= csrf() ?><?= hidden('id', $i['id']) ?>
+<p><?= h('{pessoa} convidou você para o espaço <strong>{espaco}</strong>, como {papel}.', ['pessoa' => e($i['person']), 'espaco' => e($i['workspace']), 'papel' => h(ROLE_NAMES[$i['role']])]) ?></p>
+<button class="btn"><?= h('Aceitar convite') ?></button></form>
+<?php endforeach ?>
 <?php if ($list): ?>
 <ul class="spaces">
 <?php foreach ($list as $w): ?>

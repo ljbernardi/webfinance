@@ -30,7 +30,7 @@ Você precisa de PHP 8.4 ou mais novo, MariaDB 12.3.2 ou mais novo e HTTPS ativo
 
 **Instalador.** Abra `https://seudominio/financeiro/`, copie a chave que está em `app/storage/chave-instalacao.php` e preencha o formulário. Ao terminar, o instalador se bloqueia. No primeiro acesso, ligue o aplicativo autenticador e guarde os códigos de recuperação.
 
-**E-mail (opcional).** Sem ele, a recuperação de senha fica desligada e você mesmo envia os links de convite. Para configurar depois de instalar, edite `app/config/config.php` e troque a parte `'smtp'` por:
+**E-mail (opcional).** Sem ele, a recuperação de senha fica desligada e o sistema não entrega convites: quem administra o sistema gera o link em Administração > Convites sem e-mail e o entrega. Para configurar depois de instalar, edite `app/config/config.php` e troque a parte `'smtp'` por:
 
 ```php
 'smtp' => ['host' => 'mail.seudominio.com', 'port' => 465, 'security' => 'ssl',
@@ -67,9 +67,11 @@ O sistema precisa de internet. Nenhuma tela e nenhum dado financeiro ficam guard
 
 **Importar planilha.** No espaço, abra Pessoas > Importar planilha (só administrador). O arquivo vai para uma prévia e nada é gravado até você clicar em Importar. Na mesma página há "Desfazer importação", que apaga tudo o que veio da planilha, inclusive o que você corrigiu depois.
 
-**Apagar um espaço.** Só o administrador do sistema apaga, em Administração > Espaços do sistema. A tela mostra quem perde o acesso e pede a sua senha e a frase "confirmo que quero apagar o espaço" seguida do nome. Os lançamentos, o registro de alterações e os backups automáticos do espaço somem. Antes, o sistema guarda um último backup em `app/storage/backups` e, se ele falhar, nada é apagado. Esse backup aparece para o administrador do sistema em Espaços > "Restaurar um backup" e fica lá até ele clicar em "Excluir". A exclusão também pede a senha e uma frase, e não tem volta.
+**Apagar um espaço.** Só o administrador do sistema apaga, em Administração > Espaços do sistema. A tela mostra quem perde o acesso e pede a sua senha e a frase "confirmo que quero apagar o espaço" seguida do nome. Os lançamentos, o registro de alterações e os backups automáticos do espaço somem. Antes, o sistema guarda um último backup em `app/storage/backups` e, se ele falhar, nada é apagado. Esse backup aparece para o administrador do sistema em Espaços > "Restaurar um backup" e fica lá até ele clicar em "Excluir". A exclusão também pede a senha e uma frase, e não tem volta. Se o espaço for restaurado, ele volta para as pessoas que participavam, com os mesmos papéis. Os espaços apagados antes da versão 0.7.6 não têm essa lista e ficam com quem restaurou.
 
-**Pessoas.** O leitor só consulta. O editor também lança e altera valores. O administrador também convida pessoas, importa planilhas e faz backup.
+**Pessoas.** O leitor só consulta. O editor também lança e altera valores. O administrador também convida pessoas, importa planilhas e faz backup. Convidar ou promover um administrador pede a sua senha.
+
+**Convites.** O link vai só para o e-mail convidado e vale 7 dias, enquanto quem convidou administrar o espaço. Quem já tem conta também encontra o convite em Espaços, sem precisar do link. Se o e-mail não sair, o administrador do sistema gera o link em Administração > Convites sem e-mail.
 
 **Aparência e idioma.** Cada pessoa escolhe a cor, o fundo claro ou escuro e o idioma (português, inglês ou espanhol). Em todos os temas, receitas ficam em azul, despesas em vermelho e investimentos em turquesa.
 
@@ -100,11 +102,13 @@ O backup é feito no primeiro acesso depois do prazo. Se ninguém entrar, nada a
 2. No cPanel, abra "Cron Jobs" e escolha "Once Per Day".
 3. Cole o comando e salve. No dia seguinte, o painel mostra quando o agendamento rodou.
 
-Os arquivos ficam em `app/storage/backups`, fechada para a web, e não têm senha. Quem administra o espaço baixa ou restaura em Pessoas > Fazer backup. Eles estão na mesma hospedagem do sistema, então não protegem contra a perda da conta: baixe um de vez em quando e guarde em outro lugar.
+Os arquivos ficam em `app/storage/backups`, fechada para a web. Quem administra o espaço baixa ou restaura em Pessoas > Fazer backup. Baixar pede a sua senha de acesso. Eles estão na mesma hospedagem do sistema, então não protegem contra a perda da conta: baixe um de vez em quando e guarde em outro lugar.
 
-**Manual.** No espaço, abra Pessoas > Fazer backup (só administrador), escolha uma senha e guarde o arquivo fora da hospedagem. O arquivo é de um espaço: se você usa vários, baixe um de cada. O sistema lembra quando passam 30 dias sem nenhum backup, nem automático.
+**Senha dos automáticos (opcional).** Em Pessoas > Fazer backup, quem administra o espaço define uma senha para os backups automáticos dele. Ela vale também para o último backup, feito se o espaço for apagado. O sistema não guarda essa senha: **se você esquecer, ninguém consegue abrir os backups feitos com ela**. Anote em um lugar seguro. Ao definir, você escolhe se os backups já guardados sem senha também passam a ter. Trocar a senha vale para os próximos, e cada arquivo antigo continua abrindo com a senha da época dele.
 
-Para restaurar, abra Espaços > "Restaurar um backup". A tela lista os backups guardados no servidor, dos espaços que você administra, e aceita também um arquivo do computador. Escolha um, digite a sua senha de acesso e escreva "restaurar backup" para confirmar. O backup vira um espaço novo, com "_restaurado" no fim do nome, e nada do que existe muda. Convide as outras pessoas de novo. O arquivo funciona também em outra instalação.
+**Manual.** No espaço, abra Pessoas > Fazer backup (só administrador), digite a sua senha de acesso, escolha uma senha para o arquivo (opcional, mas recomendada) e guarde o arquivo fora da hospedagem. O arquivo é de um espaço: se você usa vários, baixe um de cada. O sistema lembra quando passam 30 dias sem nenhum backup, nem automático.
+
+Para restaurar, abra Espaços > "Restaurar um backup". A tela lista os backups guardados no servidor, dos espaços que você administra, e aceita também um arquivo do computador. Escolha um, digite a sua senha de acesso e escreva "restaurar backup" para confirmar. Se o backup tiver senha, a tela pede também a dele. O backup vira um espaço novo, com "_restaurado" no fim do nome, e nada do que existe muda. Convide as outras pessoas de novo. O arquivo funciona também em outra instalação.
 
 Para guardar tudo de uma vez, com logins e registro de alterações, copie o banco pelo cPanel ("Backup") junto com o arquivo `app/config/config.php`.
 
