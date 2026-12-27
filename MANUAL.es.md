@@ -61,6 +61,12 @@ El sistema necesita internet. Ninguna pantalla y ningún dato financiero quedan 
 
 **Transferir entre monedas.** Indica el importe que sale y el que entra, ya convertido por ti. Por ejemplo, salen R$ 1.000,00 y entran BTC 0,002.
 
+**Costo de las criptomonedas.** Para el impuesto de Brasil, indica en reales el costo de lo que entra en las billeteras de cripto, con las comisiones de la compra. Una compra pagada con una cuenta en reales ya usa el importe que salió, y puedes cambiarlo. En compras con otra moneda, cambios por otra cripto o cobros, escribe cuánto valía en reales ese día. El campo puede quedar vacío y completarse después: en Billeteras, haz clic en el costo para ver cada movimiento y lo que falta. El sistema usa el costo medio de cada criptomoneda, reuniendo las billeteras del espacio. Las ventas, los gastos y las comisiones en cripto llevan la parte proporcional; pasar entre billeteras de la misma cripto no cambia nada. No calcula el impuesto sobre la ganancia al vender o cambiar.
+
+**Cotización de las criptomonedas.** En Billeteras, cada billetera de cripto muestra el valor actual en tu moneda. El sistema busca la cotización cuando alguien abre la página y la guardada tiene más de una hora, y muestra su fecha y hora. Si el servicio no responde, sigue valiendo la última. Los precios vienen de Kraken y el tipo de cambio, de Coinbase. El servidor solo pide la lista de precios: no se envía ningún dato tuyo. Seis monedas no tienen tipo de cambio en ese servicio (KPW, SLE, STN, VED, XCG y ZWG), y para ellas el valor aparece en dólares. La cotización no cambia costos ni movimientos.
+
+**Ventas de cripto en el mes.** En Billeteras > Ver ventas por mes, el sistema suma en reales lo que salió por venta, cambio o pago y lo compara con el límite de exención de Brasil, de R$ 35.000,00 por mes. La venta a una cuenta en reales usa el importe que entró, y el cambio usa el costo de la cripto que entró. En las otras salidas, escribe el valor en reales de ese día (cero para una comisión de red). El límite es por persona y no vale para plataformas en el exterior.
+
 **Agregar.** Elige gasto, ingreso o transferencia. El importe acepta sumas, como `70+138,50`. Las compras con tarjeta se pueden dividir en cuotas y entran en el estado de cuenta correcto según el día de cierre. Las fechas futuras quedan pendientes hasta que alguien las marque como pagadas.
 
 **Mes.** Muestra el saldo inicial, las entradas, las salidas y el saldo final (o el previsto, en el mes actual y los siguientes). Una compra con tarjeta cuenta como salida en el mes en que vence el estado de cuenta. Pagar la tarjeta y transferir entre cuentas no son entrada ni salida.
@@ -69,7 +75,7 @@ El sistema necesita internet. Ninguna pantalla y ningún dato financiero quedan 
 
 **Préstamos e inversiones.** El capital no cuenta como entrada ni salida, solo los intereses. En las inversiones, informa el valor actual de vez en cuando para ver el resultado.
 
-**Informes.** Filtra por período, tipo, categoría, cuenta, persona o texto y descarga en CSV o PDF. El resumen para el impuesto de Brasil (IRPF) usa solo los ingresos y gastos en reales, y muestra sin conversión los bienes en otra moneda. Es solo una ayuda: valen los certificados de ingresos y los recibos.
+**Informes.** Filtra por período, tipo, categoría, cuenta, persona o texto y descarga en CSV o PDF. El resumen para el impuesto de Brasil (IRPF) usa solo los ingresos y gastos en reales, muestra sin conversión los bienes en otra moneda y trae las criptomonedas por el costo en reales, con el código del grupo 08. Es solo una ayuda: valen los certificados de ingresos y los recibos.
 
 **Importar planilla.** En el espacio, abre Personas > Importar planilla (solo administradores). El archivo va a una vista previa y no se guarda nada hasta que pulses Importar. En la misma página está "Deshacer importación", que borra todo lo que vino de la planilla, incluso lo que corregiste después.
 

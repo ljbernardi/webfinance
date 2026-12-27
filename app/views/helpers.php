@@ -104,6 +104,27 @@ function currencyNote(string $text = 'Moeda: <strong>{moeda}</strong>. Ela não 
         : '<p class="hint">' . h($text, ['moeda' => e(Gf\Currency::label($mine)), 'link' => u('aparencia')]) . '</p>';
 }
 
+/** Total vendido no mês diante do limite de isenção. @param array{cents:int,missing:int} $x */
+function saleStatus(array $x): string
+{
+    $over = $x['cents'] - Gf\CoinCost::EXEMPT;
+    return ($over > 0 ? '<span class="neg">' . h('Passou do limite em {valor}', ['valor' => money($over, 'BRL')]) . '</span>' : h('Dentro do limite, faltam {valor}', ['valor' => money(-$over, 'BRL')]))
+        . ($x['missing'] ? ' <span class="tag">' . h('sem valor: {n}', ['n' => $x['missing']]) . '</span>' : '');
+}
+
+/** De quando é a cotação, de onde vem e o que falta. @param array<string,mixed> $q de Quotes::of() */
+function quoteNote(array $q, array $coins): string
+{
+    if (!$q['prices']) {
+        return '<p class="note">' . h('Ainda não há cotação. O sistema tenta de novo a cada 10 minutos.') . '</p>';
+    }
+    $lack = array_diff($coins, array_keys($q['prices']));
+    return ($q['old'] ? '<p class="note bad">' . h('Não foi possível atualizar a cotação. Os valores abaixo são da última que chegou.') . '</p>' : '')
+        . '<p class="hint">' . h('Cotação de {data}, atualizada a cada hora. Fontes: Kraken e Coinbase. Só mostra o valor atual, sem mudar custos nem lançamentos.', ['data' => e(when($q['at']))])
+        . ($q['currency'] !== $q['wanted'] ? ' ' . h('Não há câmbio para {moeda}, então os valores estão em dólar.', ['moeda' => e(Gf\Currency::label($q['wanted']))]) : '')
+        . ($lack ? ' ' . h('Sem cotação: {lista}.', ['lista' => e(implode(', ', $lack))]) : '') . '</p>';
+}
+
 /** Dia e mês, com o ano só quando não é o da página. */
 function dayIn(string $date, string $year): string
 {
@@ -191,6 +212,16 @@ const SECTIONS = [
 ];
 const ACCOUNT_KINDS = ['corrente' => 'Conta corrente', 'poupanca' => 'Poupança', 'dinheiro' => 'Dinheiro', 'outra' => 'Outra'];
 const WALLET_KINDS = ['carteira' => 'Física', 'cripto' => 'Criptomoeda'];
+/** Dica do campo de custo, pelo tipo do lançamento que traz criptomoeda. */
+const COST_HINTS = [
+    'receita' => 'Para o IRPF: quanto a criptomoeda valia em reais no dia em que entrou, com as taxas. Pode ficar vazio.',
+    'transferencia' => 'Para o IRPF, com as taxas da compra. Se saíram reais e o campo ficar vazio, vale o que saiu. Em compra com outra moeda ou cripto, informe o valor em reais no dia.',
+];
+/** Dica do valor de venda, pelo tipo do lançamento em que sai criptomoeda. */
+const SALE_HINTS = [
+    'despesa' => 'Para o limite mensal de isenção: quanto valia em reais no dia. Pode ficar vazio. Em taxa de rede, use zero.',
+    'transferencia' => 'Para o limite mensal de isenção. Se entraram reais e o campo ficar vazio, vale o que entrou. Se entrou outra moeda, informe o valor em reais no dia.',
+];
 const INVESTMENT_KINDS = ['renda_fixa' => 'Renda fixa', 'acoes' => 'Ações e fundos imobiliários', 'fundo' => 'Fundo', 'previdencia' => 'Previdência', 'consorcio' => 'Consórcio', 'outro' => 'Outro'];
 const MOVE_NAMES = ['emp_sai' => 'Empréstimo', 'emp_entra' => 'Empréstimo', 'aplicacao' => 'Investimento', 'resgate' => 'Investimento', 'ajuste_sai' => 'Ajuste', 'ajuste_entra' => 'Ajuste'];
 const TYPE_NAMES = ['despesa' => 'Despesa', 'receita' => 'Receita', 'transferencia' => 'Transferência'];
@@ -247,6 +278,8 @@ const ACTION_NAMES = [
     'conta.alterada' => 'Alterou conta',
     'carteira.criada' => 'Criou carteira',
     'carteira.alterada' => 'Alterou carteira',
+    'custo.informado' => 'Informou custo de aquisição',
+    'venda.informada' => 'Informou valor de venda',
     'cartao.criado' => 'Criou cartão',
     'cartao.alterado' => 'Alterou cartão',
     'categoria.criada' => 'Criou categoria',

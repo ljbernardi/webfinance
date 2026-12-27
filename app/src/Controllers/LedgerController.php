@@ -115,7 +115,7 @@ final class LedgerController
     private function typed(): array
     {
         $v = [];
-        foreach (['date', 'description', 'amount', 'amount_to', 'where', 'from', 'to', 'category', 'person', 'invoice', 'parts', 'first', 'amount_is', 'paid', 'scope'] as $k) {
+        foreach (['date', 'description', 'amount', 'amount_to', 'cost', 'sale', 'where', 'from', 'to', 'category', 'person', 'invoice', 'parts', 'first', 'amount_is', 'paid', 'scope'] as $k) {
             $v[$k] = Request::text($k);
         }
         return $v;
@@ -174,6 +174,8 @@ final class LedgerController
         return [
             'date' => $e['date'], 'description' => $e['description'], 'amount' => Money::plain($e['amount_cents'], $e['currency']),
             'amount_to' => $e['to_amount_cents'] === null ? '' : Money::plain($e['to_amount_cents'], $e['to_currency']),
+            'sale' => $e['sale_cents'] === null ? '' : Money::plain($e['sale_cents'], 'BRL'),
+            'cost' => $e['cost_cents'] === null ? '' : Money::plain($e['cost_cents'], 'BRL'),
             'where' => $e['card_id'] !== null ? "k{$e['card_id']}" : "c{$e['account_id']}", 'from' => (string) $e['account_id'], 'to' => (string) $e['to_account_id'],
             'category' => (string) $e['category_id'], 'person' => (string) $e['person_id'], 'paid' => (string) $e['paid'],
             'invoice' => $e['invoice_month'] ? substr($e['invoice_month'], 0, 7) : '', 'scope' => 'uma',
