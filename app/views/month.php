@@ -30,13 +30,20 @@ $part = $f['categoria'] || $f['pessoa']; ['start' => $start, 'end' => $end, 'in'
   <?php else: ?><?php if (($f['conta'] || $more) && $others !== 0): ?><div class="add"><dt><?= h('Transferências, faturas e outros') ?></dt><dd><?= money($others, $cur) ?></dd></div><?php endif ?>
   <div class="main equal"><dt><?= h($past ? 'Saldo no fim do mês' : 'Previsto para o fim do mês') ?></dt><dd class="<?= $end < 0 ? 'neg' : '' ?>"><?= money($end, $cur) ?></dd></div><?php endif ?>
 </dl>
-<?php if (!$past && !$part): ?><p class="hint"><?= h('Saldo de hoje: <strong>{valor}</strong>.', ['valor' => money($today, $cur)]) ?> <?= !$f['conta'] ? h('A previsão inclui o que está pendente e as faturas em aberto.') : h('A previsão inclui o que está pendente nesta conta.') . ($open > 0 ? ' ' . h('As faturas em aberto ({valor}) ficam fora, porque ainda não têm conta de pagamento.', ['valor' => money($open, $cur)]) : '') ?></p><?php endif ?>
+<?php if (!$past && !$part): ?><p class="hint"><?= h('Saldo de hoje: <strong>{valor}</strong>.', ['valor' => money($today, $cur)]) ?> <?= !$f['conta'] ? h('A previsão inclui o que está pendente e as faturas em aberto.') : h('A previsão inclui o que está pendente nesta conta.') . ($open > 0 && !$onVoucher ? ' ' . h('As faturas em aberto ({valor}) ficam fora, porque ainda não têm conta de pagamento.', ['valor' => money($open, $cur)]) : '') ?></p><?php endif ?>
 <?php if ($more): ?>
 <h2><?= h('Outras moedas') ?></h2>
 <div class="scroll"><table class="stack"><thead><tr><th><?= h('Moeda') ?></th><?php if (!$part): ?><th class="num"><?= h('Saldo no início') ?></th><?php endif ?><th class="num"><?= h('Entradas') ?></th><th class="num"><?= h('Saídas') ?></th><?php if (!$part): ?><th class="num"><?= h($past ? 'Saldo no fim do mês' : 'Previsto para o fim do mês') ?></th><?php if (!$past): ?><th class="num"><?= h('Saldo de hoje') ?></th><?php endif; endif ?></tr></thead><tbody>
 <?php foreach ($more as $c => $x): ?><tr><td><?= e(Gf\Currency::label($c)) ?></td><?php if (!$part): ?><td class="num"><?= money($x['start'], $c) ?></td><?php endif ?><td class="num in"><?= money($x['in'], $c) ?></td><td class="num out"><?= money($x['out'], $c) ?></td><?php if (!$part): ?><td class="num<?= $x['end'] < 0 ? ' neg' : '' ?>"><?= money($x['end'], $c) ?></td><?php if (!$past): ?><td class="num<?= $x['today'] < 0 ? ' neg' : '' ?>"><?= money($x['today'], $c) ?></td><?php endif; endif ?></tr>
 <?php endforeach ?></tbody></table></div>
 <p class="hint"><?= h('Valores de moedas diferentes não são somados nem convertidos.') ?></p>
+<?php endif ?>
+<?php if ($vouchers): ?>
+<h2><?= h('Vale-alimentação') ?></h2>
+<div class="scroll"><table class="stack"><thead><tr><th><?= h('Vale') ?></th><?php if (!$part): ?><th class="num"><?= h('Saldo no início') ?></th><?php endif ?><th class="num"><?= h('Depósitos') ?></th><th class="num"><?= h('Compras') ?></th><?php if (!$part): ?><th class="num"><?= h($past ? 'Saldo no fim do mês' : 'Previsto para o fim do mês') ?></th><?php if (!$past): ?><th class="num"><?= h('Saldo de hoje') ?></th><?php endif; endif ?></tr></thead><tbody>
+<?php foreach ($vouchers as $x): $c = $x['currency']; ?><tr><td><a href="<?= u('mes', ['e' => $w['id'], 'mes' => substr($m, 0, 7), 'conta' => $x['id']]) ?>"><?= e($x['name']) ?></a></td><?php if (!$part): ?><td class="num"><?= money($x['start'], $c) ?></td><?php endif ?><td class="num in"><?= money($x['in'], $c) ?></td><td class="num out"><?= money($x['out'], $c) ?></td><?php if (!$part): ?><td class="num<?= $x['end'] < 0 ? ' neg' : '' ?>"><?= money($x['end'], $c) ?></td><?php if (!$past): ?><td class="num<?= $x['today'] < 0 ? ' neg' : '' ?>"><?= money($x['today'], $c) ?></td><?php endif; endif ?></tr>
+<?php endforeach ?></tbody></table></div>
+<p class="hint"><?= h('O vale só paga alimentação, então o saldo, os depósitos e as compras dele não entram nos totais acima.') ?></p>
 <?php endif ?>
 
 <?php if ($oldBackup): ?><p class="note ok"><?= h('Faz mais de 30 dias que este espaço não tem backup.') ?> <a href="<?= u('backup', ['e' => $w['id']]) ?>"><?= h('Fazer backup agora') ?></a></p><?php endif ?>
@@ -50,9 +57,9 @@ $part = $f['categoria'] || $f['pessoa']; ['start' => $start, 'end' => $end, 'in'
 
 
 <div class="cols">
-<?php if ($accounts): ?>
+<?php if ($own = array_filter($accounts, static fn (array $a): bool => !Gf\Voucher::is($a))): ?>
 <div><h2><?= h('Saldo de hoje por conta') ?></h2>
-<div class="scroll"><table><tbody><?php foreach ($accounts as $a): if (!$a['archived']): ?><tr><td><?= e($a['name']) ?></td><td class="num<?= ($balances[$a['id']] ?? 0) < 0 ? ' neg' : '' ?>"><?= money($balances[$a['id']] ?? 0, $a['currency']) ?></td></tr><?php endif; endforeach ?></tbody></table></div></div>
+<div class="scroll"><table><tbody><?php foreach ($own as $a): if (!$a['archived']): ?><tr><td><?= e($a['name']) ?></td><td class="num<?= ($balances[$a['id']] ?? 0) < 0 ? ' neg' : '' ?>"><?= money($balances[$a['id']] ?? 0, $a['currency']) ?></td></tr><?php endif; endforeach ?></tbody></table></div></div>
 <?php endif ?>
 <?php if ($invoices): ?>
 <div><h2><?= h('Faturas que vencem no mês') ?></h2>

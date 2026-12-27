@@ -19,7 +19,7 @@ final class Report
     {
         $due = 'LEAST(LAST_DAY(e.invoice_month), e.invoice_month + INTERVAL k.due_day - 1 DAY)';
         $sql = "SELECT e.id, e.type, e.date, e.description, e.part, e.parts, e.recurring_id, e.loan_id, e.category_id, e.paid,
-                a.name AS account, k.name AS card, COALESCE(a.currency, k.currency) AS currency, c.name AS category, c.std AS category_std, p.name AS person,
+                a.name AS account, k.name AS card, COALESCE(a.currency, k.currency) AS currency, COALESCE(a.kind = 'vale', 0) AS voucher, c.name AS category, c.std AS category_std, p.name AS person,
                 " . ($f['cartao'] === 'compra' ? 'e.date' : "IF(e.card_id IS NULL, e.date, $due)") . " AS day,
                 IF(e.type = 'emp_entra' OR (e.type = 'receita' AND e.card_id IS NULL), 'receita', 'despesa') AS kind,
                 CASE WHEN e.loan_id IS NOT NULL THEN e.interest_cents WHEN e.type = 'receita' AND e.card_id IS NOT NULL THEN -e.amount_cents ELSE e.amount_cents END AS cents
@@ -70,7 +70,9 @@ final class Report
         $sum = "CAST(COALESCE(SUM(IF(kind = 'receita', cents, 0)), 0) AS SIGNED) AS inflow, CAST(COALESCE(SUM(IF(kind = 'despesa', cents, 0)), 0) AS SIGNED) AS outflow, COUNT(*) AS n";
         $out = [
             'totals' => Db::one("SELECT $sum, CAST(COALESCE(SUM(IF(paid = 0 AND kind = 'receita', cents, 0)), 0) AS SIGNED) AS pending_in,
-                CAST(COALESCE(SUM(IF(paid = 0 AND kind = 'despesa', cents, 0)), 0) AS SIGNED) AS pending_out FROM $from", $args),
+                CAST(COALESCE(SUM(IF(paid = 0 AND kind = 'despesa', cents, 0)), 0) AS SIGNED) AS pending_out,
+                CAST(COALESCE(SUM(IF(voucher AND kind = 'receita', cents, 0)), 0) AS SIGNED) AS voucher_in,
+                CAST(COALESCE(SUM(IF(voucher AND kind = 'despesa', cents, 0)), 0) AS SIGNED) AS voucher_out FROM $from", $args),
             'categories' => Db::all("SELECT kind, category_id, category, category_std, CAST(SUM(cents) AS SIGNED) AS cents, COUNT(*) AS n
                 FROM $from GROUP BY kind, category_id, category, category_std ORDER BY kind, cents DESC, category", $args),
             'places' => Db::all("SELECT COALESCE(account, card) AS name, account IS NULL AS is_card, $sum FROM $from GROUP BY is_card, name ORDER BY is_card, name", $args),

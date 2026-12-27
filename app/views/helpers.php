@@ -155,7 +155,7 @@ function where(array $accounts, array $cards, string $current, string $empty = '
 {
     $o = '<option value="">' . e(t($empty)) . '</option>';
     $wallet = static fn (array $a): bool => in_array($a['kind'], Gf\Ledger::WALLETS, true);
-    foreach (['Contas' => ['c', array_filter($accounts, static fn (array $a): bool => !$wallet($a))], 'Carteiras' => ['c', array_filter($accounts, $wallet)], 'Cartões' => ['k', $cards]] as $label => [$p, $list]) {
+    foreach (['Contas' => ['c', array_filter($accounts, static fn (array $a): bool => !$wallet($a) && !Gf\Voucher::is($a))], 'Carteiras' => ['c', array_filter($accounts, $wallet)], 'Vale-alimentação' => ['c', array_filter($accounts, Gf\Voucher::is(...))], 'Cartões' => ['k', $cards]] as $label => [$p, $list]) {
         if ($list) {
             $o .= "<optgroup label=\"" . e(t($label)) . '">';
             foreach ($list as $i) {
@@ -282,6 +282,8 @@ const ACTION_NAMES = [
     'venda.informada' => 'Informou valor de venda',
     'cartao.criado' => 'Criou cartão',
     'cartao.alterado' => 'Alterou cartão',
+    'vale.criado' => 'Criou vale-alimentação',
+    'vale.alterado' => 'Alterou vale-alimentação',
     'categoria.criada' => 'Criou categoria',
     'categoria.alterada' => 'Alterou categoria',
     'cadastro.arquivado' => 'Arquivou',

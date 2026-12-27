@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Backup, Currency, Db, HttpError, Ledger, Money, Month, RateLimit, Request, Session, UserError, View, Workspaces};
+use Gf\{App, Backup, Currency, Db, HttpError, Ledger, Money, Month, RateLimit, Request, Session, UserError, View, Voucher, Workspaces};
 
 final class LedgerController
 {
@@ -48,16 +48,25 @@ final class LedgerController
         $of = array_column($accounts, 'currency', 'id');
         $list = isset($of[$f['conta']]) ? [$of[$f['conta']]] : Currency::inSpace($w['id']);
         // Cada moeda tem os próprios totais. Com uma conta escolhida, os saldos são só dela.
-        $sum = static function (string $until, bool $paid) use ($w, $f, $of): array {
+        // O vale-alimentação só paga comida, então fica fora do total e aparece em uma tabela própria.
+        $vouchers = array_column(array_filter($accounts, Voucher::is(...)), null, 'id');
+        $sum = static function (array $balances) use ($f, $of, $vouchers): array {
             $out = [];
-            foreach (Ledger::balances($w['id'], $until, $paid) as $id => $v) {
-                if (!$f['conta'] || $id === $f['conta']) {
+            foreach ($balances as $id => $v) {
+                if ($f['conta'] ? $id === $f['conta'] : !isset($vouchers[$id])) {
                     $out[$of[$id]] = ($out[$of[$id]] ?? 0) + $v;
                 }
             }
             return $out;
         };
-        [$start, $end, $today] = [$sum(Month::last(Month::add($m, -1)), $m <= $now), $sum(Month::last($m), $m < $now), $sum(Month::today(), true)];
+        $by = [Ledger::balances($w['id'], Month::last(Month::add($m, -1)), $m <= $now), Ledger::balances($w['id'], Month::last($m), $m < $now), Ledger::balances($w['id'], Month::today(), true)];
+        [$start, $end, $today] = array_map($sum, $by);
+        foreach ($f['conta'] ? [] : $vouchers as $id => $a) {
+            $x = (Ledger::totals($w['id'], $m, $id, $f['categoria'], $f['pessoa'])[$a['currency']] ?? ['in' => 0, 'out' => 0]) + ['start' => $by[0][$id] ?? 0, 'end' => $by[1][$id] ?? 0, 'today' => $by[2][$id] ?? 0];
+            if (!$a['archived'] || array_filter($x)) {
+                $vales[] = $x + $a;
+            }
+        }
         $totals = Ledger::totals($w['id'], $m, $f['conta'], $f['categoria'], $f['pessoa']);
         $figures = [];
         foreach ($list as $c) {
@@ -77,8 +86,8 @@ final class LedgerController
         View::show('month', $w['name'], [
             'w' => $w, 'tab' => 'mes', 'm' => $m, 'canEdit' => $w['role'] !== 'leitor',
             'cur' => $main, 'sum' => $figures[$main], 'past' => $m < $now,
-            'more' => array_filter($figures, static fn (array $x, string $c): bool => $c !== $main && (array_filter($x) || in_array($c, $of, true)), ARRAY_FILTER_USE_BOTH),
-            'balances' => Ledger::balances($w['id'], Month::today(), true),
+            'more' => array_filter($figures, static fn (array $x, string $c): bool => $c !== $main && (array_filter($x) || in_array($c, array_diff_key($of, $vouchers), true)), ARRAY_FILTER_USE_BOTH),
+            'balances' => $by[2], 'vouchers' => $vales ?? [], 'onVoucher' => isset($vouchers[$f['conta']]),
             'invoices' => array_filter($all, static fn (array $i): bool => $i['month'] === $m),
             'lateInvoices' => $m === $now ? array_filter($all, static fn (array $i): bool => $i['month'] < $m && $i['open'] > 0) : [],
             'late' => $m === $now ? Ledger::overdue($w['id']) : [],
@@ -103,7 +112,7 @@ final class LedgerController
         $old = $x['old'] ?? null;
         View::show('entry', t($old ? 'Editar lançamento' : 'Novo lançamento'), $x + [
             'w' => $w, 'tab' => 'mes', 'type' => $type, 'v' => $v, 'old' => null, 'error' => null, 'conflict' => null,
-            'accounts' => array_values(array_filter(Ledger::items('conta', $w['id']), static fn (array $i): bool => !$i['archived'] || ($old && in_array($i['id'], [$old['account_id'], $old['to_account_id']], true)))),
+            'accounts' => array_values(array_filter(Ledger::items('conta', $w['id']), static fn (array $i): bool => ($type !== 'transferencia' || !Voucher::is($i)) && (!$i['archived'] || $old && in_array($i['id'], [$old['account_id'], $old['to_account_id']], true)))),
             'cards' => $keep(Ledger::items('cartao', $w['id']), $old['card_id'] ?? null),
             'categories' => array_values(array_filter($keep(Ledger::items('categoria', $w['id']), $old['category_id'] ?? null), static fn (array $c): bool => $c['type'] === $type)),
             'people' => $this->people($w['id']),

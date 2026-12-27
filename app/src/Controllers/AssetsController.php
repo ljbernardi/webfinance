@@ -34,7 +34,7 @@ final class AssetsController
     public function loans(): void
     {
         $w = $this->space('leitor');
-        View::show('emprestimos', t('Empréstimos'), ['w' => $w, 'canEdit' => $w['role'] !== 'leitor', 'list' => Assets::loans($w['id']), 'accounts' => Ledger::items('conta', $w['id'], false)]);
+        View::show('emprestimos', t('Empréstimos'), ['w' => $w, 'canEdit' => $w['role'] !== 'leitor', 'list' => Assets::loans($w['id']), 'accounts' => Ledger::accountsIn($w['id'])]);
     }
 
     public function loan(): void

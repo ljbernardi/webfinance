@@ -69,6 +69,8 @@ El sistema necesita internet. Ninguna pantalla y ningún dato financiero quedan 
 
 **Agregar.** Elige gasto, ingreso o transferencia. El importe acepta sumas, como `70+138,50`. Las compras con tarjeta se pueden dividir en cuotas y entran en el estado de cuenta correcto según el día de cierre. Las fechas futuras quedan pendientes hasta que alguien las marque como pagadas.
 
+**Vale de alimentación.** En Tarjetas, elige "Vale de alimentación", indica el importe mensual y el día del depósito y, si la tarjeta ya tiene saldo, el saldo inicial. El depósito entra solo en el saldo cada mes (el último día, si el mes es más corto), sin necesidad de Cron. Para descontar una compra, registra un gasto y elige el vale: sale del saldo el día de la compra, sin estado de cuenta. Lo que sobra pasa al mes siguiente. Al cambiar el importe o el día, los depósitos ya recibidos quedan como están. Si un depósito llega diferente, corrige solo ese en la pantalla del mes. El vale no hace transferencias ni paga tarjetas, y en la pantalla del mes tiene una tabla propia, fuera de los totales. Los informes lo incluyen, con un aviso de cuánto es. En el resumen del impuesto de Brasil (IRPF) los depósitos no cuentan como ingreso. Para archivarlo, el saldo debe estar en cero, y los depósitos se detienen.
+
 **Mes.** Muestra el saldo inicial, las entradas, las salidas y el saldo final (o el previsto, en el mes actual y los siguientes). Una compra con tarjeta cuenta como salida en el mes en que vence el estado de cuenta. Pagar la tarjeta y transferir entre cuentas no son entrada ni salida.
 
 **Fijos.** Se repiten todos los meses. Al cambiar el importe o el vencimiento, el cambio vale desde la fecha informada y no toca lo ya pagado ni lo editado a mano.

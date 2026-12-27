@@ -6,6 +6,7 @@
 <form method="get" action="index.php" class="filters"><?= hidden('r', 'irpf') ?><?= hidden('e', $w['id']) ?><?= select('ano', 'Ano', array_combine($years, $years), (string) $y) ?><button class="btn alt"><?= h('Ver ano') ?></button><a class="btn alt" href="<?= u('irpf.pdf', ['e' => $w['id'], 'ano' => $y]) ?>"><?= h('Baixar PDF') ?></a></form>
 <p class="hint"><?= h('Só entra o que foi marcado como pago ou recebido. Compras no cartão contam no vencimento da fatura.') ?></p>
 <?php if ($foreign): ?><p class="note"><?= h('Receitas e gastos em outras moedas não entram aqui, e os bens e as dívidas nelas aparecem sem conversão. Converta para reais pela regra da Receita Federal. As criptomoedas têm uma tabela própria, com o custo em reais.') ?></p><?php endif ?>
+<?php if ($voucher): ?><p class="note"><?= h(Gf\Tax::VOUCHER, ['valor' => money($voucher, 'BRL')]) ?></p><?php endif ?>
 
 <h2><?= h('Recebido por mês') ?></h2>
 <?php if ($income): ?><div class="scroll"><table class="stack"><thead><tr><th><?= h('Mês') ?></th><?php foreach ($cats as $c): ?><th class="num"><?= e($c) ?></th><?php endforeach ?><th class="num"><?= h('Total') ?></th></tr></thead><tbody>

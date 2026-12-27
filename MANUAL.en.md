@@ -69,6 +69,8 @@ The system needs an internet connection. No screen and no financial data is stor
 
 **Add.** Choose expense, income or transfer. The amount accepts sums, like `70+138.50`. Card purchases can be split into installments and go to the right statement based on the closing day. Future dates stay pending until someone marks them as paid.
 
+**Meal allowance.** Under Cards, choose "Meal allowance", enter the monthly amount and the deposit day and, if the card already has money on it, the opening balance. The deposit is added to the balance by itself every month (on the last day, in shorter months), with no need for Cron. To take off a purchase, add an expense and choose the allowance: it leaves the balance on the day of the purchase, with no statement. Whatever is left carries over to the next month. When you change the amount or the day, deposits already received stay as they are. If one deposit comes in different, correct just that one on the month page. The allowance can't make transfers or pay statements, and on the month page it has its own table, outside the totals. Reports include it, with a note saying how much. In the Brazilian income tax summary, the deposits do not count as income. To archive it, the balance must be zero, and the deposits stop.
+
 **Month.** Shows the opening balance, money in, money out and the closing balance (or the expected one, for the current and future months). A card purchase counts as money out in the month the statement is due. Paying a statement and transferring between accounts are neither money in nor money out.
 
 **Recurring.** These repeat every month. When you change the amount or the due day, the change applies from the date you enter and doesn't touch what was already paid or edited by hand.
