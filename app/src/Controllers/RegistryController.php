@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Audit, Auth, Categories, Currency, Db, HttpError, Ledger, Money, Month, RateLimit, Request, Session, UserError, View, Workspaces};
+use Gf\{App, Audit, Auth, Categories, CoinCost, Currency, Db, HttpError, Ledger, Money, Month, RateLimit, Request, Session, UserError, View, Workspaces};
 
 /** Contas, carteiras, cartões, contas fixas e categorias. */
 final class RegistryController
@@ -63,9 +63,58 @@ final class RegistryController
         if ($id && !$of(Ledger::item('conta', $w['id'], $id))) {
             throw HttpError::notFound();
         }
+        $costs = [];
+        foreach ($wallets ? CoinCost::inSpace($w['id']) : [] as $c) {
+            $h = CoinCost::history($w['id'], $c, Month::today());
+            foreach ($h['held'] as $k => $x) {
+                $costs[$k] = ['cents' => $x['cost'], 'missing' => $h['missing'] > 0 && $x['qty'] > 0];
+            }
+        }
         $this->page('conta', $wallets ? 'carteiras' : 'contas', t($wallets ? 'Carteiras' : 'Contas'), [
-            'balances' => Ledger::balances($w['id'], Month::today(), true), 'list' => array_values(array_filter(Ledger::items('conta', $w['id']), $of)),
+            'costs' => $costs, 'balances' => Ledger::balances($w['id'], Month::today(), true), 'list' => array_values(array_filter(Ledger::items('conta', $w['id']), $of)),
         ]);
+    }
+
+    /** Custo de aquisição de uma criptomoeda: a situação de hoje e cada movimento. */
+    public function crypto(): void
+    {
+        $w = $this->space('leitor');
+        $coins = CoinCost::inSpace($w['id']);
+        $cur = Request::query('moeda');
+        if (!in_array($cur, $coins, true)) {
+            throw HttpError::notFound();
+        }
+        $id = $w['role'] !== 'leitor' ? Request::int('custo') : 0;
+        $form = $id ? Ledger::entry($w['id'], $id) : null;
+        if ($form && !CoinCost::accepts($form)) {
+            throw HttpError::notFound();
+        }
+        $names = [];
+        foreach (Ledger::items('conta', $w['id']) as $a) {
+            $names['c' . $a['id']] = $a['name'];
+        }
+        foreach (Ledger::items('emprestimo', $w['id']) as $l) {
+            $names['l' . $l['id']] = t('Empréstimo para {nome}', ['nome' => $l['name']]);
+        }
+        View::show('cripto', t('Custo de {cripto}', ['cripto' => Currency::label($cur)]), [
+            'w' => $w, 'tab' => 'carteiras', 'canEdit' => $w['role'] !== 'leitor', 'coins' => $coins, 'all' => count($coins), 'cur' => $cur,
+            'h' => CoinCost::history($w['id'], $cur, Month::today()), 'names' => $names, 'form' => $form,
+        ]);
+    }
+
+    public function saveCost(): void
+    {
+        $w = $this->space('editor');
+        $e = Ledger::entry($w['id'], Request::int('id'));
+        $q = ['e' => $w['id'], 'moeda' => $e['to_currency'] ?? $e['currency']];
+        try {
+            CoinCost::setCost($w['id'], $e, Request::int('version'));
+            Session::flash('ok', t('Custo salvo.'));
+        } catch (UserError $x) {
+            Session::flash('erro', $x->getMessage());
+            $q['custo'] = $e['id'];
+        }
+        App::redirect('cripto', $q);
     }
 
     /** Tipo e moeda de uma carteira nova. @return array{kind:string,currency:string} */
@@ -101,6 +150,7 @@ final class RegistryController
             $kind = $wallet ? ($old ? ['kind' => $old['kind'], 'currency' => $old['currency']] : self::newWallet())
                 : ['kind' => Request::text('kind'), 'currency' => $old['currency'] ?? Currency::needed()];
             $d = ['name' => Request::name('name', 'o nome', 60), ...$kind, 'opening_cents' => Money::parse(Request::text('opening') ?: '0', $kind['currency'], true, true), 'opening_date' => Month::date(Request::text('opening_date'))];
+            $d['opening_cost_cents'] = $d['kind'] === 'cripto' && $wallet ? CoinCost::read('opening_cost') : null;
             if (!$wallet && !in_array($d['kind'], ['corrente', 'poupanca', 'dinheiro', 'outra'], true)) {
                 throw new UserError('Escolha o tipo da conta.');
             }
@@ -109,7 +159,8 @@ final class RegistryController
                     throw new UserError('Já há lançamentos antes desta data. Escolha uma data de início anterior a eles.');
                 }
                 Ledger::saveItem('conta', $w['id'], $id, Request::int('version'), $d);
-                Audit::log(($wallet ? 'carteira.' : 'conta.') . ($id ? 'alterada' : 'criada'), Auth::user(), $w['id'], t('{nome}, saldo inicial {valor}', ['nome' => $d['name'], 'valor' => Money::format($d['opening_cents'], $d['currency'])]));
+                Audit::log(($wallet ? 'carteira.' : 'conta.') . ($id ? 'alterada' : 'criada'), Auth::user(), $w['id'], t('{nome}, saldo inicial {valor}', ['nome' => $d['name'], 'valor' => Money::format($d['opening_cents'], $d['currency'])])
+                    . ($d['opening_cost_cents'] === null ? '' : ', ' . t('custo de {valor}', ['valor' => Money::format($d['opening_cost_cents'], 'BRL')])));
             });
         }, $w['id'], $wallet ? 'carteiras' : 'contas', t($wallet ? 'Carteira salva.' : 'Conta salva.'));
     }

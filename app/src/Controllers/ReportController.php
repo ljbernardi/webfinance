@@ -172,7 +172,7 @@ final class ReportController
         $pdf = new Pdf(t('Resumo de {ano} para o IRPF', ['ano' => $y]), $w['name']);
         $pdf->paragraph(t('Apoio para preencher a declaração. Valem os informes de rendimentos e os recibos: o salário lançado aqui costuma ser o líquido, e só entra o que foi marcado como pago ou recebido.'));
         if ($t['foreign']) {
-            $pdf->paragraph(t('Receitas e gastos em outras moedas não entram aqui, e os bens e as dívidas nelas aparecem sem conversão. Converta para reais pela regra da Receita Federal.'));
+            $pdf->paragraph(t('Receitas e gastos em outras moedas não entram aqui, e os bens e as dívidas nelas aparecem sem conversão. Converta para reais pela regra da Receita Federal. As criptomoedas têm uma tabela própria, com o custo em reais.'));
         }
         $lines = static fn (array $l): array => [...array_map(static fn (array $x): array => [$x['category'], $x['name'], (string) $x['n'], $m($x['cents'])], $l), [t('Total'), '', '', $m(array_sum(array_column($l, 'cents')))]];
         $pdf->title('Recebido por mês');
@@ -186,6 +186,22 @@ final class ReportController
                 $pdf->title($label);
                 $pdf->table(['Tipo' => 25, 'Nome' => 52, t('Em {data}', ['data' => Lang::date($y - 1 . '-12-31')]) => -32, t('Em {data}', ['data' => Lang::date("$y-12-31")]) => -32, 'Observação' => 41], array_map(static fn (array $x): array => [$x['group'], $x['name'], $m($x['before'], $x['currency']), $m($x['now'], $x['currency']), $x['note']], $l));
             }
+        }
+        if ($t['crypto']) {
+            $pdf->title('Criptomoedas');
+            if ($t['missing']) {
+                $pdf->paragraph(t('Entradas sem custo informado: {n}. Elas contam como zero, então o custo está menor que o real.', ['n' => $t['missing']]));
+            }
+            $rows = [];
+            foreach ($t['crypto'] as $c => $x) {
+                foreach ($x['rows'] as $id => $r) {
+                    $rows[] = [$x['code'], $t['names'][$id], $m($r['now']['qty'], $c), $m($r['before']['cost']), $m($r['now']['cost'])];
+                }
+                $rows[] = [$x['code'], t('Total de {cripto}', ['cripto' => Currency::label($c)]), $m(array_sum(array_map(static fn (array $r): int => $r['now']['qty'], $x['rows'])), $c), $m($x['before']), $m($x['now'])];
+            }
+            $day = static fn (int $year): string => t('Custo em {data}', ['data' => Lang::date("$year-12-31")]);
+            $pdf->table(['Código' => 16, 'Carteira' => 58, 'Quantidade' => -40, $day($y - 1) => -34, $day($y) => -34], $rows);
+            $pdf->paragraph(t('Os códigos são do grupo 08 da ficha Bens e Direitos, e o valor é o custo de aquisição, não a cotação. Pela regra de 2026, declara-se a criptomoeda com custo de R$ 5.000,00 ou mais. Confira a regra do ano da declaração.'));
         }
         Download::send("irpf-$y.pdf", 'application/pdf', $pdf->Output('S'));
     }

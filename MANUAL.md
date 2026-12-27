@@ -61,6 +61,8 @@ O sistema precisa de internet. Nenhuma tela e nenhum dado financeiro ficam guard
 
 **Transferir entre moedas.** Informe o valor que sai e o valor que entra, já convertido por você. Exemplo: saem R$ 1.000,00 e entram BTC 0,002.
 
+**Custo das criptomoedas.** Para o IRPF, informe em reais o custo do que entra nas carteiras de cripto, com as taxas da compra. Compra paga com uma conta em reais já usa o valor que saiu, e dá para trocar. Em compra com outra moeda, em troca por outra cripto ou em recebimento, digite quanto valia em reais no dia. O campo pode ficar vazio e ser preenchido depois: em Carteiras, clique no custo para ver cada movimento e o que falta. O sistema usa o custo médio de cada criptomoeda, juntando as carteiras do espaço. Venda, gasto e taxa em cripto levam a parte proporcional; passar entre carteiras da mesma cripto não muda nada. Ele não apura o imposto sobre ganho na venda ou na troca.
+
 **Lançar.** Escolha despesa, receita ou transferência. O valor aceita somas, como `70+138,50`. Compras no cartão podem ser parceladas e entram na fatura certa pelo dia de fechamento. Datas futuras ficam pendentes até alguém marcar como pagas.
 
 **Mês.** Mostra o saldo no início, as entradas, as saídas e o saldo no fim (ou o previsto, no mês atual e nos próximos). Compra no cartão conta como saída no mês em que a fatura vence. Pagar a fatura e transferir entre contas não são entrada nem saída.
@@ -69,7 +71,7 @@ O sistema precisa de internet. Nenhuma tela e nenhum dado financeiro ficam guard
 
 **Empréstimos e investimentos.** O valor principal não conta como entrada nem saída, só os juros contam. Nos investimentos, informe o valor atual de vez em quando para ver o resultado.
 
-**Relatórios.** Filtre por período, tipo, categoria, conta, pessoa ou texto e baixe em CSV ou PDF. O resumo para o IRPF usa só as receitas e os gastos em reais, e mostra sem conversão os bens em outra moeda. Ele é um apoio: valem os informes de rendimentos e os recibos.
+**Relatórios.** Filtre por período, tipo, categoria, conta, pessoa ou texto e baixe em CSV ou PDF. O resumo para o IRPF usa só as receitas e os gastos em reais, mostra sem conversão os bens em outra moeda e traz as criptomoedas pelo custo em reais, com o código do grupo 08. Ele é um apoio: valem os informes de rendimentos e os recibos.
 
 **Importar planilha.** No espaço, abra Pessoas > Importar planilha (só administrador). O arquivo vai para uma prévia e nada é gravado até você clicar em Importar. Na mesma página há "Desfazer importação", que apaga tudo o que veio da planilha, inclusive o que você corrigiu depois.
 

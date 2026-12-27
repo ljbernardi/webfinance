@@ -191,6 +191,11 @@ const SECTIONS = [
 ];
 const ACCOUNT_KINDS = ['corrente' => 'Conta corrente', 'poupanca' => 'Poupança', 'dinheiro' => 'Dinheiro', 'outra' => 'Outra'];
 const WALLET_KINDS = ['carteira' => 'Física', 'cripto' => 'Criptomoeda'];
+/** Dica do campo de custo, pelo tipo do lançamento que traz criptomoeda. */
+const COST_HINTS = [
+    'receita' => 'Para o IRPF: quanto a criptomoeda valia em reais no dia em que entrou, com as taxas. Pode ficar vazio.',
+    'transferencia' => 'Para o IRPF, com as taxas da compra. Se saíram reais e o campo ficar vazio, vale o que saiu. Em compra com outra moeda ou cripto, informe o valor em reais no dia.',
+];
 const INVESTMENT_KINDS = ['renda_fixa' => 'Renda fixa', 'acoes' => 'Ações e fundos imobiliários', 'fundo' => 'Fundo', 'previdencia' => 'Previdência', 'consorcio' => 'Consórcio', 'outro' => 'Outro'];
 const MOVE_NAMES = ['emp_sai' => 'Empréstimo', 'emp_entra' => 'Empréstimo', 'aplicacao' => 'Investimento', 'resgate' => 'Investimento', 'ajuste_sai' => 'Ajuste', 'ajuste_entra' => 'Ajuste'];
 const TYPE_NAMES = ['despesa' => 'Despesa', 'receita' => 'Receita', 'transferencia' => 'Transferência'];
@@ -247,6 +252,7 @@ const ACTION_NAMES = [
     'conta.alterada' => 'Alterou conta',
     'carteira.criada' => 'Criou carteira',
     'carteira.alterada' => 'Alterou carteira',
+    'custo.informado' => 'Informou custo de aquisição',
     'cartao.criado' => 'Criou cartão',
     'cartao.alterado' => 'Alterou cartão',
     'categoria.criada' => 'Criou categoria',

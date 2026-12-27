@@ -1,5 +1,6 @@
 <?php $g = static fn (string $k): string => (string) ($v[$k] ?? ''); ?>
 <?php $coins = array_column($accounts, 'currency', 'id'); $mixed = count(array_unique([...$coins, ...array_column($cards, 'currency')])) > 1;
+$hasCrypto = array_any($coins, Gf\Currency::isCrypto(...)); $cost = $hasCrypto && isset(COST_HINTS[$type]) ? field('cost', 'Custo de aquisição em reais', 'text', 'inputmode="decimal" maxlength="80" autocomplete="off"', COST_HINTS[$type], $g('cost')) : '';
 $byWhere = []; foreach (['c' => $accounts, 'k' => $cards] as $p => $l) { foreach ($l as $i) { $byWhere[$p . $i['id']] = $i['currency']; } } ?>
 <?php place($w, 'mes') ?>
 <h1><?= h($old ? 'Editar lançamento' : 'Novo lançamento') ?></h1>
@@ -12,7 +13,7 @@ $byWhere = []; foreach (['c' => $accounts, 'k' => $cards] as $p => $l) { foreach
 <?php if (!$old): ?>
 <nav class="tabs small" aria-label="<?= h('Tipo') ?>"><?php foreach (TYPE_NAMES as $k => $n): ?><a href="<?= u('lancamento.novo', ['e' => $w['id'], 'tipo' => $k, 'data' => $g('date')]) ?>"<?= $k === $type ? ' aria-current="page"' : '' ?>><?= h($n) ?></a><?php endforeach ?></nav>
 <?php endif ?>
-<form method="post" action="<?= u($old ? 'lancamento.salvar' : 'lancamento.criar') ?>" class="form" id="lancamento"<?= $mixed ? ' data-moedas="' . e(json_encode($byWhere, JSON_THROW_ON_ERROR)) . '"' : '' ?> data-suggest="<?= e(json_encode((object) $suggestions, JSON_UNESCAPED_UNICODE)) ?>">
+<form method="post" action="<?= u($old ? 'lancamento.salvar' : 'lancamento.criar') ?>" class="form" id="lancamento"<?= $mixed || $cost ? ' data-moedas="' . e(json_encode($byWhere, JSON_THROW_ON_ERROR)) . '"' : '' ?><?= $cost ? ' data-criptos="' . e(implode(' ', array_keys(Gf\Currency::CRYPTO))) . '"' : '' ?> data-suggest="<?= e(json_encode((object) $suggestions, JSON_UNESCAPED_UNICODE)) ?>">
   <?= csrf() ?><?= hidden('e', $w['id']) ?><?= $old ? hidden('id', $old['id']) . hidden('version', $version) : hidden('type', $type) ?>
   <div class="pair">
     <?= field('amount', 'Valor', 'text', 'required inputmode="decimal" maxlength="80" autocomplete="off"' . ($old ? '' : ' autofocus'), 'Aceita somas, como 70+138,50.', $g('amount')) ?>
@@ -26,6 +27,7 @@ $byWhere = []; foreach (['c' => $accounts, 'k' => $cards] as $p => $l) { foreach
   <?php else: ?>
   <div class="pair"><?= where($accounts, $cards, $g('where')) ?><?= select('category', 'Categoria', options($categories), $g('category')) ?></div>
   <?php endif ?>
+  <?php if ($cost): ?><div data-custo><?= $cost ?></div><?php endif ?>
   <?= select('person', 'Responsável', options($people, 'Ninguém em especial') + ($old && $old['person_id'] ? [$old['person_id'] => $old['person']] : []), $g('person')) ?>
   <?php if ($type !== 'transferencia' && $cards): ?>
   <fieldset data-card><legend><?= h('Se for no cartão') ?></legend>

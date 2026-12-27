@@ -23,7 +23,7 @@ final class Ledger
     /** Tipos que aumentam o saldo da conta. */
     private const string PLUS = "'receita', 'emp_entra', 'resgate', 'ajuste_entra'";
     private const string LIST = 'SELECT e.*, a.name AS account, t.name AS to_account, k.name AS card, c.name AS category, c.std AS category_std, p.name AS person, ub.name AS updated_name,
-        COALESCE(a.currency, k.currency, l.currency, i.currency) AS currency, t.currency AS to_currency
+        COALESCE(a.currency, k.currency, l.currency, i.currency) AS currency, t.currency AS to_currency, l.direction AS loan_direction
         FROM gf_entries e LEFT JOIN gf_accounts a ON a.id = e.account_id LEFT JOIN gf_accounts t ON t.id = e.to_account_id
         LEFT JOIN gf_cards k ON k.id = e.card_id LEFT JOIN gf_categories c ON c.id = e.category_id
         LEFT JOIN gf_users p ON p.id = e.person_id LEFT JOIN gf_users ub ON ub.id = e.updated_by
@@ -97,6 +97,12 @@ final class Ledger
     public static function entry(int $ws, int $id, bool $deleted = false): array
     {
         return Categories::show(Db::one(self::LIST . ' WHERE e.id = ? AND e.workspace_id = ? AND e.deleted_at IS ' . ($deleted ? 'NOT NULL' : 'NULL'), [$id, $ws]) ?? throw HttpError::notFound());
+    }
+
+    /** Lançamentos já feitos que mexem numa moeda, na ordem em que aconteceram. @return list<array<string,mixed>> */
+    public static function ofCurrency(int $ws, string $currency, string $until): array
+    {
+        return Db::all(self::LIST . ' WHERE e.workspace_id = ? AND e.deleted_at IS NULL AND e.paid = 1 AND e.date <= ? AND ? IN (a.currency, COALESCE(t.currency, a.currency, l.currency), COALESCE(l.currency, a.currency)) ORDER BY e.date, e.id', [$ws, $until, $currency]);
     }
 
     /** Lançamentos do mês. Com filtro de categoria ou pessoa, inclui também as compras das faturas do mês. */
@@ -229,7 +235,8 @@ final class Ledger
     public static function describe(array $e): string
     {
         return $e['description'] . (($e['parts'] ?? null) ? " ({$e['part']}/{$e['parts']})" : '') . ', ' . Money::format((int) $e['amount_cents'], $e['currency'])
-            . (($e['to_amount_cents'] ?? null) !== null ? ' → ' . Money::format((int) $e['to_amount_cents'], $e['to_currency']) : '') . ', ' . Lang::date($e['date']);
+            . (($e['to_amount_cents'] ?? null) !== null ? ' → ' . Money::format((int) $e['to_amount_cents'], $e['to_currency']) : '')
+            . (($e['cost_cents'] ?? null) !== null ? ', ' . t('custo de {valor}', ['valor' => Money::format((int) $e['cost_cents'], 'BRL')]) : '') . ', ' . Lang::date($e['date']);
     }
 
     /** Junta as moedas aos campos lidos do formulário, para descrever. @param array<string,mixed> $d @return array<string,mixed> */
@@ -239,12 +246,13 @@ final class Ledger
     }
 
     /**
-     * Falso se algum lançamento mistura moedas. As telas não deixam isso acontecer; serve para conferir um backup,
+     * Falso se algum lançamento mistura moedas ou tem custo sem trazer criptomoeda. As telas não deixam isso acontecer; serve para conferir um backup,
      * que pode ter sido alterado.
      */
     public static function currenciesMatch(int $ws): bool
     {
-        return !Db::value(self::LIST_CHECK, [$ws]);
+        return !Db::value(self::LIST_CHECK, [$ws])
+            && array_all(Db::all(self::LIST . ' WHERE e.workspace_id = ? AND e.cost_cents IS NOT NULL', [$ws]), CoinCost::accepts(...));
     }
 
     /** @param array<string,mixed> $data */
@@ -273,7 +281,7 @@ final class Ledger
         $d = [
             'date' => Month::date(Request::text('date')),
             'description' => Request::name('description', 'a descrição', 120),
-            'amount_cents' => 0, 'to_amount_cents' => null,
+            'amount_cents' => 0, 'to_amount_cents' => null, 'cost_cents' => null,
             'account_id' => null, 'to_account_id' => null, 'card_id' => null, 'invoice_month' => null, 'category_id' => null,
         ];
         $accounts = [];
@@ -313,6 +321,9 @@ final class Ledger
                 throw new UserError('As contas têm moedas diferentes. Informe também o valor que entra, em {moeda}.', ['moeda' => $accounts[1]['currency']]);
             }
             $d['to_amount_cents'] = Money::parse(Request::text('amount_to'), $accounts[1]['currency']);
+        }
+        if (CoinCost::accepts($d + ['type' => $type, 'currency' => $currency, 'to_currency' => $accounts[1]['currency'] ?? null])) {
+            $d['cost_cents'] = CoinCost::read('cost');
         }
         foreach ($accounts as $a) {
             if ($d['date'] < $a['opening_date']) {

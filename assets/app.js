@@ -190,6 +190,8 @@ if (form) {
     const coins = JSON.parse(form.dataset.moedas);
     const { from, to } = form.elements;
     const incoming = form.querySelector('[data-entra]');
+    const cost = form.querySelector('[data-custo]');
+    const cryptos = (form.dataset.criptos ?? '').split(' ');
     const mark = (field, coin) => {
       const label = form.querySelector(`label[for="${field.id}"]`);
       label.dataset.text ??= label.textContent;
@@ -197,9 +199,11 @@ if (form) {
     };
     const sync = () => {
       const out = coins[where ? where.value : 'c' + from.value];
+      const into = to ? coins['c' + to.value] : out;
       mark(form.elements.amount, out);
+      // O custo só existe quando entra criptomoeda de fora, não entre carteiras da mesma.
+      if (cost) cost.hidden = !cryptos.includes(into) || (to && out === into);
       if (!incoming) return;
-      const into = coins['c' + to.value];
       const differs = Boolean(out && into && out !== into);
       incoming.hidden = !differs;
       form.elements.amount_to.required = differs;

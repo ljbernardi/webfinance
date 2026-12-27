@@ -61,6 +61,8 @@ The system needs an internet connection. No screen and no financial data is stor
 
 **Transferring between currencies.** Enter the amount going out and the amount coming in, converted by you. For example, R$ 1,000.00 goes out and BTC 0.002 comes in.
 
+**Cost of cryptocurrencies.** For the Brazilian income tax, enter in reais the cost of what comes into the crypto wallets, including purchase fees. A purchase paid from an account in reais already uses the amount that went out, and you can change it. For purchases in another currency, swaps from another crypto or amounts received, type what it was worth in reais on that day. The field can be left empty and filled in later: in Wallets, click the cost to see each movement and what is missing. The system uses the average cost of each cryptocurrency across the wallets of the space. Sales, spending and fees in crypto take their proportional share; moving between wallets of the same crypto changes nothing. It does not calculate tax on gains from selling or swapping.
+
 **Add.** Choose expense, income or transfer. The amount accepts sums, like `70+138.50`. Card purchases can be split into installments and go to the right statement based on the closing day. Future dates stay pending until someone marks them as paid.
 
 **Month.** Shows the opening balance, money in, money out and the closing balance (or the expected one, for the current and future months). A card purchase counts as money out in the month the statement is due. Paying a statement and transferring between accounts are neither money in nor money out.
@@ -69,7 +71,7 @@ The system needs an internet connection. No screen and no financial data is stor
 
 **Loans and investments.** The principal doesn't count as money in or out, only interest does. For investments, enter the current value from time to time to see the result.
 
-**Reports.** Filter by period, type, category, account, person or text, and download as CSV or PDF. The summary for the Brazilian income tax (IRPF) uses only income and expenses in reais, and shows assets in other currencies unconverted. It is only an aid: the official income statements and receipts prevail.
+**Reports.** Filter by period, type, category, account, person or text, and download as CSV or PDF. The summary for the Brazilian income tax (IRPF) uses only income and expenses in reais, shows assets in other currencies unconverted, and lists cryptocurrencies at their cost in reais, with the group 08 code. It is only an aid: the official income statements and receipts prevail.
 
 **Import a spreadsheet.** In the space, open People > Import spreadsheet (administrators only). The file goes to a preview and nothing is saved until you click Import. The same page has "Undo import", which deletes everything that came from the spreadsheet, including what you corrected later.
 
