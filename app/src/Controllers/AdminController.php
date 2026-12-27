@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Audit, Auth, AutoBackup, Crypto, Db, HttpError, Log, RateLimit, Request, Session, Settings, UserError, View};
+use Gf\{App, Audit, Auth, AutoBackup, Crypto, Db, HttpError, Log, Quotes, RateLimit, Request, Session, Settings, UserError, View};
 
 /** Painel de quem instalou o sistema. Ele não dá acesso ao conteúdo dos espaços dos outros. */
 final class AdminController
@@ -223,5 +223,8 @@ final class AdminController
         }
         Settings::set('agendamento_em', gmdate('Y-m-d H:i:s'));
         AutoBackup::runDue(100);
+        if (Db::value("SELECT 1 FROM gf_accounts WHERE kind = 'cripto' LIMIT 1")) {
+            Quotes::refresh();
+        }
     }
 }

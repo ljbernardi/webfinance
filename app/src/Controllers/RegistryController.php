@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Audit, Auth, Categories, CoinCost, Currency, Db, HttpError, Ledger, Money, Month, RateLimit, Request, Session, UserError, View, Workspaces};
+use Gf\{App, Audit, Auth, Categories, CoinCost, Currency, Db, HttpError, Ledger, Money, Month, Quotes, RateLimit, Request, Session, UserError, View, Workspaces};
 
 /** Contas, carteiras, cartões, contas fixas e categorias. */
 final class RegistryController
@@ -64,13 +64,18 @@ final class RegistryController
             throw HttpError::notFound();
         }
         $costs = [];
-        foreach ($wallets ? CoinCost::inSpace($w['id']) : [] as $c) {
+        $coins = $wallets ? CoinCost::inSpace($w['id']) : [];
+        if ($coins) {
+            Quotes::refresh();
+        }
+        foreach ($coins as $c) {
             $h = CoinCost::history($w['id'], $c, Month::today());
             foreach ($h['held'] as $k => $x) {
                 $costs[$k] = ['cents' => $x['cost'], 'missing' => $h['missing'] > 0 && $x['qty'] > 0];
             }
         }
         $this->page('conta', $wallets ? 'carteiras' : 'contas', t($wallets ? 'Carteiras' : 'Contas'), [
+            'quotes' => $coins ? Quotes::of($coins) : null, 'sold' => CoinCost::monthly($coins ? CoinCost::sales($w['id'], Month::current(), Month::today()) : [])[Month::current()] ?? ['cents' => 0, 'missing' => 0],
             'costs' => $costs, 'balances' => Ledger::balances($w['id'], Month::today(), true), 'list' => array_values(array_filter(Ledger::items('conta', $w['id']), $of)),
         ]);
     }
@@ -86,9 +91,10 @@ final class RegistryController
         }
         $id = $w['role'] !== 'leitor' ? Request::int('custo') : 0;
         $form = $id ? Ledger::entry($w['id'], $id) : null;
-        if ($form && !CoinCost::accepts($form)) {
+        if ($form && CoinCost::column($form) === null) {
             throw HttpError::notFound();
         }
+        Quotes::refresh();
         $names = [];
         foreach (Ledger::items('conta', $w['id']) as $a) {
             $names['c' . $a['id']] = $a['name'];
@@ -97,8 +103,25 @@ final class RegistryController
             $names['l' . $l['id']] = t('Empréstimo para {nome}', ['nome' => $l['name']]);
         }
         View::show('cripto', t('Custo de {cripto}', ['cripto' => Currency::label($cur)]), [
-            'w' => $w, 'tab' => 'carteiras', 'canEdit' => $w['role'] !== 'leitor', 'coins' => $coins, 'all' => count($coins), 'cur' => $cur,
+            'w' => $w, 'tab' => 'carteiras', 'canEdit' => $w['role'] !== 'leitor', 'coins' => $coins, 'all' => count($coins), 'cur' => $cur, 'quotes' => Quotes::of([$cur]),
             'h' => CoinCost::history($w['id'], $cur, Month::today()), 'names' => $names, 'form' => $form,
+        ]);
+    }
+
+    /** Total vendido em cada mês, para o limite de isenção. */
+    public function sales(): void
+    {
+        $w = $this->space('leitor');
+        if (!CoinCost::inSpace($w['id'])) {
+            throw HttpError::notFound();
+        }
+        $all = CoinCost::sales($w['id'], '2000-01-01', Month::today());
+        $now = (int) date('Y');
+        $years = range($now, $all ? (int) substr($all[array_key_last($all)]['date'], 0, 4) : $now);
+        $y = in_array(Request::int('ano'), $years, true) ? Request::int('ano') : $now;
+        $rows = array_values(array_filter($all, static fn (array $s): bool => str_starts_with($s['date'], "$y-")));
+        View::show('vendas', t('Vendas de criptomoedas em {ano}', ['ano' => $y]), [
+            'w' => $w, 'tab' => 'carteiras', 'canEdit' => $w['role'] !== 'leitor', 'y' => $y, 'years' => $years, 'rows' => $rows, 'months' => CoinCost::monthly($rows),
         ]);
     }
 
@@ -106,10 +129,10 @@ final class RegistryController
     {
         $w = $this->space('editor');
         $e = Ledger::entry($w['id'], Request::int('id'));
-        $q = ['e' => $w['id'], 'moeda' => $e['to_currency'] ?? $e['currency']];
+        $q = ['e' => $w['id'], 'moeda' => CoinCost::column($e) === 'cost_cents' ? $e['to_currency'] ?? $e['currency'] : $e['currency']];
         try {
             CoinCost::setCost($w['id'], $e, Request::int('version'));
-            Session::flash('ok', t('Custo salvo.'));
+            Session::flash('ok', t('Valor salvo.'));
         } catch (UserError $x) {
             Session::flash('erro', $x->getMessage());
             $q['custo'] = $e['id'];

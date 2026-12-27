@@ -91,6 +91,7 @@ class ComposerStaticInit0b0d31200c6c1accb5b851e4ba12c36a
         'Gf\\Money' => __DIR__ . '/../../..' . '/app/src/Money.php',
         'Gf\\Month' => __DIR__ . '/../../..' . '/app/src/Month.php',
         'Gf\\Pdf' => __DIR__ . '/../../..' . '/app/src/Pdf.php',
+        'Gf\\Quotes' => __DIR__ . '/../../..' . '/app/src/Quotes.php',
         'Gf\\RateLimit' => __DIR__ . '/../../..' . '/app/src/RateLimit.php',
         'Gf\\Report' => __DIR__ . '/../../..' . '/app/src/Report.php',
         'Gf\\Request' => __DIR__ . '/../../..' . '/app/src/Request.php',

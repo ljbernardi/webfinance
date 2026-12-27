@@ -24,13 +24,13 @@ final class Backup
         'gf_investment_values' => [['date', 'value_cents'], ['investment_id' => 'gf_investments']],
         'gf_recurring' => [['type', 'description', 'amount_cents', 'day', 'generated_until', 'active', 'version'],
             ['account_id' => 'gf_accounts', 'card_id' => 'gf_cards', 'category_id' => 'gf_categories', 'person_id' => 'people']],
-        'gf_entries' => [['type', 'date', 'description', 'amount_cents', 'to_amount_cents', 'cost_cents', 'interest_cents', 'invoice_month', 'paid', 'group_key', 'part', 'parts', 'recurring_month', 'version'],
+        'gf_entries' => [['type', 'date', 'description', 'amount_cents', 'to_amount_cents', 'cost_cents', 'sale_cents', 'interest_cents', 'invoice_month', 'paid', 'group_key', 'part', 'parts', 'recurring_month', 'version'],
             ['account_id' => 'gf_accounts', 'to_account_id' => 'gf_accounts', 'card_id' => 'gf_cards', 'category_id' => 'gf_categories', 'person_id' => 'people',
                 'recurring_id' => 'gf_recurring', 'loan_id' => 'gf_loans', 'investment_id' => 'gf_investments']],
     ];
 
     /** Colunas que os backups antigos não têm. Até a 0.7.6, tudo era em reais; até a 0.8.0, não havia custo de criptomoeda. */
-    private const array ABSENT = ['currency' => 'BRL', 'to_amount_cents' => null, 'cost_cents' => null, 'opening_cost_cents' => null];
+    private const array ABSENT = ['currency' => 'BRL', 'to_amount_cents' => null, 'cost_cents' => null, 'sale_cents' => null, 'opening_cost_cents' => null];
 
     public static function last(int $ws): ?string
     {

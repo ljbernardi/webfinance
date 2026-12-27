@@ -51,6 +51,7 @@ return array(
     'Gf\\Money' => $baseDir . '/app/src/Money.php',
     'Gf\\Month' => $baseDir . '/app/src/Month.php',
     'Gf\\Pdf' => $baseDir . '/app/src/Pdf.php',
+    'Gf\\Quotes' => $baseDir . '/app/src/Quotes.php',
     'Gf\\RateLimit' => $baseDir . '/app/src/RateLimit.php',
     'Gf\\Report' => $baseDir . '/app/src/Report.php',
     'Gf\\Request' => $baseDir . '/app/src/Request.php',

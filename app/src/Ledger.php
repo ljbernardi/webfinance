@@ -105,6 +105,12 @@ final class Ledger
         return Db::all(self::LIST . ' WHERE e.workspace_id = ? AND e.deleted_at IS NULL AND e.paid = 1 AND e.date <= ? AND ? IN (a.currency, COALESCE(t.currency, a.currency, l.currency), COALESCE(l.currency, a.currency)) ORDER BY e.date, e.id', [$ws, $until, $currency]);
     }
 
+    /** O que saiu de carteiras de criptomoeda por transferência ou despesa, do mais novo para o mais antigo. @return list<array<string,mixed>> */
+    public static function cryptoOut(int $ws, string $from, string $until): array
+    {
+        return Db::all(self::LIST . " WHERE e.workspace_id = ? AND e.deleted_at IS NULL AND e.paid = 1 AND e.date BETWEEN ? AND ? AND a.kind = 'cripto' AND e.type IN ('transferencia', 'despesa') ORDER BY e.date DESC, e.id DESC", [$ws, $from, $until]);
+    }
+
     /** Lançamentos do mês. Com filtro de categoria ou pessoa, inclui também as compras das faturas do mês. */
     public static function month(int $ws, string $month, int $account, int $category, int $person): array
     {
@@ -236,6 +242,7 @@ final class Ledger
     {
         return $e['description'] . (($e['parts'] ?? null) ? " ({$e['part']}/{$e['parts']})" : '') . ', ' . Money::format((int) $e['amount_cents'], $e['currency'])
             . (($e['to_amount_cents'] ?? null) !== null ? ' → ' . Money::format((int) $e['to_amount_cents'], $e['to_currency']) : '')
+            . (($e['sale_cents'] ?? null) !== null ? ', ' . t('venda de {valor}', ['valor' => Money::format((int) $e['sale_cents'], 'BRL')]) : '')
             . (($e['cost_cents'] ?? null) !== null ? ', ' . t('custo de {valor}', ['valor' => Money::format((int) $e['cost_cents'], 'BRL')]) : '') . ', ' . Lang::date($e['date']);
     }
 
@@ -246,13 +253,14 @@ final class Ledger
     }
 
     /**
-     * Falso se algum lançamento mistura moedas ou tem custo sem trazer criptomoeda. As telas não deixam isso acontecer; serve para conferir um backup,
+     * Falso se algum lançamento mistura moedas ou tem custo ou venda sem mover criptomoeda. As telas não deixam isso acontecer; serve para conferir um backup,
      * que pode ter sido alterado.
      */
     public static function currenciesMatch(int $ws): bool
     {
         return !Db::value(self::LIST_CHECK, [$ws])
-            && array_all(Db::all(self::LIST . ' WHERE e.workspace_id = ? AND e.cost_cents IS NOT NULL', [$ws]), CoinCost::accepts(...));
+            && array_all(Db::all(self::LIST . ' WHERE e.workspace_id = ? AND (e.cost_cents IS NOT NULL OR e.sale_cents IS NOT NULL)', [$ws]),
+                static fn (array $e): bool => ($c = CoinCost::column($e)) !== null && $e[$c] !== null);
     }
 
     /** @param array<string,mixed> $data */
@@ -281,7 +289,7 @@ final class Ledger
         $d = [
             'date' => Month::date(Request::text('date')),
             'description' => Request::name('description', 'a descrição', 120),
-            'amount_cents' => 0, 'to_amount_cents' => null, 'cost_cents' => null,
+            'amount_cents' => 0, 'to_amount_cents' => null, 'cost_cents' => null, 'sale_cents' => null,
             'account_id' => null, 'to_account_id' => null, 'card_id' => null, 'invoice_month' => null, 'category_id' => null,
         ];
         $accounts = [];
@@ -322,8 +330,9 @@ final class Ledger
             }
             $d['to_amount_cents'] = Money::parse(Request::text('amount_to'), $accounts[1]['currency']);
         }
-        if (CoinCost::accepts($d + ['type' => $type, 'currency' => $currency, 'to_currency' => $accounts[1]['currency'] ?? null])) {
-            $d['cost_cents'] = CoinCost::read('cost');
+        $column = CoinCost::column($d + ['type' => $type, 'currency' => $currency, 'to_currency' => $accounts[1]['currency'] ?? null]);
+        if ($column !== null) {
+            $d[$column] = CoinCost::read($column === 'cost_cents' ? 'cost' : 'sale');
         }
         foreach ($accounts as $a) {
             if ($d['date'] < $a['opening_date']) {

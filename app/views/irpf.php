@@ -34,6 +34,6 @@
 <tr><td><?= e($x['code']) ?></td><td><a href="<?= u('cripto', ['e' => $w['id'], 'moeda' => $c]) ?>"><strong><?= h('Total de {cripto}', ['cripto' => e(Gf\Currency::label($c))]) ?></strong></a></td><td class="num"><strong><?= money(array_sum(array_map(static fn (array $r): int => $r['now']['qty'], $x['rows'])), $c) ?></strong></td><td class="num"><strong><?= money($x['before'], 'BRL') ?></strong></td><td class="num"><strong><?= money($x['now'], 'BRL') ?></strong></td></tr><?php endforeach ?></tbody></table></div>
 <p class="hint"><?= h('Os códigos são do grupo 08 da ficha Bens e Direitos, e o valor é o custo de aquisição, não a cotação. Pela regra de 2026, declara-se a criptomoeda com custo de R$ 5.000,00 ou mais. Confira a regra do ano da declaração.') ?></p>
 <p class="hint"><?= h('O custo médio junta todas as carteiras de cada criptomoeda no espaço. Quem declara em separado deve ter as suas em um espaço próprio.') ?></p>
-<p class="hint"><?= h('O sistema não apura imposto sobre ganho na venda ou na troca de criptomoedas.') ?></p>
+<p class="hint"><?= h('O sistema não apura imposto sobre ganho na venda ou na troca de criptomoedas.') ?> <a href="<?= u('vendas', ['e' => $w['id'], 'ano' => $y]) ?>"><?= h('Ver vendas por mês') ?></a></p>
 <?php endif ?>
 <?php if ($assets): ?><p class="hint"><?= h('Investimentos aparecem pelo valor aplicado menos os resgates, sem o rendimento.') ?></p><?php endif ?>

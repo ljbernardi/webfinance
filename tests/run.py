@@ -84,8 +84,21 @@ ok('instalação conclui','Instalação concluída' in c.t,c.t)
 c.req('POST','index.php',form); ok('instalador se bloqueia','Instalação concluída' not in c.t and c.st in(403,405,404),(c.st,c.t))
 ok('chave apagada e config privada',sh(PHP,'ls',ROOT+'app/storage/chave-instalacao.php').returncode!=0 and sh(PHP,'stat','-c','%a',ROOT+'app/config/config.php').stdout.strip()=='600')
 ip=json.loads(subprocess.run(['docker','inspect',PHP],capture_output=True,text=True).stdout)[0]['NetworkSettings']['Networks']; gw=list(ip.values())[0]['Gateway']
+# servidor de cotações
+import http.server
+KR={'XXBTZUSD':'50000.0','XETHZUSD':'1500','USDTZUSD':'1.0','USDCUSD':'0.999','BNBUSD':'460','XXRPZUSD':'0.8','SOLUSD':'60','TRXUSD':'0.287186','HYPEUSD':'68.7','XZECZUSD':'798'}
+CB={'BRL':'5.5','EUR':'0.9','JPY':'160','USD':'1','BTC':'0.00001','USDT':'1.0','DOGE':'10','GBP':'-1','CHF':'abc'}
+QT={'kraken':{'error':[],'result':{k:{'c':[v,'1']} for k,v in KR.items()}},'coinbase':{'data':{'currency':'USD','rates':CB}}}; QH=[]
+class QS(http.server.BaseHTTPRequestHandler):
+    def do_GET(s):
+        k=s.path.strip('/'); QH.append((k,dict(s.headers))); v=QT.get(k); b=v if isinstance(v,bytes) else json.dumps(v).encode()
+        s.send_response(200 if v is not None else 503); s.end_headers()
+        try: s.wfile.write(b)
+        except OSError: pass
+    def log_message(s,*a): pass
+qsrv=http.server.ThreadingHTTPServer(('0.0.0.0',0),QS);threading.Thread(target=qsrv.serve_forever,daemon=True).start()
 def smtp(): 
-    sh(PHP,'php','-r',"$f='%sapp/config/config.php';$c=require $f;$c['smtp']=['host'=>'%s','port'=>%d,'security'=>'none','user'=>'','pass'=>'','from'=>'sis@exemplo.test'];file_put_contents($f,'<?php return '.var_export($c,true).';');"%(ROOT,gw,srv.server_address[1]))
+    sh(PHP,'php','-r',"$f='%sapp/config/config.php';$c=require $f;$c['cotacao']=['kraken'=>'http://%s:%d/kraken','coinbase'=>'http://%s:%d/coinbase'];$c['smtp']=['host'=>'%s','port'=>%d,'security'=>'none','user'=>'','pass'=>'','from'=>'sis@exemplo.test'];file_put_contents($f,'<?php return '.var_export($c,true).';');"%(ROOT,gw,qsrv.server_address[1],gw,qsrv.server_address[1],gw,srv.server_address[1]))
     time.sleep(5)  # o opcache pode levar alguns segundos para notar o arquivo novo
 # ---------- arquivos e cabeçalhos
 secret=sh(PHP,'php','-r',"echo (require '%sapp/config/config.php')['app_key'];"%ROOT).stdout
@@ -835,7 +848,7 @@ eid=lambda d_:sql(f"select concat(id,char(58),version) from gf_entries where wor
 def sc(desc,v,cl=ana,ver_=None,page=None): i_,v_=eid(desc); return envia(cl,'custo.salvar',{'id':i_,'version':ver_ or v_,'cost':v},mw,page or CP())
 sc('Em dólar','550,10'); ok('informa o custo depois',gc('Em dólar')=='55010' and cus('USDT')==('20.100,00','100.550,10',0),cus('USDT')); sc('Em dólar','1',ver_='1'); ok('custo não atropela alteração de outra pessoa',gc('Em dólar')=='55010' and 'Outra pessoa' in ana.t); sc('Em dólar','abc'); ok('custo inválido volta ao formulário',gc('Em dólar')=='55010' and 'name="cost"' in ana.t and 'Informe um valor' in ana.t)
 sc('Em dólar',''); ok('custo pode ser apagado',gc('Em dólar')=='-'); sc('Em dólar','550,10')
-for d_ in('Gasto','Guardar'): sc(d_,'5'); ok('não há custo em '+d_,ana.st==404 and gc(d_)=='-',ana.st)
+sc('Guardar','5'); ok('não há custo em transferência entre carteiras',ana.st==404 and gc('Guardar')=='-',ana.st)
 for who,cl in(('estranho',xav),('editor de outro espaço',edu)): tk=cl.csrf('index.php?r=seguranca'); st_=[cl.req('POST','index.php?r=custo.salvar',{'e':mw,'id':eid('Em dólar')[0],'version':eid('Em dólar')[1],'cost':'1','_csrf':tk}).st,cl.req('GET',CP()).st]; ok(f'{who} não alcança o custo',st_==[404,404] and gc('Em dólar')=='55010',st_)
 sql(f"insert into gf_members select {mw},user_id,'leitor',utc_timestamp() from gf_members where workspace_id=1 and user_id={uid[L]}"); st_=lia.req('POST','index.php?r=custo.salvar',{'e':mw,'id':eid('Em dólar')[0],'version':eid('Em dólar')[1],'cost':'1','_csrf':lia.csrf('index.php?r=seguranca')}).st; lia.get(CP()); ok('leitor vê o custo e não muda',st_==403 and lia.st==200 and 'R$ 100.550,10' in lia.t and 'custo=' not in lia.t and gc('Em dólar')=='55010',(st_,lia.st))
 c=C().req('GET',CP()); ok('custo exige login',c.st==303); ana.get(CP('DOGE')); ok('cripto fora do espaço não abre',ana.st==404)
@@ -852,13 +865,37 @@ ana.get(f'index.php?r=irpf&e={mw}&ano=2025'); m_=c1(ana.t.split('<h2>Criptomoeda
 ana.get('index.php?r=irpf&e=1&ano=2025'); ok('IRPF sem cripto não tem a tabela','<h2>Criptomoedas' not in ana.t)
 for q_ in(f'lancamento.novo&e={mw}&tipo=receita',f'lancamento.novo&e={mw}&tipo=transferencia'): ana.get('index.php?r='+q_); ok('lançamento pede o custo: '+q_[-13:],'name="cost"' in ana.t)
 ana.get(f'index.php?r=lancamento.novo&e={mw}&tipo=despesa'); ok('despesa não pede custo','name="cost"' not in ana.t); ana.get('index.php?r=lancamento.novo&e=1&tipo=receita'); ok('espaço sem cripto não pede custo','name="cost"' not in ana.t)
-rc=lambda w_:sql(f"select name,opening_cost_cents from gf_accounts where workspace_id={w_} order by name;select description,cost_cents from gf_entries where workspace_id={w_} and deleted_at is null order by id"); ana.post('administracao.backup-agora',{},'index.php?r=administracao'); bm=sql(f'select max(id) from gf_backups where workspace_id={mw}')
+# vendas do mês e cotação
+gv=lambda d_:sql(f"select coalesce(sale_cents,'-') from gf_entries where workspace_id={mw} and description='{d_}'"); VP=lambda a_:f'index.php?r=vendas&e={mw}&ano={a_}'; vm=lambda a_:c1(ana.get(VP(a_)).t)
+m_=vm(2024); ok('despesa em cripto fica sem valor até informar','Abril de 2024 R$ 0,00 Dentro do limite, faltam R$ 35.000,00 sem valor: 1' in m_ and 'Gasto sem valor' in m_,m_[-1500:]); ok('troca vale o custo da cripto que entrou','Maio de 2024 R$ 100.000,00 Passou do limite em R$ 65.000,00' in m_ and 'Guardar' not in m_ and 'Compra' not in m_)
+sc('Gasto','35.000',page=CP('BTC')); m_=vm(2024); ok('no limite exato ainda é isento',gv('Gasto')=='3500000' and gc('Gasto')=='-' and 'Abril de 2024 R$ 35.000,00 Dentro do limite, faltam R$ 0,00' in m_,(gv('Gasto'),m_[-900:])); sc('Gasto','35.000,01',page=CP('BTC')); ok('um centavo acima passa','Passou do limite em R$ 0,01' in vm(2024)); ok('valor da venda não mexe no custo',cus()==('0,00000002','200,00',0),cus())
+m_=vm(2025); ok('venda para conta em reais usa o que entrou','Venda total' in m_ and 'R$ 700.000,00 Passou do limite em R$ 665.000,00' in m_ and 'Bia' not in m_,m_[-1200:])
+tr2('Venda em dólar','2025-05-05',te,us,'100','100',sale='560'); ok('venda em outra moeda guarda o valor em reais',gv('Venda em dólar')=='56000' and gc('Venda em dólar')=='-' and 'Maio de 2025 R$ 560,00' in vm(2025)); i_,v_=eid('Venda em dólar'); ana.get(f'index.php?r=lancamento&e={mw}&id={i_}'); ok('edição mostra o valor da venda',re.search(r'name="sale"[^>]*value="560,00"',ana.t))
+envia(ana,'lancamento.salvar',{'id':i_,'version':v_,'description':'Venda em dólar','amount':'100','date':'2025-05-05','from':us,'to':te,'amount_to':'100','sale':'560','cost':'550','paid':'1'},mw); ok('invertida, vira compra com custo',(gv('Venda em dólar'),gc('Venda em dólar'))==('-','55000'),(gv('Venda em dólar'),gc('Venda em dólar')))
+tr2('Venda em dólar 2','2025-05-06',te,us,'50','50'); ok('venda sem valor é apontada','sem valor: 1' in vm(2025)); lia.get(VP(2025)); ok('leitor vê as vendas e não muda',lia.st==200 and 'custo=' not in lia.t); xav.get(VP(2025)); ok('estranho não vê as vendas',xav.st==404); ana.get('index.php?r=vendas&e=1'); ok('espaço sem cripto não tem a página',ana.st==404)
+qr=lambda:sql("select count(*) from gf_quotes"); ok('cotação foi buscada e guardada',D('select count(*) from gf_quotes')==13 and {q_[0] for q_ in QH}=={'kraken','coinbase'},(qr(),len(QH))); ok('ignora moeda desconhecida e número inválido',sql("select group_concat(code order by code) from gf_quotes")=='BNB,BRL,BTC,ETH,EUR,HYPE,JPY,SOL,TRX,USDC,USDT,XRP,ZEC',sql("select group_concat(code order by code) from gf_quotes"))
+ok('nada do usuário vai para o serviço',all(set(h_)<={'Host','Accept','User-Agent','Accept-Encoding','Connection'} and h_['User-Agent']=='gerenciador-financeiro' for _,h_ in QH),QH[:1]); q0=len(QH); ana.get(CW); ana.get(CP('BTC')); ok('não busca de novo dentro da hora',len(QH)==q0,(q0,len(QH)))
+W(ana,'Bitcoins',cripto='1',moeda='BTC',opening='2',opening_date=OD,opening_cost='1'); snapc=lambda:sql(f'select id,version,cost_cents,sale_cents,amount_cents from gf_entries where workspace_id={mw} order by id;select id,version,opening_cents,opening_cost_cents from gf_accounts where workspace_id={mw}'); c0=snapc(); m_=c1(ana.get(CW).t); ok('valor atual em reais, com a Kraken na frente','Bitcoins Criptomoeda Bitcoin (BTC) BTC 2,00 R$ 550.000,00' in m_ and 'Bitcoin (BTC) R$ 275.000,00' in m_ and 'Cotação de' in m_,m_[-2500:]); 
+LI(ana,idioma='pt',moeda='EUR'); ok('valor atual em euro','BTC 2,00 € 90.000,00' in c1(ana.get(CW).t)); LI(ana,idioma='pt',moeda='JPY'); ok('valor atual em iene, sem centavos','BTC 2,00 JPY 16.000.000 ' in c1(ana.get(CW).t)); LI(ana,idioma='pt',moeda='USD'); ok('valor atual em dólar','BTC 2,00 US$ 100.000,00' in c1(ana.get(CW).t)); LI(ana,idioma='pt',moeda='KPW'); m_=c1(ana.get(CW).t); ok('moeda sem câmbio aparece em dólar, com aviso','BTC 2,00 US$ 100.000,00' in m_ and 'Não há câmbio para' in m_); LI(ana,idioma='pt',moeda='BRL')
+velha=lambda s_:sql(f"update gf_quotes set updated_at=utc_timestamp()-interval {s_} second;update gf_settings set v='2020-01-01 00:00:00' where k='cotacao_tentada_em'"); sv=dict(QT)
+velha(3500); q0=len(QH); ana.get(CW); ok('com 58 minutos ainda não busca',len(QH)==q0); velha(3700); KR2=json.loads(json.dumps(QT['kraken'])); KR2['result']['XXBTZUSD']['c'][0]='60000'; QT['kraken']=KR2; m_=c1(ana.get(CW).t); ok('passada uma hora, a tela já vem com a cotação nova','R$ 660.000,00' in m_ and len(QH)==q0+2,(len(QH)-q0,))
+QT['kraken']=None; velha(3700); m_=c1(ana.get(CW).t); ok('sem a Kraken, vale o preço da Coinbase','R$ 1.100.000,00' in m_,m_[-1500:])
+for nome_,v1_,v2_ in(('fora do ar',None,None),('resposta que não é JSON',b'<html>erro</html>',b'{"data":'),('estrutura trocada',{'result':'x'},{'data':{'rates':'x'}}),('lista no lugar do preço',{'result':{'XXBTZUSD':{'c':'5'},'SOLUSD':7}},[1,2]),('resposta gigante',b'9'*3000000,b'['*3000000)):
+    QT['kraken'],QT['coinbase']=v1_,v2_; velha(9000); m_=c1(ana.get(CW).t); ok('página abre com o serviço com problema: '+nome_,ana.st==200 and 'R$ 1.100.000,00' in m_ and 'Não foi possível atualizar' in m_,(ana.st,m_[-1200:])); q0=len(QH); ana.get(CW); ok('e não insiste logo em seguida: '+nome_,len(QH)==q0)
+sql('delete from gf_quotes'); m_=c1(ana.get(CW).t); ok('sem nenhuma cotação a página avisa',ana.st==200 and 'Ainda não há cotação' in m_); ana.get(CP('BTC')); ok('página do custo abre sem cotação',ana.st==200); QT.update(sv)
+sql("update gf_settings set v='2020-01-01 00:00:00' where k='cotacao_tentada_em'"); q0=len(QH); cs=[]
+for i in range(8): z=C();z.ck=dict([ana,lia][i%2].ck);cs.append(z)
+with ThreadPoolExecutor(8) as p: st=list(p.map(lambda z:z.req('GET',CW).st,cs))
+ok('8 acessos ao mesmo tempo fazem uma busca só',set(st)=={200} and len(QH)==q0+2,(st,len(QH)-q0)); velha(3700); q0=len(QH); C().req('GET',CR); ok('agendamento do cPanel também atualiza',len(QH)==q0+2 and D('select count(*) from gf_quotes where updated_at>utc_timestamp()-interval 60 second')==13,len(QH)-q0)
+ok('cotação não muda lançamentos nem custos',snapc()==c0)
+rc=lambda w_:sql(f"select name,opening_cost_cents from gf_accounts where workspace_id={w_} order by name;select description,cost_cents,sale_cents from gf_entries where workspace_id={w_} and deleted_at is null order by id"); ana.post('administracao.backup-agora',{},'index.php?r=administracao'); bm=sql(f'select max(id) from gf_backups where workspace_id={mw}')
 ana.post('backup.restaurar',{'e':mw,'id':bm,'current':PW[A],'phrase':'restaurar backup'},f'index.php?r=restaurar&e={mw}&id={bm}'); rw2=sql('select max(id) from gf_workspaces'); ok('backup guarda os custos',rw2!=mw and rc(rw2)==rc(mw) and '55010' in rc(mw),c1(ana.t)[:300]); unlock()
 def cd_(d_): next(x_ for x_ in d_['tables']['gf_entries'] if x_['type']=='despesa').update(cost_cents=5)
+def cv_(d_): next(x_ for x_ in d_['tables']['gf_entries'] if x_['type']=='despesa').update(sale_cents=5)
 def cx_(d_): next(x_ for x_ in d_['tables']['gf_entries'] if x_['type']=='receita').update(cost_cents=5)
 def ca_(d_): d_['tables']['gf_accounts'][0].update(opening_cost_cents=5)
-def s8_(d_): [x_.pop('cost_cents') for x_ in d_['tables']['gf_entries']]; [x_.pop('opening_cost_cents') for x_ in d_['tables']['gf_accounts']]
-for nome,fn in(('com custo em despesa',cd_),('com custo em receita em reais',cx_),('com custo inicial em conta',ca_)): n0=nws(); ok('restauração recusa arquivo '+nome,rest(ana,forge(fn)) is None and nws()==n0 and ana.st==200,(ana.st,c1(ana.t)[:200])); unlock()
+def s8_(d_): [(x_.pop('cost_cents'),x_.pop('sale_cents')) for x_ in d_['tables']['gf_entries']]; [x_.pop('opening_cost_cents') for x_ in d_['tables']['gf_accounts']]
+for nome,fn in(('com custo em despesa',cd_),('com venda em despesa em reais',cv_),('com custo em receita em reais',cx_),('com custo inicial em conta',ca_)): n0=nws(); ok('restauração recusa arquivo '+nome,rest(ana,forge(fn)) is None and nws()==n0 and ana.st==200,(ana.st,c1(ana.t)[:200])); unlock()
 ok('backup da 0.8.0, sem custo, é aceito',rest(ana,forge(s8_)),c1(ana.t)[:300]); unlock()
 import random; rg=random.Random(8); cs_=[(a_,rg.randint(0,b_),b_) for a_,b_ in((rg.randint(0,10**rg.randint(1,18)),rg.randint(1,10**rg.randint(1,18))) for _ in range(400))]
 r=sh(PHP,'php','-r',"require '%sapp/vendor/autoload.php';foreach(json_decode($argv[1]) as [$a,$b,$c])echo Gf\\CoinCost::share($a,$b,$c),' ';"%ROOT,json.dumps(cs_)).stdout.split(); ok('divisão do custo é exata com números grandes',[int(x_) for x_ in r]==[(a_*b_*2+c_)//(2*c_) for a_,b_,c_ in cs_])

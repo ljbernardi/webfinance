@@ -17,6 +17,9 @@ final class CoinCost
     /** Grupo 08 da ficha Bens e Direitos: 01 é o Bitcoin, 03 são as moedas estáveis e 02 são as demais. */
     private const array STABLE = ['USDT', 'USDC'];
 
+    /** Vendas de até este valor no mês, somando todas as criptomoedas, têm o ganho isento (Cosit 214/2021). */
+    public const int EXEMPT = 3_500_000;
+
     public static function code(string $currency): string
     {
         return '08-' . ($currency === 'BTC' ? '01' : (in_array($currency, self::STABLE, true) ? '03' : '02'));
@@ -34,6 +37,55 @@ final class CoinCost
             'emp_sai' => $e['account_id'] === null && Currency::isCrypto($e['currency']) && $e['loan_direction'] === 'fornecido',
             default => false,
         };
+    }
+
+    /**
+     * Saída que conta como venda e tem valor próprio a informar: para conta em moeda oficial ou como pagamento.
+     * Na troca por outra criptomoeda, o valor é o custo da que entrou.
+     *
+     * @param array<string,mixed> $e no formato de Ledger::entry()
+     */
+    public static function sells(array $e): bool
+    {
+        return ($e['account_id'] ?? null) !== null && Currency::isCrypto($e['currency'])
+            && ($e['type'] === 'despesa' || ($e['type'] === 'transferencia' && !Currency::isCrypto($e['to_currency'])));
+    }
+
+    /** Coluna em reais que o lançamento tem, se tiver. Nunca são as duas. */
+    public static function column(array $e): ?string
+    {
+        return self::accepts($e) ? 'cost_cents' : (self::sells($e) ? 'sale_cents' : null);
+    }
+
+    /** Valor da venda em reais, ou null se falta informar. */
+    private static function saleValue(array $e): ?int
+    {
+        return $e['sale_cents'] ?? $e['cost_cents'] ?? ($e['to_currency'] === 'BRL' ? $e['to_amount_cents'] : null);
+    }
+
+    /** Vendas, trocas e pagamentos já feitos, dos mais novos para os mais antigos, com a chave value. @return list<array<string,mixed>> */
+    public static function sales(int $ws, string $from, string $until): array
+    {
+        $out = [];
+        foreach (Ledger::cryptoOut($ws, $from, $until) as $e) {
+            if ($e['type'] === 'despesa' || $e['to_currency'] !== $e['currency']) {
+                $out[] = ['value' => self::saleValue($e)] + $e;
+            }
+        }
+        return $out;
+    }
+
+    /** Total de cada mês com vendas. @param list<array<string,mixed>> $sales @return array<string,array{cents:int,missing:int}> primeiro dia do mês => total */
+    public static function monthly(array $sales): array
+    {
+        $out = [];
+        foreach ($sales as $s) {
+            $m = substr($s['date'], 0, 8) . '01';
+            $out[$m] ??= ['cents' => 0, 'missing' => 0];
+            $out[$m]['cents'] += $s['value'] ?? 0;
+            $out[$m]['missing'] += (int) ($s['value'] === null);
+        }
+        return $out;
     }
 
     /** Custo do lançamento, ou null se falta informar. Compra paga em reais custa o que saiu, salvo se houver outro valor. */
@@ -76,7 +128,7 @@ final class CoinCost
         $held = $events = [];
         foreach (Db::all('SELECT id, name, opening_cents, opening_cost_cents, opening_date FROM gf_accounts WHERE workspace_id = ? AND currency = ? AND opening_date <= ? ORDER BY opening_date, id', [$ws, $currency, $until]) as $a) {
             $held['c' . $a['id']] = $a['opening_cents'];
-            $events[] = ['date' => $a['opening_date'], 'description' => t('Saldo inicial de {nome}', ['nome' => $a['name']]), 'delta' => $a['opening_cents'], 'cost' => $a['opening_cost_cents'], 'account' => $a['id'], 'entry' => 0];
+            $events[] = ['date' => $a['opening_date'], 'description' => t('Saldo inicial de {nome}', ['nome' => $a['name']]), 'delta' => $a['opening_cents'], 'cost' => $a['opening_cost_cents'], 'account' => $a['id'], 'entry' => 0, 'sale' => false];
         }
         foreach (Ledger::ofCurrency($ws, $currency, $until) as $e) {
             $delta = 0;
@@ -94,7 +146,7 @@ final class CoinCost
                 $move('l' . $e['loan_id'], $e['type'] === 'emp_sai' ? $e['amount_cents'] : $e['interest_cents'] - $e['amount_cents']);
             }
             if ($delta !== 0) {
-                $events[] = ['date' => $e['date'], 'description' => $e['description'], 'delta' => $delta, 'cost' => self::cost($e), 'account' => 0, 'entry' => $e['id']];
+                $events[] = ['date' => $e['date'], 'description' => $e['description'], 'delta' => $delta, 'cost' => self::cost($e), 'account' => 0, 'entry' => $e['id'], 'sale' => self::sells($e)];
             }
         }
         // A ordem é estável: no mesmo dia, primeiro os saldos iniciais e depois os lançamentos na ordem em que foram feitos.
@@ -145,18 +197,16 @@ final class CoinCost
         return array_values(array_filter(Currency::inSpace($ws), Currency::isCrypto(...)));
     }
 
-    /** Grava o custo de um lançamento que já existe, inclusive de empréstimo, que não tem tela de edição. */
+    /** Grava o custo ou o valor de venda de um lançamento que já existe, inclusive de empréstimo, que não tem tela de edição. */
     public static function setCost(int $ws, array $e, int $version): void
     {
-        if (!self::accepts($e)) {
-            throw HttpError::notFound();
-        }
+        $column = self::column($e) ?? throw HttpError::notFound();
         $cost = self::read('cost');
-        if (Db::run('UPDATE gf_entries SET cost_cents = ?, updated_by = ?, updated_at = UTC_TIMESTAMP(), version = version + 1 WHERE id = ? AND workspace_id = ? AND version = ? AND deleted_at IS NULL',
+        if (Db::run("UPDATE gf_entries SET $column = ?, updated_by = ?, updated_at = UTC_TIMESTAMP(), version = version + 1 WHERE id = ? AND workspace_id = ? AND version = ? AND deleted_at IS NULL",
             [$cost, Session::userId(), $e['id'], $ws, $version])->rowCount() !== 1) {
             throw new UserError('Outra pessoa já alterou este lançamento. Confira a situação atual.');
         }
-        Audit::log('custo.informado', Auth::user(), $ws, Ledger::describe(['cost_cents' => $cost] + $e));
+        Audit::log($column === 'cost_cents' ? 'custo.informado' : 'venda.informada', Auth::user(), $ws, Ledger::describe([$column => $cost] + $e));
     }
 
     /** Lê um campo de custo. Vazio é diferente de zero: quer dizer que não foi informado. */

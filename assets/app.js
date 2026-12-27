@@ -191,6 +191,7 @@ if (form) {
     const { from, to } = form.elements;
     const incoming = form.querySelector('[data-entra]');
     const cost = form.querySelector('[data-custo]');
+    const sale = form.querySelector('[data-venda]');
     const cryptos = (form.dataset.criptos ?? '').split(' ');
     const mark = (field, coin) => {
       const label = form.querySelector(`label[for="${field.id}"]`);
@@ -203,6 +204,8 @@ if (form) {
       mark(form.elements.amount, out);
       // O custo só existe quando entra criptomoeda de fora, não entre carteiras da mesma.
       if (cost) cost.hidden = !cryptos.includes(into) || (to && out === into);
+      // Na troca por outra cripto, o valor é o custo da que entra.
+      if (sale) sale.hidden = !cryptos.includes(out) || Boolean(to && cryptos.includes(into));
       if (!incoming) return;
       const differs = Boolean(out && into && out !== into);
       incoming.hidden = !differs;
