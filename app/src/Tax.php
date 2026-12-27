@@ -6,17 +6,26 @@ namespace Gf;
 /**
  * Números de um ano para apoiar a declaração do IRPF. Só entra o que foi pago ou recebido. Receitas e gastos são só
  * os em reais; os bens e as dívidas em outra moeda aparecem nela, porque o sistema não converte. As criptomoedas têm
- * uma tabela própria, com o custo de aquisição em reais.
+ * uma tabela própria, com o custo de aquisição em reais. O vale-alimentação não é renda tributável, então os depósitos
+ * dele só aparecem em um aviso.
  */
 final class Tax
 {
+    /** Base: Lei 7.713/1988, art. 6º, I, e Parecer SEI 2634/2024/MF da PGFN. */
+    public const string VOUCHER = 'Depósitos de vale-alimentação no ano: {valor}. Ficam fora das receitas porque não há imposto de renda sobre esse benefício. O saldo do vale também não entra nos bens. Se o informe de rendimentos do empregador trouxer o valor, siga o informe.';
+
     /** @return array<string,mixed> */
     public static function year(int $ws, int $year): array
     {
         $f = ['de' => "$year-01-01", 'ate' => "$year-12-31", 'tipo' => '', 'categoria' => 0, 'conta' => 0, 'cartaoId' => 0, 'pessoa' => 0, 'texto' => '', 'cartao' => 'fatura', 'moeda' => 'BRL'];
         $months = $income = $deduct = [];
+        $voucher = 0;
         foreach (Report::rows($ws, $f, 50_000) as $r) {
             if (!$r['paid']) {
+                continue;
+            }
+            if ($r['voucher'] && $r['kind'] === 'receita') {
+                $voucher += $r['cents'];
                 continue;
             }
             $cat = $r['category'] ?? t('Juros de empréstimos');
@@ -61,7 +70,7 @@ final class Tax
         $names = [];
         foreach (Ledger::items('conta', $ws) as $a) {
             $names[$a['id']] = $a['name'];
-            if ($a['kind'] === 'cripto') {
+            if ($a['kind'] === 'cripto' || Voucher::is($a)) {
                 continue;
             }
             $assets[] = ['group' => t(in_array($a['kind'], Ledger::WALLETS, true) ? 'Carteira' : 'Conta'), 'currency' => $a['currency'], 'name' => $a['name'], 'before' => $b0[$a['id']] ?? 0, 'now' => $b1[$a['id']] ?? 0, 'note' => ''];
@@ -89,7 +98,7 @@ final class Tax
             }
         }
         $used = static fn (array $x): bool => $x['before'] !== 0 || $x['now'] !== 0;
-        return ['cats' => $cats, 'months' => $months, 'income' => array_values($income), 'deduct' => array_values($deduct),
+        return ['cats' => $cats, 'months' => $months, 'income' => array_values($income), 'deduct' => array_values($deduct), 'voucher' => $voucher,
             'crypto' => $crypto, 'missing' => $missing, 'names' => $names,
             'foreign' => array_any([...$assets, ...$debts], static fn (array $x): bool => $x['currency'] !== 'BRL') || Currency::inSpace($ws) !== ['BRL'],
             'assets' => array_values(array_filter($assets, $used)), 'debts' => array_values(array_filter($debts, $used))];

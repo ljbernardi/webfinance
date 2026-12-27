@@ -69,6 +69,8 @@ O sistema precisa de internet. Nenhuma tela e nenhum dado financeiro ficam guard
 
 **Lançar.** Escolha despesa, receita ou transferência. O valor aceita somas, como `70+138,50`. Compras no cartão podem ser parceladas e entram na fatura certa pelo dia de fechamento. Datas futuras ficam pendentes até alguém marcar como pagas.
 
+**Vale-alimentação.** Em Cartões, escolha "Vale-alimentação", informe o valor mensal e o dia do depósito e, se já houver saldo no cartão, o saldo inicial. O depósito entra sozinho no saldo todo mês (no último dia, se o mês for mais curto), sem precisar do Cron. Para descontar uma compra, lance uma despesa e escolha o vale: ela sai do saldo no dia da compra, sem fatura. O que sobra fica para o mês seguinte. Ao mudar o valor ou o dia, os depósitos que já caíram ficam como estão. Se um depósito vier diferente, corrija só ele na tela do mês. O vale não faz transferências nem paga fatura, e na tela do mês fica em uma tabela separada, fora dos totais. Nos relatórios ele entra, com um aviso de quanto é. No resumo do IRPF os depósitos não contam como receita. Para arquivar, o saldo precisa estar zerado, e os depósitos param.
+
 **Mês.** Mostra o saldo no início, as entradas, as saídas e o saldo no fim (ou o previsto, no mês atual e nos próximos). Compra no cartão conta como saída no mês em que a fatura vence. Pagar a fatura e transferir entre contas não são entrada nem saída.
 
 **Contas fixas.** Repetem todo mês. Ao mudar o valor ou o vencimento, a mudança vale da data informada em diante e não altera o que já foi pago nem o que foi editado à mão.

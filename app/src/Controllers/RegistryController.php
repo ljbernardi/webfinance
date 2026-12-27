@@ -3,9 +3,9 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Audit, Auth, Categories, CoinCost, Currency, Db, HttpError, Ledger, Money, Month, Quotes, RateLimit, Request, Session, UserError, View, Workspaces};
+use Gf\{App, Audit, Auth, Categories, CoinCost, Currency, Db, HttpError, Ledger, Money, Month, Quotes, RateLimit, Request, Session, UserError, View, Voucher, Workspaces};
 
-/** Contas, carteiras, cartões, contas fixas e categorias. */
+/** Contas, carteiras, cartões, vale-alimentação, contas fixas e categorias. */
 final class RegistryController
 {
     /** @return array<string,mixed> */
@@ -18,7 +18,8 @@ final class RegistryController
         return $w;
     }
 
-    private function act(callable $fn, int $ws, string $route, string $ok): void
+    /** @param array<string,mixed> $back endereço da volta depois de um erro; vazio, o do formulário de edição */
+    private function act(callable $fn, int $ws, string $route, string $ok, array $back = []): void
     {
         $q = ['e' => $ws];
         try {
@@ -26,7 +27,9 @@ final class RegistryController
             Session::flash('ok', is_string($text) ? $text : $ok);
         } catch (UserError $e) {
             Session::flash('erro', $e->getMessage());
-            if (Request::int('id') && Request::raw('toggle') === '') {
+            if ($back) {
+                $q += $back;
+            } elseif (Request::int('id') && Request::raw('toggle') === '') {
                 $q['editar'] = Request::int('id');
             }
         }
@@ -54,11 +57,11 @@ final class RegistryController
         $this->accountPage(true);
     }
 
-    /** Contas e carteiras ficam na mesma tabela, e cada página mostra só as suas. */
+    /** Contas, carteiras e vales ficam na mesma tabela, e cada página mostra só os seus. */
     private function accountPage(bool $wallets): void
     {
         $w = $this->space('leitor');
-        $of = static fn (array $a): bool => in_array($a['kind'], Ledger::WALLETS, true) === $wallets;
+        $of = static fn (array $a): bool => !Voucher::is($a) && in_array($a['kind'], Ledger::WALLETS, true) === $wallets;
         $id = Request::int('editar');
         if ($id && !$of(Ledger::item('conta', $w['id'], $id))) {
             throw HttpError::notFound();
@@ -166,7 +169,7 @@ final class RegistryController
         $this->act(static function () use ($w, $wallet): void {
             $id = Request::int('id');
             $old = $id ? Ledger::item('conta', $w['id'], $id) : null;
-            if ($old && in_array($old['kind'], Ledger::WALLETS, true) !== $wallet) {
+            if ($old && (Voucher::is($old) || in_array($old['kind'], Ledger::WALLETS, true) !== $wallet)) {
                 throw HttpError::notFound();
             }
             // A moeda é a do momento da criação. O que vier no formulário para uma conta que já existe é ignorado, e o tipo da carteira também.
@@ -202,7 +205,19 @@ final class RegistryController
             $current[$c['id']] = ['month' => $m, 'total' => array_sum(array_column($now, 'total'))];
             $used[$c['id']] = array_sum(array_map(static fn (array $i): int => max(0, $i['open']), $mine));
         }
-        $this->page('cartao', 'cartoes', t('Cartões'), compact('current', 'used'));
+        $vouchers = Voucher::all($w['id']);
+        $id = $w['role'] !== 'leitor' ? Request::int('vale') : 0;
+        $voucher = $id ? (array_column($vouchers, null, 'id')[$id] ?? throw HttpError::notFound()) : null;
+        $this->page('cartao', 'cartoes', t('Cartões'), compact('current', 'used', 'vouchers', 'voucher') + [
+            'balances' => Ledger::balances($w['id'], Month::today(), true), 'isVoucher' => $voucher || Request::query('tipo') === 'vale',
+        ]);
+    }
+
+    public function saveVoucher(): void
+    {
+        $w = $this->space('editor');
+        $id = Request::int('id');
+        $this->act(static fn () => Voucher::save($w['id'], $id), $w['id'], 'cartoes', t('Vale-alimentação salvo.'), $id ? ['vale' => $id] : ['tipo' => 'vale']);
     }
 
     public function saveCard(): void
@@ -226,6 +241,13 @@ final class RegistryController
     public function recurring(): void
     {
         $w = $this->space('leitor');
+        // O depósito do vale-alimentação é tratado em Cartões.
+        $list = array_values(array_filter(Ledger::items('fixa', $w['id']), static fn (array $r): bool => !Voucher::isDeposit($w['id'], $r['id'])));
+        if (Voucher::isDeposit($w['id'], Request::int('editar'))) {
+            throw HttpError::notFound();
+        }
+        $type = Request::query('tipo') === 'receita' ? 'receita' : 'despesa';
+        $used = array_column($list, 'type', 'id')[Request::int('editar')] ?? $type;
         $names = $currencies = [];
         foreach (['conta' => 'c', 'cartao' => 'k', 'categoria' => 'g'] as $what => $p) {
             foreach (Ledger::items($what, $w['id']) as $i) {
@@ -234,24 +256,32 @@ final class RegistryController
             }
         }
         $this->page('fixa', 'fixas', t('Contas fixas'), [
-            'names' => $names, 'currencies' => $currencies,
-            'accounts' => Ledger::items('conta', $w['id'], false), 'cards' => Ledger::items('cartao', $w['id'], false), 'categories' => Ledger::items('categoria', $w['id'], false),
+            'list' => $list, 'names' => $names, 'currencies' => $currencies,
+            'accounts' => $used === 'receita' ? Ledger::accountsIn($w['id']) : Ledger::items('conta', $w['id'], false), 'cards' => Ledger::items('cartao', $w['id'], false), 'categories' => Ledger::items('categoria', $w['id'], false),
             'people' => Db::all('SELECT u.id, u.name FROM gf_members m JOIN gf_users u ON u.id = m.user_id WHERE m.workspace_id = ? ORDER BY u.name', [$w['id']]),
-            'type' => Request::query('tipo') === 'receita' ? 'receita' : 'despesa',
+            'type' => $type,
         ]);
+    }
+
+    /** Id da conta fixa do formulário. O depósito de um vale não é alterado por aqui. */
+    private function fixed(int $ws): int
+    {
+        $id = Request::int('id');
+        return Voucher::isDeposit($ws, $id) ? throw HttpError::notFound() : $id;
     }
 
     public function saveRecurring(): void
     {
         $w = $this->space('editor');
-        $id = Request::int('id');
+        $id = $this->fixed($w['id']);
         $this->act(static fn (): string => Ledger::saveRecurring($w['id'], $id), $w['id'], 'fixas', '');
     }
 
     public function toggleRecurring(): void
     {
         $w = $this->space('editor');
-        $this->act(static fn () => Ledger::toggleRecurring($w['id'], Request::int('id')), $w['id'], 'fixas', t('Situação alterada.'));
+        $id = $this->fixed($w['id']);
+        $this->act(static fn () => Ledger::toggleRecurring($w['id'], $id), $w['id'], 'fixas', t('Situação alterada.'));
     }
 
     public function categories(): void
@@ -280,19 +310,22 @@ final class RegistryController
         $w = $this->space('editor');
         $what = Request::text('what');
         $route = ['conta' => 'contas', 'cartao' => 'cartoes', 'categoria' => 'categorias', 'emprestimo' => 'emprestimos', 'investimento' => 'investimentos'][$what] ?? throw HttpError::notFound();
-        if ($what === 'conta' && in_array(Ledger::item('conta', $w['id'], Request::int('id'))['kind'], Ledger::WALLETS, true)) {
-            $route = 'carteiras';
-        }
-        $this->act(static fn () => Db::tx(static function () use ($w, $what): void {
+        $kind = $what === 'conta' ? Ledger::item('conta', $w['id'], Request::int('id'))['kind'] : '';
+        $vale = $kind === Voucher::KIND;
+        $route = $vale ? 'cartoes' : (in_array($kind, Ledger::WALLETS, true) ? 'carteiras' : $route);
+        $this->act(static fn () => Db::tx(static function () use ($w, $what, $vale): void {
             $i = Ledger::item($what, $w['id'], Request::int('id'), true);
             $on = !$i['archived'];
+            if ($vale) {
+                $on ? Voucher::stop($w['id'], $i['id']) : Voucher::resume($w['id'], $i['id']);
+            }
             if ($on) {
                 $col = ['conta' => 'account_id', 'cartao' => 'card_id', 'categoria' => 'category_id'][$what] ?? null;
                 if ($col && Db::value("SELECT 1 FROM gf_recurring WHERE workspace_id = ? AND $col = ? AND active = 1 LIMIT 1", [$w['id'], $i['id']])) {
                     throw new UserError('Há contas fixas ativas que usam este cadastro. Encerre ou altere essas contas antes.');
                 }
                 if ($what === 'conta' && (Ledger::balances($w['id'], '2099-12-31', false)[$i['id']] ?? 0) !== 0) {
-                    throw new UserError('O saldo desta conta não está zerado. Transfira o valor para outra conta antes de arquivar.');
+                    throw new UserError($vale ? 'O saldo deste vale não está zerado. Lance a diferença como despesa ou receita antes de arquivar.' : 'O saldo desta conta não está zerado. Transfira o valor para outra conta antes de arquivar.');
                 }
             }
             Ledger::saveItem($what, $w['id'], $i['id'], Request::int('version'), ['archived' => (int) $on]);

@@ -9,13 +9,13 @@ namespace Gf;
  */
 final class Categories
 {
-    /** Nomes que a importação de planilha também cria. */
-    private const array IMPORTED = ['despesa' => ['Beleza', 'Animais de estimação']];
+    /** Nomes que não vêm em todo espaço: a importação de planilha cria as despesas, e o vale-alimentação, a receita. */
+    private const array LATER = ['receita' => ['Vale-alimentação'], 'despesa' => ['Beleza', 'Animais de estimação']];
 
     /** @return list<string> */
     public static function names(string $type): array
     {
-        return array_values(array_unique([...Ledger::DEFAULT_CATEGORIES['casa'][$type], ...Ledger::DEFAULT_CATEGORIES['negocio'][$type], ...self::IMPORTED[$type] ?? []]));
+        return array_values(array_unique([...Ledger::DEFAULT_CATEGORIES['casa'][$type], ...Ledger::DEFAULT_CATEGORIES['negocio'][$type], ...self::LATER[$type]]));
     }
 
     /** Nome padrão que corresponde ao texto, escrito em qualquer um dos idiomas, ou null se for personalizada. */

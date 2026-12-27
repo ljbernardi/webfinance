@@ -67,7 +67,7 @@ final class Assets
         }
         $account = null;
         if (Request::int('from')) {
-            $a = Db::one('SELECT * FROM gf_accounts WHERE id = ? AND workspace_id = ? AND archived = 0', [Request::int('from'), $ws]) ?? throw new UserError('Escolha uma conta.');
+            $a = Db::one('SELECT * FROM gf_accounts WHERE id = ? AND workspace_id = ? AND archived = 0 AND kind <> ?', [Request::int('from'), $ws, Voucher::KIND]) ?? throw new UserError('Escolha uma conta.');
             if ($date < $a['opening_date']) {
                 throw new UserError('A conta {conta} começa em {data}. Use uma data a partir desse dia ou deixe sem conta.', ['conta' => $a['name'], 'data' => Lang::date($a['opening_date'])]);
             }

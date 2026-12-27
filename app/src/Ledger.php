@@ -53,10 +53,10 @@ final class Ledger
         return $what === 'categoria' ? Categories::sorted($list) : $list;
     }
 
-    /** Contas em uso na moeda pedida. @return list<array<string,mixed>> */
-    public static function accountsIn(int $ws, string $currency): array
+    /** Contas em uso que pagam fatura, empréstimo e investimento, todas ou só as da moeda pedida. O vale não serve. @return list<array<string,mixed>> */
+    public static function accountsIn(int $ws, ?string $currency = null): array
     {
-        return array_values(array_filter(self::items('conta', $ws, false), static fn (array $a): bool => $a['currency'] === $currency));
+        return array_values(array_filter(self::items('conta', $ws, false), static fn (array $a): bool => !Voucher::is($a) && ($currency === null || $a['currency'] === $currency)));
     }
 
     /** @return array<string,mixed> */
@@ -146,7 +146,7 @@ final class Ledger
     /**
      * Entradas e saídas do mês. Transferências, pagamentos de fatura, investimentos, ajustes e o principal de
      * empréstimos ficam fora; as compras do cartão entram no mês da fatura. Com filtro de conta, valem só os
-     * lançamentos dela, sem as compras do cartão.
+     * lançamentos dela, sem as compras do cartão. O vale-alimentação fica fora, a não ser que seja a conta escolhida.
      *
      * @return array<string,array{in:int,out:int}> moeda => totais
      */
@@ -159,6 +159,10 @@ final class Ledger
                 $more .= " AND e.$col = ?";
                 $args[] = $v;
             }
+        }
+        if (!$account) {
+            $more .= ' AND (a.kind IS NULL OR a.kind <> ?)';
+            $args[] = Voucher::KIND;
         }
         $out = [];
         foreach (Db::all(
@@ -298,6 +302,9 @@ final class Ledger
             $accounts[] = $usable('conta', Request::int('to'), $old['to_account_id'] ?? null);
             if ($accounts[0]['id'] === $accounts[1]['id']) {
                 throw new UserError('Escolha duas contas diferentes.');
+            }
+            if (array_any($accounts, Voucher::is(...))) {
+                throw new UserError('O vale-alimentação não faz nem recebe transferências.');
             }
             [$d['account_id'], $d['to_account_id']] = [$accounts[0]['id'], $accounts[1]['id']];
             $currency = $accounts[0]['currency'];
@@ -448,7 +455,7 @@ final class Ledger
             // A trava no cartão impede que duas pessoas paguem a mesma fatura ao mesmo tempo.
             $card = self::item('cartao', $ws, $cardId, true);
             $open = self::invoices($ws, $month, $month, $cardId)[0]['open'] ?? 0;
-            $account = Db::one('SELECT * FROM gf_accounts WHERE id = ? AND workspace_id = ?', [Request::int('from'), $ws])
+            $account = Db::one('SELECT * FROM gf_accounts WHERE id = ? AND workspace_id = ? AND kind <> ?', [Request::int('from'), $ws, Voucher::KIND])
                 ?? throw new UserError('Selecione a conta para pagar a fatura.');
             if ($account['currency'] !== $card['currency']) {
                 throw new UserError('A fatura está em {moeda}. Escolha uma conta nessa moeda.', ['moeda' => $card['currency']]);
@@ -470,8 +477,14 @@ final class Ledger
 
     // ---------------------------------------------------------------- contas fixas
 
-    /** Cria os lançamentos das contas fixas até o mês pedido, no máximo um ano à frente. */
+    /** Cria os lançamentos das contas fixas até o mês pedido, no máximo um ano à frente, e recebe os depósitos dos vales. */
     public static function generate(int $ws, string $month): void
+    {
+        self::createDue($ws, $month);
+        Voucher::receive($ws);
+    }
+
+    private static function createDue(int $ws, string $month): void
     {
         $target = min($month, Month::add(Month::current(), 12));
         if (!Db::value('SELECT 1 FROM gf_recurring WHERE workspace_id = ? AND active = 1 AND generated_until < ? LIMIT 1', [$ws, $target])) {
@@ -510,7 +523,7 @@ final class Ledger
      *
      * @return array{int,int} quantos mudaram e quantos foram mantidos
      */
-    private static function reapply(int $ws, int $id, string $from): array
+    public static function reapply(int $ws, int $id, string $from): array
     {
         $r = self::item('fixa', $ws, $id);
         $ref = $r['card_id'] !== null ? self::item('cartao', $ws, $r['card_id']) : self::item('conta', $ws, $r['account_id']);
@@ -561,6 +574,9 @@ final class Ledger
             $_POST['date'] = '2099-01-01';
             unset($_POST['invoice']);
             $d = array_intersect_key(self::read($ws, $type, $old), array_flip(['description', 'amount_cents', 'account_id', 'card_id', 'category_id', 'person_id']));
+            if ($type === 'receita' && $d['account_id'] !== null && Voucher::is(self::item('conta', $ws, $d['account_id']))) {
+                throw new UserError('O depósito do vale-alimentação é definido em Cartões.');
+            }
             $d['day'] = $day;
             if (!$old) {
                 $start = Month::parse(Request::text('start')) ?? throw new UserError('Informe o mês de início como 03/2026.');

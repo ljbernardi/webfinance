@@ -128,6 +128,9 @@ final class ReportController
         if ($t['pending_in'] || $t['pending_out']) {
             $pdf->paragraph(t('Inclui pendentes: {receber} a receber e {pagar} a pagar.', ['receber' => $m($t['pending_in']), 'pagar' => $m($t['pending_out'])]));
         }
+        if ($t['voucher_in'] || $t['voucher_out']) {
+            $pdf->paragraph(t('Inclui o vale-alimentação: {entrou} de depósitos e {saiu} de compras.', ['entrou' => $m($t['voucher_in']), 'saiu' => $m($t['voucher_out'])]));
+        }
         if (count($r['months']) > 1) {
             $pdf->title('Por mês');
             $pdf->table(['Mês' => 62, 'Receitas' => -40, 'Despesas' => -40, 'Diferença' => -40], array_map(static fn (array $x): array => [Month::label($x['month']), $m($x['inflow']), $m($x['outflow']), $m($x['inflow'] - $x['outflow'])], $r['months']), tones: $tones);
@@ -173,6 +176,9 @@ final class ReportController
         $pdf->paragraph(t('Apoio para preencher a declaração. Valem os informes de rendimentos e os recibos: o salário lançado aqui costuma ser o líquido, e só entra o que foi marcado como pago ou recebido.'));
         if ($t['foreign']) {
             $pdf->paragraph(t('Receitas e gastos em outras moedas não entram aqui, e os bens e as dívidas nelas aparecem sem conversão. Converta para reais pela regra da Receita Federal. As criptomoedas têm uma tabela própria, com o custo em reais.'));
+        }
+        if ($t['voucher']) {
+            $pdf->paragraph(t(Tax::VOUCHER, ['valor' => $m($t['voucher'])]));
         }
         $lines = static fn (array $l): array => [...array_map(static fn (array $x): array => [$x['category'], $x['name'], (string) $x['n'], $m($x['cents'])], $l), [t('Total'), '', '', $m(array_sum(array_column($l, 'cents')))]];
         $pdf->title('Recebido por mês');

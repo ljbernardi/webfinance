@@ -8,7 +8,7 @@ Controle de finanças de casa ou de um pequeno negócio, para duas ou mais pesso
 
 - Contas bancárias, transferências e contas fixas, com saldo previsto para o fim do mês.
 - Carteiras de dinheiro em espécie e de criptomoedas, e contas em qualquer moeda oficial, sem misturar os totais.
-- Cartões com fatura, parcelas e limite.
+- Cartões com fatura, parcelas e limite, e vale-alimentação com depósito mensal.
 - Empréstimos tomados e fornecidos, e investimentos.
 - Relatórios com filtros, exportação em CSV e PDF e resumo para o IRPF.
 - Importação de planilha mensal do Excel, com prévia e opção de desfazer.

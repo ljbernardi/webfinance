@@ -33,6 +33,7 @@ $groups = ['Despesas' => 'despesa', 'Receitas' => 'receita'];
 <?php if ($q['tipo'] === ''): ?><div class="main"><dt><?= h('Receitas menos despesas') ?></dt><dd><?= money($result, $cur) ?></dd></div><?php endif ?>
 <div><dt><?= h('Lançamentos') ?></dt><dd><?= $totals['n'] ?></dd></div></dl>
 <?php if ($totals['pending_in'] || $totals['pending_out']): ?><p class="hint"><?= h('Inclui valores ainda pendentes:') ?> <?= implode(', ', array_filter([$totals['pending_in'] ? h('{valor} a receber', ['valor' => '<span class="in">' . money($totals['pending_in'], $cur) . '</span>']) : '', $totals['pending_out'] ? h('{valor} a pagar', ['valor' => '<span class="out">' . money($totals['pending_out'], $cur) . '</span>']) : ''])) ?>.</p><?php endif ?>
+<?php if ($totals['voucher_in'] || $totals['voucher_out']): ?><p class="hint"><?= h('Inclui o vale-alimentação: {entrou} de depósitos e {saiu} de compras.', ['entrou' => money($totals['voucher_in'], $cur), 'saiu' => money($totals['voucher_out'], $cur)]) ?> <?= h('Na tela do mês ele fica separado.') ?></p><?php endif ?>
 
 <?php if ($totals['n']): ?><p class="row"><a class="btn alt" href="<?= $link([], 'relatorios.csv') ?>"><?= h('Baixar CSV') ?></a><a class="btn alt" href="<?= $link([], 'relatorios.pdf') ?>"><?= h('Baixar PDF') ?></a></p><?php endif ?>
 <?php if (!$totals['n']): ?><p><?= h('Nenhum lançamento com estes filtros.') ?></p><?php else: ?>
