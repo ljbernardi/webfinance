@@ -7,9 +7,9 @@ use Gf\Controllers\{AccountController, AdminController, AppController, AssetsCon
 
 final class App
 {
-    public const string VERSION = '0.7.5';
+    public const string VERSION = '0.8.0';
     /** Data desta versão, mostrada no rodapé. */
-    public const string RELEASED = '2026-12-26';
+    public const string RELEASED = '2026-12-27';
 
     /**
      * rota => [método, classe, função, acesso]. Acesso: public (qualquer um), pending (senha já
@@ -46,6 +46,7 @@ final class App
         'administracao.espaco-apagar' => ['POST', AdminController::class, 'deleteSpace', 'user'],
         'administracao.backup' => ['GET', AdminController::class, 'deletedBackup', 'user'],
         'administracao.backup-excluir' => ['POST', AdminController::class, 'dropBackup', 'user'],
+        'administracao.convite' => ['POST', AdminController::class, 'inviteLink', 'user'],
         'administracao.encerrar' => ['POST', AdminController::class, 'endSessions', 'user'],
         'tarefas' => ['GET', AdminController::class, 'cron', 'public'],
         'inicio' => ['GET', WorkspaceController::class, 'index', 'user'],
@@ -69,6 +70,8 @@ final class App
         'fatura.pagar' => ['POST', LedgerController::class, 'pay', 'user'],
         'contas' => ['GET', RegistryController::class, 'accounts', 'user'],
         'conta.salvar' => ['POST', RegistryController::class, 'saveAccount', 'user'],
+        'carteiras' => ['GET', RegistryController::class, 'wallets', 'user'],
+        'carteira.salvar' => ['POST', RegistryController::class, 'saveWallet', 'user'],
         'cartoes' => ['GET', RegistryController::class, 'cards', 'user'],
         'cartao.salvar' => ['POST', RegistryController::class, 'saveCard', 'user'],
         'fixas' => ['GET', RegistryController::class, 'recurring', 'user'],
@@ -85,6 +88,7 @@ final class App
         'backup' => ['GET', BackupController::class, 'show', 'user'],
         'backup.baixar' => ['POST', BackupController::class, 'download', 'user'],
         'backup.guardado' => ['POST', BackupController::class, 'downloadStored', 'user'],
+        'backup.senha' => ['POST', BackupController::class, 'secret', 'user'],
         'restaurar' => ['GET', BackupController::class, 'choose', 'user'],
         'backup.restaurar' => ['POST', BackupController::class, 'restore', 'user'],
         'emprestimos' => ['GET', AssetsController::class, 'loans', 'user'],
@@ -161,7 +165,11 @@ final class App
             Migrator::migrate();
         }
         Session::start();
-        Lang::fromUser(Auth::user());
+        $user = Auth::user();
+        Lang::fromUser($user);
+        if ($user) {
+            Device::remember($user);
+        }
 
         $r = Request::query('r') ?: 'inicio';
         $route = self::ROUTES[$r] ?? throw HttpError::notFound();

@@ -18,12 +18,21 @@ final class Ledger
     ];
 
     private const array ITEM_TABLES = ['conta' => 'gf_accounts', 'cartao' => 'gf_cards', 'categoria' => 'gf_categories', 'fixa' => 'gf_recurring', 'emprestimo' => 'gf_loans', 'investimento' => 'gf_investments'];
+    /** Contas que aparecem em Carteiras. A moeda e o tipo delas não mudam. */
+    public const array WALLETS = ['carteira', 'cripto'];
     /** Tipos que aumentam o saldo da conta. */
     private const string PLUS = "'receita', 'emp_entra', 'resgate', 'ajuste_entra'";
-    private const string LIST = 'SELECT e.*, a.name AS account, t.name AS to_account, k.name AS card, c.name AS category, c.std AS category_std, p.name AS person, ub.name AS updated_name
+    private const string LIST = 'SELECT e.*, a.name AS account, t.name AS to_account, k.name AS card, c.name AS category, c.std AS category_std, p.name AS person, ub.name AS updated_name,
+        COALESCE(a.currency, k.currency, l.currency, i.currency) AS currency, t.currency AS to_currency
         FROM gf_entries e LEFT JOIN gf_accounts a ON a.id = e.account_id LEFT JOIN gf_accounts t ON t.id = e.to_account_id
         LEFT JOIN gf_cards k ON k.id = e.card_id LEFT JOIN gf_categories c ON c.id = e.category_id
-        LEFT JOIN gf_users p ON p.id = e.person_id LEFT JOIN gf_users ub ON ub.id = e.updated_by';
+        LEFT JOIN gf_users p ON p.id = e.person_id LEFT JOIN gf_users ub ON ub.id = e.updated_by
+        LEFT JOIN gf_loans l ON l.id = e.loan_id LEFT JOIN gf_investments i ON i.id = e.investment_id';
+
+    private const string LIST_CHECK = "SELECT 1 FROM gf_entries e LEFT JOIN gf_accounts a ON a.id = e.account_id LEFT JOIN gf_accounts t ON t.id = e.to_account_id
+        LEFT JOIN gf_cards k ON k.id = e.card_id LEFT JOIN gf_loans l ON l.id = e.loan_id LEFT JOIN gf_investments i ON i.id = e.investment_id
+        WHERE e.workspace_id = ? AND ((e.type = 'transferencia' AND (a.currency = t.currency) <> (e.to_amount_cents IS NULL))
+            OR a.currency <> k.currency OR a.currency <> l.currency OR a.currency <> i.currency) LIMIT 1";
 
     public static function seedCategories(int $ws, string $kind): void
     {
@@ -42,6 +51,12 @@ final class Ledger
         $list = Db::all('SELECT * FROM ' . self::ITEM_TABLES[$what] . ' WHERE workspace_id = ?' . ($archived ? '' : ' AND archived = 0')
             . ' ORDER BY ' . ($what === 'fixa' ? 'active DESC, day, description' : 'archived, name'), [$ws]);
         return $what === 'categoria' ? Categories::sorted($list) : $list;
+    }
+
+    /** Contas em uso na moeda pedida. @return list<array<string,mixed>> */
+    public static function accountsIn(int $ws, string $currency): array
+    {
+        return array_values(array_filter(self::items('conta', $ws, false), static fn (array $a): bool => $a['currency'] === $currency));
     }
 
     /** @return array<string,mixed> */
@@ -120,6 +135,8 @@ final class Ledger
      * Entradas e saídas do mês. Transferências, pagamentos de fatura, investimentos, ajustes e o principal de
      * empréstimos ficam fora; as compras do cartão entram no mês da fatura. Com filtro de conta, valem só os
      * lançamentos dela, sem as compras do cartão.
+     *
+     * @return array<string,array{in:int,out:int}> moeda => totais
      */
     public static function totals(int $ws, string $month, int $account = 0, int $category = 0, int $person = 0): array
     {
@@ -127,20 +144,25 @@ final class Ledger
         $args = [$ws, $month, Month::last($month), $month];
         foreach (['account_id' => $account, 'category_id' => $category, 'person_id' => $person] as $col => $v) {
             if ($v) {
-                $more .= " AND $col = ?";
+                $more .= " AND e.$col = ?";
                 $args[] = $v;
             }
         }
-        $r = Db::one(
-            "SELECT CAST(COALESCE(SUM(CASE WHEN type = 'receita' AND card_id IS NULL THEN amount_cents WHEN type = 'emp_entra' THEN interest_cents ELSE 0 END), 0) AS SIGNED) AS inflow,
-                    CAST(COALESCE(SUM(CASE WHEN type = 'despesa' THEN amount_cents WHEN type = 'receita' AND card_id IS NOT NULL THEN -amount_cents WHEN type = 'emp_sai' THEN interest_cents ELSE 0 END), 0) AS SIGNED) AS outflow
-             FROM gf_entries WHERE workspace_id = ? AND deleted_at IS NULL AND ((account_id IS NOT NULL AND date BETWEEN ? AND ?) OR invoice_month = ?)$more",
+        $out = [];
+        foreach (Db::all(
+            "SELECT COALESCE(a.currency, k.currency) AS cur,
+                    CAST(SUM(CASE WHEN e.type = 'receita' AND e.card_id IS NULL THEN e.amount_cents WHEN e.type = 'emp_entra' THEN e.interest_cents ELSE 0 END) AS SIGNED) AS inflow,
+                    CAST(SUM(CASE WHEN e.type = 'despesa' THEN e.amount_cents WHEN e.type = 'receita' AND e.card_id IS NOT NULL THEN -e.amount_cents WHEN e.type = 'emp_sai' THEN e.interest_cents ELSE 0 END) AS SIGNED) AS outflow
+             FROM gf_entries e LEFT JOIN gf_accounts a ON a.id = e.account_id LEFT JOIN gf_cards k ON k.id = e.card_id
+             WHERE e.workspace_id = ? AND e.deleted_at IS NULL AND ((e.account_id IS NOT NULL AND e.date BETWEEN ? AND ?) OR e.invoice_month = ?)$more GROUP BY cur",
             $args
-        );
-        return ['in' => (int) $r['inflow'], 'out' => (int) $r['outflow']];
+        ) as $r) {
+            $out[$r['cur']] = ['in' => (int) $r['inflow'], 'out' => (int) $r['outflow']];
+        }
+        return $out;
     }
 
-    /** Saldo de cada conta até a data. @return array<int,int> conta => centavos */
+    /** Saldo de cada conta até a data, na moeda dela. @return array<int,int> conta => centavos */
     public static function balances(int $ws, string $until, bool $onlyPaid): array
     {
         $paid = $onlyPaid ? ' AND paid = 1' : '';
@@ -150,7 +172,7 @@ final class Ledger
                 SELECT id, IF(opening_date <= ?, opening_cents, 0) AS v FROM gf_accounts WHERE workspace_id = ?
                 UNION ALL SELECT account_id, IF(type IN (" . self::PLUS . "), amount_cents, -amount_cents) FROM gf_entries
                     WHERE workspace_id = ? AND deleted_at IS NULL AND account_id IS NOT NULL AND date <= ?$paid
-                UNION ALL SELECT to_account_id, amount_cents FROM gf_entries
+                UNION ALL SELECT to_account_id, COALESCE(to_amount_cents, amount_cents) FROM gf_entries
                     WHERE workspace_id = ? AND deleted_at IS NULL AND to_account_id IS NOT NULL AND date <= ?$paid
              ) x GROUP BY id",
             [$until, $ws, $ws, $until, $ws, $until]
@@ -164,12 +186,12 @@ final class Ledger
     public static function invoices(int $ws, string $from, string $to, int $card = 0): array
     {
         $rows = Db::all(
-            "SELECT e.card_id, k.name, k.due_day, e.invoice_month AS month,
+            "SELECT e.card_id, k.name, k.currency, k.due_day, e.invoice_month AS month,
                 CAST(SUM(CASE e.type WHEN 'despesa' THEN e.amount_cents WHEN 'receita' THEN -e.amount_cents ELSE 0 END) AS SIGNED) AS total,
                 CAST(SUM(IF(e.type = 'fatura', e.amount_cents, 0)) AS SIGNED) AS paid
              FROM gf_entries e JOIN gf_cards k ON k.id = e.card_id
              WHERE e.workspace_id = ? AND e.deleted_at IS NULL AND e.invoice_month BETWEEN ? AND ?" . ($card ? ' AND e.card_id = ?' : '') . '
-             GROUP BY e.card_id, k.name, k.due_day, e.invoice_month ORDER BY e.invoice_month, k.name',
+             GROUP BY e.card_id, k.name, k.currency, k.due_day, e.invoice_month ORDER BY e.invoice_month, k.name',
             $card ? [$ws, $from, $to, $card] : [$ws, $from, $to]
         );
         foreach ($rows as &$r) {
@@ -197,10 +219,32 @@ final class Ledger
 
     // ---------------------------------------------------------------- lançamentos
 
-    /** @param array<string,mixed> $e */
+    /** Moeda de um lançamento: a da conta ou a do cartão. @param array<string,mixed> $e */
+    public static function currency(array $e): string
+    {
+        return Db::value('SELECT currency FROM ' . ($e['account_id'] !== null ? 'gf_accounts' : 'gf_cards') . ' WHERE id = ?', [$e['account_id'] ?? $e['card_id']]);
+    }
+
+    /** @param array<string,mixed> $e com a coluna currency e, se a moeda de destino for outra, to_currency */
     public static function describe(array $e): string
     {
-        return $e['description'] . (($e['parts'] ?? null) ? " ({$e['part']}/{$e['parts']})" : '') . ', R$ ' . Money::plain((int) $e['amount_cents']) . ', ' . Lang::date($e['date']);
+        return $e['description'] . (($e['parts'] ?? null) ? " ({$e['part']}/{$e['parts']})" : '') . ', ' . Money::format((int) $e['amount_cents'], $e['currency'])
+            . (($e['to_amount_cents'] ?? null) !== null ? ' → ' . Money::format((int) $e['to_amount_cents'], $e['to_currency']) : '') . ', ' . Lang::date($e['date']);
+    }
+
+    /** Junta as moedas aos campos lidos do formulário, para descrever. @param array<string,mixed> $d @return array<string,mixed> */
+    private static function withCurrency(array $d): array
+    {
+        return $d + ['currency' => self::currency($d), 'to_currency' => ($d['to_account_id'] ?? null) === null ? null : self::currency(['account_id' => $d['to_account_id']])];
+    }
+
+    /**
+     * Falso se algum lançamento mistura moedas. As telas não deixam isso acontecer; serve para conferir um backup,
+     * que pode ter sido alterado.
+     */
+    public static function currenciesMatch(int $ws): bool
+    {
+        return !Db::value(self::LIST_CHECK, [$ws]);
     }
 
     /** @param array<string,mixed> $data */
@@ -229,7 +273,7 @@ final class Ledger
         $d = [
             'date' => Month::date(Request::text('date')),
             'description' => Request::name('description', 'a descrição', 120),
-            'amount_cents' => Money::parse(Request::text('amount')),
+            'amount_cents' => 0, 'to_amount_cents' => null,
             'account_id' => null, 'to_account_id' => null, 'card_id' => null, 'invoice_month' => null, 'category_id' => null,
         ];
         $accounts = [];
@@ -240,6 +284,7 @@ final class Ledger
                 throw new UserError('Escolha duas contas diferentes.');
             }
             [$d['account_id'], $d['to_account_id']] = [$accounts[0]['id'], $accounts[1]['id']];
+            $currency = $accounts[0]['currency'];
         } else {
             $c = $usable('categoria', Request::int('category'), $old['category_id'] ?? null);
             if ($c['type'] !== $type) {
@@ -252,13 +297,22 @@ final class Ledger
             if ($m[1] === 'c') {
                 $accounts[] = $usable('conta', (int) $m[2], $old['account_id'] ?? null);
                 $d['account_id'] = $accounts[0]['id'];
+                $currency = $accounts[0]['currency'];
             } else {
                 $k = $usable('cartao', (int) $m[2], $old['card_id'] ?? null);
                 $d['card_id'] = $k['id'];
+                $currency = $k['currency'];
                 $inv = Request::text('invoice');
                 $d['invoice_month'] = $inv === '' ? Month::invoice($d['date'], $k['closing_day'], $k['due_day'])
                     : (Month::parse($inv) ?? throw new UserError('Informe o mês da fatura como 03/2026.'));
             }
+        }
+        $d['amount_cents'] = Money::parse(Request::text('amount'), $currency);
+        if ($type === 'transferencia' && $accounts[1]['currency'] !== $currency) {
+            if (Request::text('amount_to') === '') {
+                throw new UserError('As contas têm moedas diferentes. Informe também o valor que entra, em {moeda}.', ['moeda' => $accounts[1]['currency']]);
+            }
+            $d['to_amount_cents'] = Money::parse(Request::text('amount_to'), $accounts[1]['currency']);
         }
         foreach ($accounts as $a) {
             if ($d['date'] < $a['opening_date']) {
@@ -283,7 +337,7 @@ final class Ledger
         $first = max(1, Request::int('first'));
         if ($d['card_id'] === null || $type !== 'despesa' || $parts === 1) {
             self::insert($ws, $d);
-            Audit::log('lancamento.criado', Auth::user(), $ws, self::describe($d));
+            Audit::log('lancamento.criado', Auth::user(), $ws, self::describe(self::withCurrency($d)));
             return 1;
         }
         if ($parts > 99 || $first > $parts) {
@@ -297,7 +351,7 @@ final class Ledger
         for ($i = $first; $i <= $parts; $i++) {
             self::insert($ws, ['amount_cents' => $values[$i - 1], 'invoice_month' => Month::add($d['invoice_month'], $i - $first), 'group_key' => $group, 'part' => $i, 'parts' => $parts] + $d);
         }
-        Audit::log('lancamento.criado', Auth::user(), $ws, t('{descricao}, parcelas {de} a {ate} de {valor}', ['descricao' => $d['description'], 'de' => $first, 'ate' => $parts, 'valor' => 'R$ ' . Money::plain($values[$first - 1])]));
+        Audit::log('lancamento.criado', Auth::user(), $ws, t('{descricao}, parcelas {de} a {ate} de {valor}', ['descricao' => $d['description'], 'de' => $first, 'ate' => $parts, 'valor' => Money::format($values[$first - 1], self::currency($d))]));
         return $parts - $first + 1;
     }
 
@@ -305,7 +359,11 @@ final class Ledger
     public static function update(int $ws, array $old, int $version): bool
     {
         $d = self::read($ws, $old['type'], $old);
-        return Db::tx(static function () use ($ws, $old, $version, $d): bool {
+        $next = $old['group_key'] !== null && Request::text('scope') === 'proximas';
+        if ($next && self::currency($d) !== $old['currency']) {
+            throw new UserError('O cartão ou a conta nova tem outra moeda. Altere só esta parcela.');
+        }
+        return Db::tx(static function () use ($ws, $old, $version, $d, $next): bool {
             $set = implode(', ', array_map(static fn (string $c): string => "$c = ?", array_keys($d)));
             $ok = Db::run("UPDATE gf_entries SET $set, updated_by = ?, updated_at = UTC_TIMESTAMP(), version = version + 1 WHERE id = ? AND workspace_id = ? AND version = ? AND deleted_at IS NULL",
                 [...array_values($d), Session::userId(), $old['id'], $ws, $version])->rowCount();
@@ -313,13 +371,13 @@ final class Ledger
                 return false;
             }
             $extra = '';
-            if ($old['group_key'] !== null && Request::text('scope') === 'proximas') {
+            if ($next) {
                 $n = Db::run('UPDATE gf_entries SET description = ?, amount_cents = ?, category_id = ?, person_id = ?, updated_by = ?, updated_at = UTC_TIMESTAMP(), version = version + 1
                               WHERE workspace_id = ? AND group_key = ? AND part > ? AND deleted_at IS NULL',
                     [$d['description'], $d['amount_cents'], $d['category_id'], $d['person_id'], Session::userId(), $ws, $old['group_key'], $old['part']])->rowCount();
                 $extra = ' ' . t('(e mais {n} parcelas)', ['n' => $n]);
             }
-            Audit::log('lancamento.alterado', Auth::user(), $ws, self::describe($old) . ' → ' . self::describe($d) . $extra);
+            Audit::log('lancamento.alterado', Auth::user(), $ws, self::describe($old) . ' → ' . self::describe(self::withCurrency($d)) . $extra);
             return true;
         });
     }
@@ -372,10 +430,13 @@ final class Ledger
             $open = self::invoices($ws, $month, $month, $cardId)[0]['open'] ?? 0;
             $account = Db::one('SELECT * FROM gf_accounts WHERE id = ? AND workspace_id = ?', [Request::int('from'), $ws])
                 ?? throw new UserError('Selecione a conta para pagar a fatura.');
+            if ($account['currency'] !== $card['currency']) {
+                throw new UserError('A fatura está em {moeda}. Escolha uma conta nessa moeda.', ['moeda' => $card['currency']]);
+            }
             $date = Month::date(Request::text('date'));
-            $value = Money::parse(Request::text('amount'));
+            $value = Money::parse(Request::text('amount'), $card['currency']);
             if ($value > $open) {
-                throw new UserError($open > 0 ? 'Falta pagar só {valor} desta fatura.' : 'Esta fatura já está paga.', ['valor' => 'R$ ' . Money::plain($open)]);
+                throw new UserError($open > 0 ? 'Falta pagar só {valor} desta fatura.' : 'Esta fatura já está paga.', ['valor' => Money::format($open, $card['currency'])]);
             }
             if ($account['archived'] || $date < $account['opening_date'] || $date > Month::today()) {
                 throw new UserError('Confira a conta e a data. O pagamento não pode ser no futuro nem antes do início da conta.');
@@ -383,7 +444,7 @@ final class Ledger
             $d = ['type' => 'fatura', 'date' => $date, 'description' => t('Fatura {cartao}, {mes}', ['cartao' => $card['name'], 'mes' => Month::label($month)]), 'amount_cents' => $value,
                 'account_id' => $account['id'], 'card_id' => $cardId, 'invoice_month' => $month, 'person_id' => Session::userId(), 'paid' => 1];
             self::insert($ws, $d);
-            Audit::log('fatura.paga', Auth::user(), $ws, self::describe($d));
+            Audit::log('fatura.paga', Auth::user(), $ws, self::describe($d + ['currency' => $card['currency']]));
         });
     }
 
@@ -489,14 +550,14 @@ final class Ledger
                 $d += ['type' => $type, 'generated_until' => Month::add($start, -1)];
             }
             $new = self::saveItem('fixa', $ws, $id, Request::int('version'), $d);
-            $text = t('{descricao}, {valor}, dia {dia}', ['descricao' => $d['description'], 'valor' => 'R$ ' . Money::plain($d['amount_cents']), 'dia' => $day]);
+            $text = t('{descricao}, {valor}, dia {dia}', ['descricao' => $d['description'], 'valor' => Money::format($d['amount_cents'], self::currency($d)), 'dia' => $day]);
             if (!$old) {
                 Audit::log('fixa.criada', Auth::user(), $ws, $text);
                 return t('Conta fixa criada.');
             }
             [$changed, $kept] = self::reapply($ws, $new, $from);
             $since = Lang::date($from);
-            Audit::log('fixa.alterada', Auth::user(), $ws, t('{novo}, a partir de {data} (antes: {valor}, dia {dia})', ['novo' => $text, 'data' => $since, 'valor' => 'R$ ' . Money::plain($old['amount_cents']), 'dia' => $old['day']]));
+            Audit::log('fixa.alterada', Auth::user(), $ws, t('{novo}, a partir de {data} (antes: {valor}, dia {dia})', ['novo' => $text, 'data' => $since, 'valor' => Money::format($old['amount_cents'], self::currency($old)), 'dia' => $old['day']]));
             return t('Conta fixa salva. Vale a partir de {data}.', ['data' => $since]) . ' ' . t($changed === 1 ? '1 lançamento já criado mudou.' : '{n} lançamentos já criados mudaram.', ['n' => $changed])
                 . ($kept ? ' ' . t($kept === 1 ? '1 ficou como estava, porque já foi pago ou editado.' : '{n} ficaram como estavam, porque já foram pagos ou editados.', ['n' => $kept]) : '');
         });

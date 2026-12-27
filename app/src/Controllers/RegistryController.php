@@ -3,9 +3,9 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Audit, Auth, Categories, Db, Ledger, Money, Month, RateLimit, Request, Session, UserError, View, Workspaces};
+use Gf\{App, Audit, Auth, Categories, Currency, Db, HttpError, Ledger, Money, Month, RateLimit, Request, Session, UserError, View, Workspaces};
 
-/** Contas, cartões, contas fixas e categorias. */
+/** Contas, carteiras, cartões, contas fixas e categorias. */
 final class RegistryController
 {
     /** @return array<string,mixed> */
@@ -46,27 +46,72 @@ final class RegistryController
 
     public function accounts(): void
     {
+        $this->accountPage(false);
+    }
+
+    public function wallets(): void
+    {
+        $this->accountPage(true);
+    }
+
+    /** Contas e carteiras ficam na mesma tabela, e cada página mostra só as suas. */
+    private function accountPage(bool $wallets): void
+    {
         $w = $this->space('leitor');
-        $this->page('conta', 'contas', t('Contas'), ['balances' => Ledger::balances($w['id'], Month::today(), true)]);
+        $of = static fn (array $a): bool => in_array($a['kind'], Ledger::WALLETS, true) === $wallets;
+        $id = Request::int('editar');
+        if ($id && !$of(Ledger::item('conta', $w['id'], $id))) {
+            throw HttpError::notFound();
+        }
+        $this->page('conta', $wallets ? 'carteiras' : 'contas', t($wallets ? 'Carteiras' : 'Contas'), [
+            'balances' => Ledger::balances($w['id'], Month::today(), true), 'list' => array_values(array_filter(Ledger::items('conta', $w['id']), $of)),
+        ]);
+    }
+
+    /** Tipo e moeda de uma carteira nova. @return array{kind:string,currency:string} */
+    private static function newWallet(): array
+    {
+        if (Request::raw('cripto') !== '1') {
+            return ['kind' => 'carteira', 'currency' => Currency::needed()];
+        }
+        $code = Request::text('moeda');
+        return ['kind' => 'cripto', 'currency' => Currency::isCrypto($code) ? $code : throw new UserError('Escolha uma das criptomoedas da lista.')];
     }
 
     public function saveAccount(): void
     {
+        $this->storeAccount(false);
+    }
+
+    public function saveWallet(): void
+    {
+        $this->storeAccount(true);
+    }
+
+    private function storeAccount(bool $wallet): void
+    {
         $w = $this->space('editor');
-        $this->act(static function () use ($w): void {
+        $this->act(static function () use ($w, $wallet): void {
             $id = Request::int('id');
-            $d = ['name' => Request::name('name', 'o nome', 60), 'kind' => Request::text('kind'), 'opening_cents' => Money::parse(Request::text('opening') ?: '0', true, true), 'opening_date' => Month::date(Request::text('opening_date'))];
-            if (!in_array($d['kind'], ['corrente', 'poupanca', 'dinheiro', 'outra'], true)) {
+            $old = $id ? Ledger::item('conta', $w['id'], $id) : null;
+            if ($old && in_array($old['kind'], Ledger::WALLETS, true) !== $wallet) {
+                throw HttpError::notFound();
+            }
+            // A moeda é a do momento da criação. O que vier no formulário para uma conta que já existe é ignorado, e o tipo da carteira também.
+            $kind = $wallet ? ($old ? ['kind' => $old['kind'], 'currency' => $old['currency']] : self::newWallet())
+                : ['kind' => Request::text('kind'), 'currency' => $old['currency'] ?? Currency::needed()];
+            $d = ['name' => Request::name('name', 'o nome', 60), ...$kind, 'opening_cents' => Money::parse(Request::text('opening') ?: '0', $kind['currency'], true, true), 'opening_date' => Month::date(Request::text('opening_date'))];
+            if (!$wallet && !in_array($d['kind'], ['corrente', 'poupanca', 'dinheiro', 'outra'], true)) {
                 throw new UserError('Escolha o tipo da conta.');
             }
-            Db::tx(static function () use ($w, $id, $d): void {
+            Db::tx(static function () use ($w, $id, $d, $wallet): void {
                 if ($id && Db::value('SELECT 1 FROM gf_entries WHERE workspace_id = ? AND (account_id = ? OR to_account_id = ?) AND date < ? AND deleted_at IS NULL LIMIT 1', [$w['id'], $id, $id, $d['opening_date']])) {
                     throw new UserError('Já há lançamentos antes desta data. Escolha uma data de início anterior a eles.');
                 }
                 Ledger::saveItem('conta', $w['id'], $id, Request::int('version'), $d);
-                Audit::log($id ? 'conta.alterada' : 'conta.criada', Auth::user(), $w['id'], t('{nome}, saldo inicial {valor}', ['nome' => $d['name'], 'valor' => 'R$ ' . Money::plain($d['opening_cents'])]));
+                Audit::log(($wallet ? 'carteira.' : 'conta.') . ($id ? 'alterada' : 'criada'), Auth::user(), $w['id'], t('{nome}, saldo inicial {valor}', ['nome' => $d['name'], 'valor' => Money::format($d['opening_cents'], $d['currency'])]));
             });
-        }, $w['id'], 'contas', t('Conta salva.'));
+        }, $w['id'], $wallet ? 'carteiras' : 'contas', t($wallet ? 'Carteira salva.' : 'Conta salva.'));
     }
 
     public function cards(): void
@@ -92,7 +137,8 @@ final class RegistryController
         $this->act(static function () use ($w): void {
             $id = Request::int('id');
             $limit = Request::text('limit');
-            $d = ['name' => Request::name('name', 'o nome', 60), 'closing_day' => Request::int('closing_day'), 'due_day' => Request::int('due_day'), 'limit_cents' => $limit === '' ? null : Money::parse($limit)];
+            $currency = $id ? Ledger::item('cartao', $w['id'], $id)['currency'] : Currency::needed();
+            $d = ['name' => Request::name('name', 'o nome', 60), 'closing_day' => Request::int('closing_day'), 'due_day' => Request::int('due_day'), 'limit_cents' => $limit === '' ? null : Money::parse($limit, $currency), 'currency' => $currency];
             if ($d['closing_day'] < 1 || $d['closing_day'] > 31 || $d['due_day'] < 1 || $d['due_day'] > 31) {
                 throw new UserError('Os dias de fechamento e vencimento precisam ser de 1 a 31.');
             }
@@ -106,14 +152,15 @@ final class RegistryController
     public function recurring(): void
     {
         $w = $this->space('leitor');
-        $names = [];
+        $names = $currencies = [];
         foreach (['conta' => 'c', 'cartao' => 'k', 'categoria' => 'g'] as $what => $p) {
             foreach (Ledger::items($what, $w['id']) as $i) {
                 $names[$p . $i['id']] = $i['name'];
+                $currencies[$p . $i['id']] = $i['currency'] ?? '';
             }
         }
         $this->page('fixa', 'fixas', t('Contas fixas'), [
-            'names' => $names,
+            'names' => $names, 'currencies' => $currencies,
             'accounts' => Ledger::items('conta', $w['id'], false), 'cards' => Ledger::items('cartao', $w['id'], false), 'categories' => Ledger::items('categoria', $w['id'], false),
             'people' => Db::all('SELECT u.id, u.name FROM gf_members m JOIN gf_users u ON u.id = m.user_id WHERE m.workspace_id = ? ORDER BY u.name', [$w['id']]),
             'type' => Request::query('tipo') === 'receita' ? 'receita' : 'despesa',
@@ -158,7 +205,10 @@ final class RegistryController
     {
         $w = $this->space('editor');
         $what = Request::text('what');
-        $route = ['conta' => 'contas', 'cartao' => 'cartoes', 'categoria' => 'categorias', 'emprestimo' => 'emprestimos', 'investimento' => 'investimentos'][$what] ?? throw \Gf\HttpError::notFound();
+        $route = ['conta' => 'contas', 'cartao' => 'cartoes', 'categoria' => 'categorias', 'emprestimo' => 'emprestimos', 'investimento' => 'investimentos'][$what] ?? throw HttpError::notFound();
+        if ($what === 'conta' && in_array(Ledger::item('conta', $w['id'], Request::int('id'))['kind'], Ledger::WALLETS, true)) {
+            $route = 'carteiras';
+        }
         $this->act(static fn () => Db::tx(static function () use ($w, $what): void {
             $i = Ledger::item($what, $w['id'], Request::int('id'), true);
             $on = !$i['archived'];

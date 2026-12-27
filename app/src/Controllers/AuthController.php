@@ -4,7 +4,7 @@ declare(strict_types=1);
 namespace Gf\Controllers;
 
 use chillerlan\QRCode\{QRCode, QROptions};
-use Gf\{App, Audit, Auth, Config, Crypto, Db, HttpError, Lang, Mailer, RateLimit, Request, Session, Totp, UserError, View};
+use Gf\{App, Audit, Auth, Config, Crypto, Db, Device, HttpError, Lang, Mailer, RateLimit, Request, Session, Totp, UserError, View};
 
 final class AuthController
 {
@@ -22,12 +22,18 @@ final class AuthController
         $email = mb_strtolower(Request::text('email'));
         $pw = Request::raw('password');
         $pair = 'login:' . Request::ip() . ':' . $email;
-        // O par vem primeiro: assim um único endereço não esgota o limite geral da conta de outra pessoa.
-        RateLimit::hit($pair, 5, 900);
-        RateLimit::hit('login-ip:' . Request::ip(), 50, 900);
-        RateLimit::hit('login-conta:' . $email, 100, 3600);
-
         $u = strlen($pw) <= 1000 ? Auth::byEmail($email) : null;
+        $device = Device::known($u);
+        if ($device !== null) {
+            // Aparelho em que a pessoa já entrou tem limite próprio, que as tentativas de fora não gastam.
+            $pair = "login-aparelho:$device";
+            RateLimit::hit($pair, 10, 900);
+        } else {
+            // O limite geral da conta vem por último, para um único endereço não o esgotar.
+            RateLimit::hit('login-ip:' . Request::ip(), 50, 900);
+            RateLimit::hit($pair, 5, 900);
+            RateLimit::hit('login-conta:' . $email, 100, 3600);
+        }
         if (!Crypto::verifyPassword($pw, $u['password_hash'] ?? null)) {
             if ($u) {
                 Audit::log('login.senha_errada', $u);
@@ -226,6 +232,8 @@ final class AuthController
             Audit::log('senha.redefinida', $u);
         });
         Session::renew(null);
+        // O link do e-mail prova quem é, então este aparelho entra mesmo com o limite geral esgotado.
+        Device::remember(Auth::find($u['id']));
         Session::flash('ok', t('Senha alterada. Entre com a nova senha.'));
         App::redirect('entrar');
     }

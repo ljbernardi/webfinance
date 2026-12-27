@@ -13,12 +13,13 @@ $fail = static function (string $m) use (&$bad): void {
     echo "FALHA $m\n";
 };
 /** Textos em português que não aparecem na tela: comparações com a planilha, registro de erros e banco. */
-$ignore = ['Saldo Inicial', 'Sem categoria', 'Helvetica', 'Lax', 'Relationship', 'Target', 'Id', 'not all', '(prefers-color-scheme: dark)'];
+$ignore = ['Saldo Inicial', 'Sem categoria', 'Helvetica', 'Lax', 'Relationship', 'Target', 'Id', 'not all', '(prefers-color-scheme: dark)',
+    'Bitcoin', 'Ethereum', 'Tether', 'USD Coin', 'Solana', 'Hyperliquid', 'Zcash'];
 $found = [];
 $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$root/app", FilesystemIterator::SKIP_DOTS));
 foreach ($files as $f) {
     $p = substr((string) $f, strlen("$root/app/"));
-    if ($f->getExtension() !== 'php' || preg_match('#^(vendor|storage|config|migrations)/|^textos\.php$#', $p)) {
+    if ($f->getExtension() !== 'php' || preg_match('#^(vendor|storage|config|migrations)/|^(textos|moedas)\.php$#', $p)) {
         continue;
     }
     $prev = $calls = [];
@@ -64,6 +65,18 @@ foreach (['receita', 'despesa'] as $type) {
                 $fail("categoria ambígua em $lang: \"$c\"");
             }
         }
+    }
+}
+// Toda moeda tem código de três letras, até 4 casas e nome próprio em cada idioma, e não se confunde com uma criptomoeda.
+$coins = require "$root/app/moedas.php";
+foreach ($coins as $code => $c) {
+    if (!preg_match('/^[A-Z]{3}$/D', $code) || count($c) !== 4 || $c[0] < 0 || $c[0] > 4 || in_array('', array_map(trim(...), array_slice($c, 1)), true) || Gf\Currency::isCrypto($code)) {
+        $fail("moeda com erro: $code");
+    }
+}
+foreach ([1, 2, 3] as $i) {
+    if (count(array_unique(array_column($coins, $i))) !== count($coins)) {
+        $fail('duas moedas com o mesmo nome');
     }
 }
 foreach ($texts as $pt => $pair) {

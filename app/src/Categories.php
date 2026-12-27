@@ -33,7 +33,7 @@ final class Categories
     }
 
     /** Ao contrário de Import::key, mantém números e sinais: "Food 2" não é "Food". */
-    private static function fold(string $s): string
+    public static function fold(string $s): string
     {
         return strtr(mb_strtolower(trim($s)), ['á' => 'a', 'à' => 'a', 'â' => 'a', 'ã' => 'a', 'é' => 'e', 'ê' => 'e', 'í' => 'i', 'ó' => 'o', 'ô' => 'o', 'õ' => 'o', 'ú' => 'u', 'ç' => 'c', 'ñ' => 'n']);
     }

@@ -6,7 +6,7 @@ namespace Gf;
 /**
  * Idioma da interface, escolhido por cada pessoa. O que as pessoas digitam nunca é traduzido.
  *
- * Datas, valores e arquivos exportados acompanham o idioma. A moeda é sempre o real.
+ * Datas, valores e arquivos exportados acompanham o idioma. A moeda é outra escolha, em Currency.
  */
 final class Lang
 {

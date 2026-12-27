@@ -30,6 +30,9 @@ final class Session
     private static ?array $row = null;
     /** @var array<string,mixed> */
     private static array $data = [];
+    /** Cookie de quem ainda não entrou. Com ele, abrir a tela de entrada não grava nada no banco. */
+    private const string VISITOR = 'gf_visita';
+    private static ?string $visitor = null;
 
     private static function cookie(): string
     {
@@ -149,8 +152,28 @@ final class Session
         Db::run('UPDATE gf_sessions SET data = ? WHERE id_hash = ?', [json_encode((object) self::$data, JSON_THROW_ON_ERROR), self::$row['id_hash']]);
     }
 
+    /** Já passou pela senha? Antes disso, o código do formulário vem do cookie de visita. */
+    private static function known(): bool
+    {
+        return self::userId() !== null || self::pendingId() !== null;
+    }
+
+    private static function visitor(): ?string
+    {
+        $c = $_COOKIE[self::VISITOR] ?? '';
+        return self::$visitor ??= is_string($c) && preg_match('/^[\w\-]{43}$/D', $c) ? $c : null;
+    }
+
     public static function csrf(): string
     {
+        if (!self::known()) {
+            if (self::visitor() === null) {
+                self::$visitor = Crypto::token();
+                setcookie(self::VISITOR, self::$visitor, ['path' => Request::basePath(), 'secure' => str_starts_with((string) Config::get('base_url'), 'https://'),
+                    'httponly' => true, 'samesite' => 'Lax']);
+            }
+            return Crypto::mac(self::$visitor, 'visita');
+        }
         if (!isset(self::$data['csrf'])) {
             self::set('csrf', Crypto::token());
         }
@@ -208,7 +231,7 @@ final class Session
 
     public static function checkCsrf(): void
     {
-        $have = self::$data['csrf'] ?? '';
+        $have = self::known() ? self::$data['csrf'] ?? '' : (self::visitor() !== null ? Crypto::mac(self::$visitor, 'visita') : '');
         if ($have === '' || !hash_equals($have, Request::raw('_csrf'))) {
             throw new HttpError(403, 'O formulário expirou. Volte, atualize a página e tente de novo.');
         }

@@ -185,6 +185,29 @@ if (form) {
     where.addEventListener('change', sync);
     sync();
   }
+  // Com mais de uma moeda no espaço, o rótulo do valor diz qual é, e a transferência entre moedas pede os dois valores.
+  if (form.dataset.moedas) {
+    const coins = JSON.parse(form.dataset.moedas);
+    const { from, to } = form.elements;
+    const incoming = form.querySelector('[data-entra]');
+    const mark = (field, coin) => {
+      const label = form.querySelector(`label[for="${field.id}"]`);
+      label.dataset.text ??= label.textContent;
+      label.textContent = label.dataset.text + (coin ? ` (${coin})` : '');
+    };
+    const sync = () => {
+      const out = coins[where ? where.value : 'c' + from.value];
+      mark(form.elements.amount, out);
+      if (!incoming) return;
+      const into = coins['c' + to.value];
+      const differs = Boolean(out && into && out !== into);
+      incoming.hidden = !differs;
+      form.elements.amount_to.required = differs;
+      mark(form.elements.amount_to, into);
+    };
+    for (const el of [where, from, to]) el?.addEventListener('change', sync);
+    sync();
+  }
   if (category) {
     const known = JSON.parse(form.dataset.suggest);
     let touched = category.value !== '';
@@ -194,6 +217,31 @@ if (form) {
       if (!touched && id && category.querySelector(`option[value="${id}"]`)) category.value = String(id);
     });
   }
+}
+
+// Carteira nova: a lista de criptomoedas só aparece com a caixa marcada.
+const wallet = document.getElementById('carteira');
+if (wallet?.elements.cripto) {
+  const sync = () => {
+    const crypto = wallet.elements.cripto.checked;
+    for (const el of wallet.querySelectorAll('[data-cripto]')) el.hidden = (el.dataset.cripto === '1') !== crypto;
+    wallet.elements.moeda.required = crypto;
+  };
+  wallet.elements.cripto.addEventListener('change', sync);
+  sync();
+}
+
+// Trocar o idioma troca a moeda. O campo "visto" diz ao servidor que a pessoa viu a troca e pôde escolher outra.
+const language = document.getElementById('idioma');
+if (language) {
+  const seen = document.createElement('input');
+  seen.type = 'hidden';
+  seen.name = 'visto';
+  seen.value = '1';
+  language.append(seen);
+  language.elements.idioma.addEventListener('change', () => {
+    language.elements.moeda.value = JSON.parse(language.dataset.moedas)[language.elements.idioma.value];
+  });
 }
 
 // Relatórios: mostra só os campos do tipo de período escolhido.

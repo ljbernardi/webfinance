@@ -69,9 +69,39 @@ function select(string $name, string $label, array $options, string $current = '
     return '<div class="field"><label for="s-' . e($name) . '">' . e(t($label)) . '</label><select id="s-' . e($name) . '" name="' . e($name) . "\" $attrs>$o</select></div>";
 }
 
-function money(int $cents): string
+function money(int $cents, string $currency): string
 {
-    return 'R$ ' . e(Gf\Money::plain($cents));
+    return e(Gf\Money::format($cents, $currency));
+}
+
+/** Um valor por moeda, cada um em sua linha. @param array<string,int> $sums moeda => valor */
+function moneys(array $sums): string
+{
+    return implode('<br>', array_map(money(...), $sums, array_keys($sums)));
+}
+
+/** Nome da conta ou do cartão, com a moeda quando a lista tem mais de uma. */
+function named(array $i, array $all): string
+{
+    return $i['name'] . (count(array_unique(array_column($all, 'currency'))) > 1 ? " ({$i['currency']})" : '');
+}
+
+/** Contas e carteiras para um campo de escolha. @return array<int|string,string> */
+function accountOptions(array $list, string $empty = 'Escolha'): array
+{
+    $out = ['' => t($empty)];
+    foreach ($list as $a) {
+        $out[$a['id']] = named($a, $list);
+    }
+    return $out;
+}
+
+/** Diz em que moeda um cadastro novo fica, ou pede para escolher uma. */
+function currencyNote(string $text = 'Moeda: <strong>{moeda}</strong>. Ela não muda depois. Para usar outra, <a href="{link}">troque a sua moeda</a> antes de salvar.'): string
+{
+    $mine = Gf\Currency::mine();
+    return $mine === '' ? '<p class="note bad">' . h('Você ainda não escolheu a sua moeda. <a href="{link}">Escolher agora</a>', ['link' => u('aparencia')]) . '</p>'
+        : '<p class="hint">' . h($text, ['moeda' => e(Gf\Currency::label($mine)), 'link' => u('aparencia')]) . '</p>';
 }
 
 /** Dia e mês, com o ano só quando não é o da página. */
@@ -96,23 +126,24 @@ function amount(array $en): string
         'transferencia' => ['', ''],
         default => ['', '− '],
     };
-    return '<span class="' . $cls . '">' . $sign . money($en['amount_cents']) . '</span>';
+    return '<span class="' . $cls . '">' . $sign . money($en['amount_cents'], $en['currency']) . (($en['to_amount_cents'] ?? null) !== null ? ' → ' . money($en['to_amount_cents'], $en['to_currency']) : '') . '</span>';
 }
 
-/** Lista que junta contas e cartões, com prefixo c ou k. */
+/** Lista que junta contas, carteiras e cartões, com prefixo c ou k. */
 function where(array $accounts, array $cards, string $current, string $empty = 'Escolha', string $attrs = 'required'): string
 {
     $o = '<option value="">' . e(t($empty)) . '</option>';
-    foreach (['Contas' => ['c', $accounts], 'Cartões' => ['k', $cards]] as $label => [$p, $list]) {
+    $wallet = static fn (array $a): bool => in_array($a['kind'], Gf\Ledger::WALLETS, true);
+    foreach (['Contas' => ['c', array_filter($accounts, static fn (array $a): bool => !$wallet($a))], 'Carteiras' => ['c', array_filter($accounts, $wallet)], 'Cartões' => ['k', $cards]] as $label => [$p, $list]) {
         if ($list) {
             $o .= "<optgroup label=\"" . e(t($label)) . '">';
             foreach ($list as $i) {
-                $o .= "<option value=\"$p{$i['id']}\"" . ($current === $p . $i['id'] ? ' selected' : '') . '>' . e($i['name']) . '</option>';
+                $o .= "<option value=\"$p{$i['id']}\"" . ($current === $p . $i['id'] ? ' selected' : '') . '>' . e(named($i, [...$accounts, ...$cards])) . '</option>';
             }
             $o .= '</optgroup>';
         }
     }
-    return "<div class=\"field\"><label for=\"s-where\">" . e(t('Conta ou cartão')) . "</label><select id=\"s-where\" name=\"where\" $attrs>$o</select></div>";
+    return "<div class=\"field\"><label for=\"s-where\">" . e(t('Conta, carteira ou cartão')) . "</label><select id=\"s-where\" name=\"where\" $attrs>$o</select></div>";
 }
 
 /** @return array<int|string,string> */
@@ -155,10 +186,11 @@ function archiveButton(array $w, string $what, array $i): string
 
 const SECTIONS = [
     ['mes' => 'Mês', 'cartoes' => 'Cartões', 'fixas' => 'Contas fixas', 'relatorios' => 'Relatórios'],
-    ['contas' => 'Contas', 'investimentos' => 'Investimentos', 'emprestimos' => 'Empréstimos'],
+    ['contas' => 'Contas', 'carteiras' => 'Carteiras', 'investimentos' => 'Investimentos', 'emprestimos' => 'Empréstimos'],
     ['categorias' => 'Categorias', 'espaco' => 'Pessoas'],
 ];
 const ACCOUNT_KINDS = ['corrente' => 'Conta corrente', 'poupanca' => 'Poupança', 'dinheiro' => 'Dinheiro', 'outra' => 'Outra'];
+const WALLET_KINDS = ['carteira' => 'Física', 'cripto' => 'Criptomoeda'];
 const INVESTMENT_KINDS = ['renda_fixa' => 'Renda fixa', 'acoes' => 'Ações e fundos imobiliários', 'fundo' => 'Fundo', 'previdencia' => 'Previdência', 'consorcio' => 'Consórcio', 'outro' => 'Outro'];
 const MOVE_NAMES = ['emp_sai' => 'Empréstimo', 'emp_entra' => 'Empréstimo', 'aplicacao' => 'Investimento', 'resgate' => 'Investimento', 'ajuste_sai' => 'Ajuste', 'ajuste_entra' => 'Ajuste'];
 const TYPE_NAMES = ['despesa' => 'Despesa', 'receita' => 'Receita', 'transferencia' => 'Transferência'];
@@ -184,6 +216,7 @@ const ACTION_NAMES = [
     'espaco.apagado' => 'Apagou o espaço',
     'espaco.renomeado' => 'Renomeou o espaço',
     'convite.enviado' => 'Convidou',
+    'convite.link' => 'Gerou o link do convite',
     'convite.cancelado' => 'Cancelou convite',
     'lancamento.criado' => 'Lançou',
     'lancamento.alterado' => 'Alterou lançamento',
@@ -201,6 +234,8 @@ const ACTION_NAMES = [
     'importacao.feita' => 'Importou planilha',
     'importacao.desfeita' => 'Desfez importação',
     'backup.baixado' => 'Baixou backup',
+    'backup.senha' => 'Definiu a senha dos backups automáticos',
+    'backup.senha_retirada' => 'Tirou a senha dos backups automáticos',
     'backup.excluido' => 'Excluiu o backup de espaço apagado',
     'backup.frequencia' => 'Mudou o backup automático',
     'backup.restaurado' => 'Restaurou backup',
@@ -210,6 +245,8 @@ const ACTION_NAMES = [
     'fixa.reativada' => 'Reativou conta fixa',
     'conta.criada' => 'Criou conta',
     'conta.alterada' => 'Alterou conta',
+    'carteira.criada' => 'Criou carteira',
+    'carteira.alterada' => 'Alterou carteira',
     'cartao.criado' => 'Criou cartão',
     'cartao.alterado' => 'Alterou cartão',
     'categoria.criada' => 'Criou categoria',

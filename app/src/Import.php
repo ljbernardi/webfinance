@@ -175,7 +175,7 @@ final class Import
         if ($blank) {
             $x = end($blank);
             $notes[] = t(count($blank) === 1 ? '{mes}: 1 linha sem descrição e fora do saldo da planilha ({valor}) não entra.' : '{mes}: {n} linhas sem descrição e fora do saldo da planilha ({valor} cada) não entram.',
-                ['mes' => Month::label($m), 'n' => count($blank), 'valor' => 'R$ ' . Money::plain($x['out'] ?: $x['in'])]);
+                ['mes' => Month::label($m), 'n' => count($blank), 'valor' => Money::format($x['out'] ?: $x['in'], 'BRL')]);
         }
         foreach ($skipped as $x) {
             if (($x['desc'] !== '' || $x['cat'] !== '') && ($x['in'] || $x['out'])) {
@@ -217,7 +217,7 @@ final class Import
                 }
                 $total = $g[$r][$c + 4] ?? null;
                 if (is_float($total) && abs(self::cents($total) - array_sum(array_column($items, 'cents'))) > 1) {
-                    $d['notes'][] = t('Cartão {cartao}, {mes}: a soma das compras é diferente do total da planilha ({valor}).', ['cartao' => $name, 'mes' => Month::label($m), 'valor' => 'R$ ' . Money::plain(self::cents($total))]);
+                    $d['notes'][] = t('Cartão {cartao}, {mes}: a soma das compras é diferente do total da planilha ({valor}).', ['cartao' => $name, 'mes' => Month::label($m), 'valor' => Money::format(self::cents($total), 'BRL')]);
                 }
                 $d['cards'][$key]['invoices'][$m] = [...($d['cards'][$key]['invoices'][$m] ?? []), ...$items];
             }
@@ -255,7 +255,7 @@ final class Import
                     if ($day && $p > 0 && $day <= Month::today()) {
                         $moves[] = ['date' => $day, 'cents' => $p];
                     } elseif ($p) {
-                        $d['notes'][] = t('Empréstimo de {nome}: um pagamento de {valor} está sem data válida ou no futuro, não entra.', ['nome' => $name, 'valor' => 'R$ ' . Money::plain($p)]);
+                        $d['notes'][] = t('Empréstimo de {nome}: um pagamento de {valor} está sem data válida ou no futuro, não entra.', ['nome' => $name, 'valor' => Money::format($p, 'BRL')]);
                     }
                 }
                 $d['loans'][] = ['name' => $name, 'cents' => $cents, 'date' => $date, 'moves' => $moves];
@@ -473,7 +473,7 @@ final class Import
                 $diff = $month['open'] - $start;
                 $add(['type' => $diff > 0 ? 'ajuste_entra' : 'ajuste_sai', 'date' => $m, 'desc' => t('Ajuste para o saldo inicial da planilha'), 'cents' => abs($diff), 'paid' => 1]);
                 $notes[] = t('{mes}: a planilha abre com {abre}, mas o mês anterior fechou com {fechou}. Entra um ajuste de {ajuste}.',
-                    ['mes' => Month::label($m), 'abre' => 'R$ ' . Money::plain($month['open']), 'fechou' => 'R$ ' . Money::plain($start), 'ajuste' => 'R$ ' . Money::plain($diff)]);
+                    ['mes' => Month::label($m), 'abre' => Money::format($month['open'], 'BRL'), 'fechou' => Money::format($start, 'BRL'), 'ajuste' => Money::format($diff, 'BRL')]);
             }
             $running = $month['open'];
             $rows = $month['rows'];
@@ -537,11 +537,11 @@ final class Import
                     $add(['type' => $diff > 0 ? 'despesa' : 'receita', 'date' => $m, 'desc' => t($items ? 'Diferença entre a fatura e as compras' : 'Compras sem detalhe'), 'cents' => abs($diff), 'paid' => 1, 'card' => $k, 'invoice' => $m, 'label' => $diff > 0 ? self::NONE : 'Reembolsos']);
                     if ($items) {
                         $notes[] = t('Cartão {cartao}, {mes}: pago {pago}, compras somam {soma}. A diferença entra como uma linha na fatura.',
-                            ['cartao' => $c['name'], 'mes' => Month::label($m), 'pago' => 'R$ ' . Money::plain($pay), 'soma' => 'R$ ' . Money::plain($pay - $diff)]);
+                            ['cartao' => $c['name'], 'mes' => Month::label($m), 'pago' => Money::format($pay, 'BRL'), 'soma' => Money::format($pay - $diff, 'BRL')]);
                     }
                 } elseif ($pay === 0 && $diff !== 0 && $paid) {
                     $notes[] = t('Cartão {cartao}, {mes}: há compras de {valor} e nenhum pagamento na planilha. A fatura fica em aberto.',
-                        ['cartao' => $c['name'], 'mes' => Month::label($m), 'valor' => 'R$ ' . Money::plain(-$diff)]);
+                        ['cartao' => $c['name'], 'mes' => Month::label($m), 'valor' => Money::format(-$diff, 'BRL')]);
                 }
                 if ($pay > 0 && $paid) {
                     $add(['type' => 'fatura', 'date' => Month::day($m, $c['due']), 'desc' => t('Fatura {cartao}, {mes}', ['cartao' => $c['name'], 'mes' => Month::label($m)]), 'cents' => $pay, 'paid' => 1, 'card' => $k, 'invoice' => $m]);
@@ -584,7 +584,7 @@ final class Import
             }
             $mark = ['import_id' => $id];
             $first = array_key_first($data['months']);
-            $account = Ledger::saveItem('conta', $ws, 0, 0, ['name' => $accountName, 'kind' => 'corrente', 'opening_cents' => $data['months'][$first]['open'], 'opening_date' => $first] + $mark);
+            $account = Ledger::saveItem('conta', $ws, 0, 0, ['name' => $accountName, 'kind' => 'corrente', 'opening_cents' => $data['months'][$first]['open'], 'opening_date' => $first, 'currency' => 'BRL'] + $mark);
             $cardIds = $catIds = $invIds = [];
             foreach ($cards as $k => $c) {
                 $cardIds[$k] = Ledger::saveItem('cartao', $ws, 0, 0, ['name' => $c['name'], 'closing_day' => $c['closing'], 'due_day' => $c['due']] + $mark);

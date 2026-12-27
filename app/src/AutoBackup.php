@@ -68,6 +68,10 @@ final class AutoBackup
         if (!is_dir(self::dir()) && !@mkdir(self::dir(), 0700, true) && !is_dir(self::dir())) {
             throw new \RuntimeException('Não foi possível criar app/storage/backups.');
         }
+        // Se a hospedagem ignorar o .htaccess, a lista dos arquivos da pasta continua escondida.
+        if (!is_file(self::dir() . '/index.php')) {
+            @file_put_contents(self::dir() . '/index.php', "<?php http_response_code(404);\n");
+        }
         $file = "$prefix-" . date('Y-m-d-Hi') . '-' . bin2hex(random_bytes(16)) . '.gfbackup';
         $path = self::dir() . "/$file";
         // Lê de volta para perceber disco cheio ou cota esgotada.
@@ -92,11 +96,14 @@ final class AutoBackup
                     @unlink(self::dir() . "/$file");
                     $file = null;
                 }
-                $w = Db::one('SELECT id, name, kind FROM gf_workspaces WHERE id = ? FOR UPDATE', [$id]) ?? throw HttpError::notFound();
+                $w = Db::one('SELECT id, name, kind, backup_public, backup_private FROM gf_workspaces WHERE id = ? FOR UPDATE', [$id]) ?? throw HttpError::notFound();
                 $old = array_column(Db::all('SELECT file FROM gf_backups WHERE workspace_id = ? FOR UPDATE', [$id]), 'file');
+                // Se o espaço for restaurado, volta para as mesmas pessoas.
+                $members = array_column(Db::all('SELECT user_id, role FROM gf_members WHERE workspace_id = ?', [$id]), 'role', 'user_id');
                 $body = Backup::takeOut($w);
                 $file = self::write("apagado-$id", $body);
-                Db::run('INSERT INTO gf_deleted_workspaces (name, file, bytes, user_id, created_at) VALUES (?, ?, ?, ?, UTC_TIMESTAMP())', [$w['name'], $file, strlen($body), $user['id']]);
+                Db::run('INSERT INTO gf_deleted_workspaces (name, file, bytes, user_id, locked, members, created_at) VALUES (?, ?, ?, ?, ?, ?, UTC_TIMESTAMP())',
+                    [$w['name'], $file, strlen($body), $user['id'], (int) ($w['backup_public'] !== null), json_encode((object) $members, JSON_THROW_ON_ERROR)]);
                 Audit::log('espaco.apagado', $user, null, $w['name']);
                 return $old;
             });
@@ -115,9 +122,10 @@ final class AutoBackup
     {
         $file = null;
         try {
-            $body = Backup::make(Db::one('SELECT id, name, kind FROM gf_workspaces WHERE id = ?', [$id]), '');
+            $w = Db::one('SELECT id, name, kind, backup_public, backup_private FROM gf_workspaces WHERE id = ?', [$id]);
+            $body = Backup::lock(Backup::make($w, ''), $w);
             $file = self::write("espaco-$id", $body);
-            Db::run('INSERT INTO gf_backups (workspace_id, file, bytes, created_at) VALUES (?, ?, ?, UTC_TIMESTAMP())', [$id, $file, strlen($body)]);
+            Db::run('INSERT INTO gf_backups (workspace_id, file, bytes, locked, created_at) VALUES (?, ?, ?, ?, UTC_TIMESTAMP())', [$id, $file, strlen($body), (int) ($w['backup_public'] !== null)]);
             $file = null;
             Db::run('UPDATE gf_workspaces SET backup_at = UTC_TIMESTAMP(), backup_failed = 0 WHERE id = ?', [$id]);
             self::trim($id);
@@ -144,7 +152,7 @@ final class AutoBackup
     /** Só os que ainda existem no disco. @return list<array<string,mixed>> */
     public static function list(int $id): array
     {
-        return array_values(array_filter(Db::all('SELECT id, file, bytes, created_at FROM gf_backups WHERE workspace_id = ? ORDER BY id DESC', [$id]),
+        return array_values(array_filter(Db::all('SELECT id, file, bytes, locked, created_at FROM gf_backups WHERE workspace_id = ? ORDER BY id DESC', [$id]),
             static fn (array $b): bool => is_file(self::dir() . '/' . $b['file'])));
     }
 
@@ -156,11 +164,11 @@ final class AutoBackup
      */
     public static function forAdmin(array $user): array
     {
-        $list = Db::all("SELECT b.id, b.workspace_id, w.name AS workspace, b.file, b.bytes, b.created_at FROM gf_backups b
+        $list = Db::all("SELECT b.id, b.workspace_id, w.name AS workspace, b.file, b.bytes, b.locked, b.created_at FROM gf_backups b
             JOIN gf_workspaces w ON w.id = b.workspace_id JOIN gf_members m ON m.workspace_id = b.workspace_id
             WHERE m.user_id = ? AND m.role = 'admin'", [$user['id']]);
         if ($user['admin']) {
-            array_push($list, ...Db::all('SELECT id, NULL AS workspace_id, name AS workspace, file, bytes, created_at FROM gf_deleted_workspaces'));
+            array_push($list, ...Db::all('SELECT id, NULL AS workspace_id, name AS workspace, file, bytes, locked, created_at FROM gf_deleted_workspaces'));
         }
         usort($list, static fn (array $a, array $b): int => [$b['created_at'], $b['id']] <=> [$a['created_at'], $a['id']]);
         return array_values(array_filter($list, static fn (array $b): bool => is_file(self::dir() . '/' . $b['file'])));
@@ -179,6 +187,47 @@ final class AutoBackup
                 throw new UserError('Não foi possível remover o arquivo do backup, então nada foi excluído. Confira a permissão da pasta app/storage/backups.');
             }
         });
+    }
+
+    /**
+     * Quem participava do espaço apagado. Vazio nos apagados antes da versão 0.7.6, que não guardavam isso.
+     *
+     * @return array<int,string> pessoa => papel
+     */
+    public static function deletedMembers(int $id): array
+    {
+        $m = json_decode((string) Db::value('SELECT members FROM gf_deleted_workspaces WHERE id = ?', [$id]), true) ?: [];
+        $real = array_column(Db::all('SELECT id FROM gf_users'), 'id', 'id');
+        return array_intersect_key($m, $real);
+    }
+
+    /** Define ou tira (com senha vazia) a senha dos próximos backups automáticos. */
+    public static function setSecret(int $id, #[\SensitiveParameter] string $secret): void
+    {
+        Db::run('UPDATE gf_workspaces SET backup_public = ?, backup_private = ? WHERE id = ?', [...($secret === '' ? [null, null] : BackupKey::create($secret)), $id]);
+    }
+
+    /** Fecha com a senha atual os backups do espaço que ainda estão abertos. @return int quantos */
+    public static function lockStored(int $id): int
+    {
+        $w = Db::one('SELECT backup_public, backup_private FROM gf_workspaces WHERE id = ?', [$id]);
+        $n = 0;
+        foreach (array_filter(self::list($id), static fn (array $b): bool => !$b['locked']) as $b) {
+            self::replace($b, Backup::lock(self::load($b['file']), $w));
+            $n++;
+        }
+        return $n;
+    }
+
+    /** Regrava um backup já fechado com outro nome e só depois apaga o antigo. */
+    private static function replace(array $b, string $body): void
+    {
+        $file = self::write((string) preg_replace('/-\d{4}-\d\d-\d\d-\d{4}-.*$/', '', $b['file']), $body);
+        if (Db::run('UPDATE gf_backups SET file = ?, bytes = ?, locked = 1 WHERE id = ? AND file = ?', [$file, strlen($body), $b['id'], $b['file']])->rowCount() !== 1) {
+            @unlink(self::dir() . "/$file");
+            return;
+        }
+        @unlink(self::dir() . '/' . basename($b['file']));
     }
 
     /** Só para o administrador do sistema. */

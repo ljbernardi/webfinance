@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Assets, Audit, Auth, Db, HttpError, Ledger, RateLimit, Request, Session, UserError, View, Workspaces};
+use Gf\{App, Assets, Audit, Auth, Currency, Db, HttpError, Ledger, RateLimit, Request, Session, UserError, View, Workspaces};
 
 final class AssetsController
 {
@@ -41,7 +41,7 @@ final class AssetsController
     {
         $w = $this->space('leitor');
         $l = Assets::loans($w['id'], Request::int('id') ?: -1)[0] ?? throw HttpError::notFound();
-        View::show('emprestimo', $l['name'], ['w' => $w, 'canEdit' => $w['role'] !== 'leitor', 'l' => $l, 'moves' => Assets::moves($w['id'], 'loan_id', $l['id']), 'accounts' => Ledger::items('conta', $w['id'], false)]);
+        View::show('emprestimo', $l['name'], ['w' => $w, 'canEdit' => $w['role'] !== 'leitor', 'l' => $l, 'moves' => Assets::moves($w['id'], 'loan_id', $l['id']), 'accounts' => Ledger::accountsIn($w['id'], $l['currency'])]);
     }
 
     public function createLoan(): void
@@ -78,7 +78,7 @@ final class AssetsController
         $w = $this->space('leitor');
         $i = Assets::investments($w['id'], Request::int('id') ?: -1)[0] ?? throw HttpError::notFound();
         View::show('investimento', $i['name'], ['w' => $w, 'canEdit' => $w['role'] !== 'leitor', 'i' => $i, 'moves' => Assets::moves($w['id'], 'investment_id', $i['id']),
-            'values' => Db::all('SELECT date, value_cents FROM gf_investment_values WHERE investment_id = ? ORDER BY date DESC LIMIT 24', [$i['id']]), 'accounts' => Ledger::items('conta', $w['id'], false)]);
+            'values' => Db::all('SELECT date, value_cents FROM gf_investment_values WHERE investment_id = ? ORDER BY date DESC LIMIT 24', [$i['id']]), 'accounts' => Ledger::accountsIn($w['id'], $i['currency'])]);
     }
 
     public function saveInvestment(): void
@@ -89,6 +89,9 @@ final class AssetsController
             $d = ['name' => Request::name('name', 'o nome', 60), 'kind' => Request::text('kind'), 'owner' => mb_substr(Request::text('owner'), 0, 60)];
             if (!in_array($d['kind'], ['renda_fixa', 'acoes', 'fundo', 'previdencia', 'consorcio', 'outro'], true)) {
                 throw new UserError('Escolha o tipo do investimento.');
+            }
+            if (!$id) {
+                $d['currency'] = Currency::needed();
             }
             $new = Ledger::saveItem('investimento', $w['id'], $id, Request::int('version'), $d);
             Audit::log($id ? 'investimento.alterado' : 'investimento.criado', Auth::user(), $w['id'], $d['name']);

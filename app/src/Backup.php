@@ -13,22 +13,24 @@ final class Backup
     private const int MAX_FILE = 20_000_000;
     private const int MAX_JSON = 60_000_000;
     private const int MAX_ROWS = 100_000;
-    private const int ROUNDS = 600_000;
 
     /** tabela => [colunas copiadas, colunas que apontam para outra tabela], na ordem em que são recriadas. */
     private const array TABLES = [
         'gf_categories' => [['type', 'name', 'archived', 'version'], []],
-        'gf_accounts' => [['name', 'kind', 'opening_cents', 'opening_date', 'archived', 'version'], []],
-        'gf_cards' => [['name', 'closing_day', 'due_day', 'limit_cents', 'archived', 'version'], []],
-        'gf_loans' => [['direction', 'name', 'note', 'archived', 'version'], []],
-        'gf_investments' => [['name', 'kind', 'owner', 'archived', 'version'], []],
+        'gf_accounts' => [['name', 'kind', 'opening_cents', 'opening_date', 'currency', 'archived', 'version'], []],
+        'gf_cards' => [['name', 'closing_day', 'due_day', 'limit_cents', 'currency', 'archived', 'version'], []],
+        'gf_loans' => [['direction', 'name', 'note', 'currency', 'archived', 'version'], []],
+        'gf_investments' => [['name', 'kind', 'owner', 'currency', 'archived', 'version'], []],
         'gf_investment_values' => [['date', 'value_cents'], ['investment_id' => 'gf_investments']],
         'gf_recurring' => [['type', 'description', 'amount_cents', 'day', 'generated_until', 'active', 'version'],
             ['account_id' => 'gf_accounts', 'card_id' => 'gf_cards', 'category_id' => 'gf_categories', 'person_id' => 'people']],
-        'gf_entries' => [['type', 'date', 'description', 'amount_cents', 'interest_cents', 'invoice_month', 'paid', 'group_key', 'part', 'parts', 'recurring_month', 'version'],
+        'gf_entries' => [['type', 'date', 'description', 'amount_cents', 'to_amount_cents', 'interest_cents', 'invoice_month', 'paid', 'group_key', 'part', 'parts', 'recurring_month', 'version'],
             ['account_id' => 'gf_accounts', 'to_account_id' => 'gf_accounts', 'card_id' => 'gf_cards', 'category_id' => 'gf_categories', 'person_id' => 'people',
                 'recurring_id' => 'gf_recurring', 'loan_id' => 'gf_loans', 'investment_id' => 'gf_investments']],
     ];
+
+    /** Colunas que os backups de antes da 0.8.0 não têm. Até ali, tudo era em reais. */
+    private const array ABSENT = ['currency' => 'BRL', 'to_amount_cents' => null];
 
     public static function last(int $ws): ?string
     {
@@ -67,10 +69,20 @@ final class Backup
         return $d;
     }
 
+    /** Com senha digitada, cifra com ela. Sem senha, o arquivo fica aberto. */
     public static function make(array $w, #[\SensitiveParameter] string $secret): string
     {
         // A transação garante um retrato único, mesmo com outra pessoa lançando ao mesmo tempo.
-        return self::pack(Db::tx(static fn (): array => self::snapshot($w)), $secret);
+        $body = self::pack(Db::tx(static fn (): array => self::snapshot($w)));
+        return $secret === '' ? $body : self::MAGIC . "cifrado\n" . BackupKey::encrypt(substr($body, strlen(self::MAGIC . "aberto\n")), $secret, self::MAGIC);
+    }
+
+    /** Fecha um backup aberto com a chave do espaço, se ele tiver uma. */
+    public static function lock(string $raw, array $w): string
+    {
+        $open = self::MAGIC . "aberto\n";
+        return ($w['backup_public'] ?? null) === null || !str_starts_with($raw, $open) ? $raw
+            : self::MAGIC . "chave\n" . BackupKey::seal(substr($raw, strlen($open)), $w['backup_public'], $w['backup_private']);
     }
 
     /** Apaga tudo o que é do espaço e devolve antes o último backup, já conferido. Chame dentro de Db::tx. */
@@ -83,7 +95,7 @@ final class Backup
         }
         Db::run('SELECT v.date FROM gf_investment_values v JOIN gf_investments i ON i.id = v.investment_id WHERE i.workspace_id = ? FOR UPDATE', [$w['id']])->fetchAll();
         $data = self::snapshot($w);
-        $raw = self::pack($data, '');
+        $raw = self::pack($data);
         try {
             $same = self::open($raw, '')['tables'] == $data['tables'];
         } catch (UserError $e) {
@@ -98,18 +110,12 @@ final class Backup
         }
         Db::run('DELETE FROM gf_audit WHERE workspace_id = ?', [$w['id']]);
         Db::run('DELETE FROM gf_workspaces WHERE id = ?', [$w['id']]);
-        return $raw;
+        return self::lock($raw, $w);
     }
 
-    private static function pack(array $data, #[\SensitiveParameter] string $secret): string
+    private static function pack(array $data): string
     {
-        $zip = gzencode(json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), 6);
-        if ($secret === '') {
-            return self::MAGIC . "aberto\n$zip";
-        }
-        [$salt, $iv, $tag] = [random_bytes(16), random_bytes(12), ''];
-        $ct = openssl_encrypt($zip, 'aes-256-gcm', hash_pbkdf2('sha256', $secret, $salt, self::ROUNDS, 32, true), OPENSSL_RAW_DATA, $iv, $tag, self::MAGIC);
-        return self::MAGIC . "cifrado\n$salt$iv$tag$ct";
+        return self::MAGIC . "aberto\n" . gzencode(json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), 6);
     }
 
     /** @return array<string,mixed> */
@@ -119,14 +125,15 @@ final class Backup
         if (strlen($raw) > self::MAX_FILE || !str_starts_with($raw, self::MAGIC)) {
             throw $bad;
         }
+        Memory::raise();
         $body = substr($raw, strlen(self::MAGIC));
-        if (str_starts_with($body, "cifrado\n")) {
+        if (preg_match('/^(cifrado|chave)\n/', $body, $m)) {
             if ($secret === '') {
-                throw new UserError('Este backup tem senha. Informe a senha escolhida ao baixar.');
+                throw new UserError('Este backup tem senha. Informe a senha dele.');
             }
-            $b = substr($body, 8);
-            $body = strlen($b) < 45 ? false : openssl_decrypt(substr($b, 44), 'aes-256-gcm', hash_pbkdf2('sha256', $secret, substr($b, 0, 16), self::ROUNDS, 32, true), OPENSSL_RAW_DATA, substr($b, 16, 12), substr($b, 28, 16), self::MAGIC);
-            if ($body === false) {
+            $b = substr($body, strlen($m[0]));
+            $body = $m[1] === 'chave' ? BackupKey::unseal($b, $secret) : BackupKey::decrypt($b, $secret, self::MAGIC);
+            if ($body === null) {
                 throw new UserError('A senha do backup está incorreta ou o arquivo foi alterado.');
             }
         } elseif (str_starts_with($body, "aberto\n")) {
@@ -134,7 +141,12 @@ final class Backup
         } else {
             throw $bad;
         }
-        $json = @gzdecode($body, self::MAX_JSON);
+        $max = min(self::MAX_JSON, intdiv(Memory::free(), 3));
+        $json = @gzdecode($body, $max);
+        // O fim do arquivo diz o tamanho original.
+        if ((is_string($json) && !Memory::fitsJson($json)) || ($json === false && strlen($body) > 18 && unpack('V', $body, strlen($body) - 4)[1] > $max)) {
+            throw new UserError('Este backup é grande demais para a memória da hospedagem.');
+        }
         $d = is_string($json) ? json_decode($json, true, 8) : null;
         if (!is_array($d) || !is_string($d['name'] ?? null) || !in_array($d['kind'] ?? null, ['casa', 'negocio'], true) || !is_array($d['tables'] ?? null) || !is_array($d['people'] ?? null) || !is_array($d['sums'] ?? null)) {
             throw $bad;
@@ -174,17 +186,24 @@ final class Backup
         }
     }
 
-    /** Cria um espaço novo a partir do arquivo. @return int id do espaço */
-    public static function restore(string $raw, #[\SensitiveParameter] string $secret, array $user): int
+    /**
+     * Cria um espaço novo a partir do arquivo. Sem $members, ele é de quem restaura.
+     *
+     * @param array<int,string> $members pessoa => papel
+     * @return int id do espaço
+     */
+    public static function restore(string $raw, #[\SensitiveParameter] string $secret, array $user, array $members = []): int
     {
         $d = self::open($raw, $secret);
         $bad = new UserError('O backup tem dados inválidos, então nada foi restaurado.');
         try {
-            return Db::tx(static function () use ($d, $user, $bad): int {
+            return Db::tx(static function () use ($d, $user, $bad, $members): int {
                 $name = trim((string) preg_replace('/[\p{Cc}\x{202A}-\x{202E}\x{2066}-\x{2069}]+/u', ' ', $d['name']));
                 Db::run('INSERT INTO gf_workspaces (name, kind, created_at) VALUES (?, ?, UTC_TIMESTAMP())', [self::restoredName($name === '' ? t('Espaço') : $name, $user), $d['kind']]);
                 $ws = Db::id();
-                Db::run("INSERT INTO gf_members VALUES (?, ?, 'admin', UTC_TIMESTAMP())", [$ws, $user['id']]);
+                foreach ($members ?: [$user['id'] => 'admin'] as $id => $role) {
+                    Db::run('INSERT INTO gf_members VALUES (?, ?, ?, UTC_TIMESTAMP())', [$ws, $id, $role]);
+                }
                 $map = ['people' => []];
                 foreach ($d['people'] as $old => $email) {
                     // Só reconhece quem já divide algum espaço com quem restaura, para não revelar outros usuários. O administrador do sistema já vê todos.
@@ -198,7 +217,11 @@ final class Backup
                     foreach ($d['tables'][$t] as $row) {
                         $v = [];
                         foreach ($cols as $c) {
-                            $x = is_array($row) && array_key_exists($c, $row) ? $row[$c] : throw $bad;
+                            $row = is_array($row) ? $row + self::ABSENT : throw $bad;
+                            $x = array_key_exists($c, $row) ? $row[$c] : throw $bad;
+                            if ($c === 'currency' && (!is_string($x) || !Currency::exists($x) || ($t === 'gf_accounts' && Currency::isCrypto($x) !== ($row['kind'] === 'cripto')))) {
+                                throw $bad;
+                            }
                             $date = in_array($c, ['date', 'opening_date', 'invoice_month', 'generated_until', 'recurring_month'], true);
                             if (!($x === null || is_int($x) || is_string($x)) || ($date && $x !== null && !preg_match('/^20\d\d-\d\d-\d\d$/D', (string) $x)) || (in_array($c, ['invoice_month', 'recurring_month'], true) && $x !== null && !str_ends_with((string) $x, '-01'))) {
                                 throw $bad;
@@ -225,7 +248,7 @@ final class Backup
                         self::markStandard($ws);
                     }
                 }
-                if (self::sums($ws) != $d['sums']) {
+                if (self::sums($ws) != $d['sums'] || !Ledger::currenciesMatch($ws)) {
                     throw $bad;
                 }
                 Audit::log('backup.restaurado', $user, $ws, t('{n} lançamentos', ['n' => count($d['tables']['gf_entries'])]));

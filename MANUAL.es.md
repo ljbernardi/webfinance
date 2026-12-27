@@ -30,7 +30,7 @@ Necesitas PHP 8.4 o más nuevo, MariaDB 12.3.2 o más nuevo y HTTPS activo en el
 
 **Instalador.** Abre `https://tudominio/financeiro/?idioma=es`, copia la clave que está en `app/storage/chave-instalacao.php` y completa el formulario. Al terminar, el instalador se bloquea. En el primer acceso, activa la aplicación autenticadora y guarda los códigos de recuperación.
 
-**Correo (opcional).** Sin él, la recuperación de contraseña queda desactivada y tú envías los enlaces de invitación. Para configurarlo después de instalar, edita `app/config/config.php` y cambia la parte `'smtp'` por:
+**Correo (opcional).** Sin él, la recuperación de contraseña queda desactivada y el sistema no entrega invitaciones: quien administra el sistema genera el enlace en Administración > Invitaciones sin correo y lo entrega. Para configurarlo después de instalar, edita `app/config/config.php` y cambia la parte `'smtp'` por:
 
 ```php
 'smtp' => ['host' => 'mail.tudominio.com', 'port' => 465, 'security' => 'ssl',
@@ -55,6 +55,12 @@ El sistema necesita internet. Ninguna pantalla y ningún dato financiero quedan 
 
 **Primeros pasos.** En Cuentas, registra cada cuenta con el saldo de hoy. En Tarjetas, informa el día de cierre y el de vencimiento (basta un apodo, no escribas el número de la tarjeta).
 
+**Monedas.** La moneda elegida en Idioma, moneda y apariencia vale para las cuentas, billeteras, tarjetas, préstamos e inversiones que crees desde ese momento. Lo que ya existe sigue en la moneda en que se creó, que no cambia. Cada movimiento sigue la moneda de su cuenta o tarjeta. El sistema no convierte importes ni suma monedas diferentes: el mes destaca tu moneda y muestra las otras en una tabla, y el informe es de una moneda por vez.
+
+**Billeteras.** Sirven para dinero en efectivo o criptomonedas y reciben movimientos y transferencias como las cuentas. Con la casilla "Es una billetera de criptomoneda" marcada, elige una de las diez de la lista. Sin marcar, la billetera usa tu moneda. El tipo y la moneda no cambian después: si te equivocas, crea otra y archiva la incorrecta (con el saldo en cero). Los importes en cripto aceptan hasta 8 decimales.
+
+**Transferir entre monedas.** Indica el importe que sale y el que entra, ya convertido por ti. Por ejemplo, salen R$ 1.000,00 y entran BTC 0,002.
+
 **Agregar.** Elige gasto, ingreso o transferencia. El importe acepta sumas, como `70+138,50`. Las compras con tarjeta se pueden dividir en cuotas y entran en el estado de cuenta correcto según el día de cierre. Las fechas futuras quedan pendientes hasta que alguien las marque como pagadas.
 
 **Mes.** Muestra el saldo inicial, las entradas, las salidas y el saldo final (o el previsto, en el mes actual y los siguientes). Una compra con tarjeta cuenta como salida en el mes en que vence el estado de cuenta. Pagar la tarjeta y transferir entre cuentas no son entrada ni salida.
@@ -63,17 +69,19 @@ El sistema necesita internet. Ninguna pantalla y ningún dato financiero quedan 
 
 **Préstamos e inversiones.** El capital no cuenta como entrada ni salida, solo los intereses. En las inversiones, informa el valor actual de vez en cuando para ver el resultado.
 
-**Informes.** Filtra por período, tipo, categoría, cuenta, persona o texto y descarga en CSV o PDF. El resumen para el impuesto de Brasil (IRPF) es solo una ayuda: valen los certificados de ingresos y los recibos.
+**Informes.** Filtra por período, tipo, categoría, cuenta, persona o texto y descarga en CSV o PDF. El resumen para el impuesto de Brasil (IRPF) usa solo los ingresos y gastos en reales, y muestra sin conversión los bienes en otra moneda. Es solo una ayuda: valen los certificados de ingresos y los recibos.
 
 **Importar planilla.** En el espacio, abre Personas > Importar planilla (solo administradores). El archivo va a una vista previa y no se guarda nada hasta que pulses Importar. En la misma página está "Deshacer importación", que borra todo lo que vino de la planilla, incluso lo que corregiste después.
 
-**Borrar un espacio.** Solo el administrador del sistema puede borrarlo, en Administración > Espacios del sistema. La pantalla muestra quién pierde el acceso y pide tu contraseña y la frase "confirmo que quiero borrar el espacio" seguida del nombre. Los movimientos, el registro de cambios y las copias automáticas de ese espacio desaparecen. Antes, el sistema guarda una última copia en `app/storage/backups` y, si falla, no se borra nada. El administrador del sistema encuentra esa copia en Espacios > "Restaurar una copia de seguridad", y se queda allí hasta que haga clic en "Eliminar". También pide la contraseña y una frase, y no se puede deshacer.
+**Borrar un espacio.** Solo el administrador del sistema puede borrarlo, en Administración > Espacios del sistema. La pantalla muestra quién pierde el acceso y pide tu contraseña y la frase "confirmo que quiero borrar el espacio" seguida del nombre. Los movimientos, el registro de cambios y las copias automáticas de ese espacio desaparecen. Antes, el sistema guarda una última copia en `app/storage/backups` y, si falla, no se borra nada. El administrador del sistema encuentra esa copia en Espacios > "Restaurar una copia de seguridad", y se queda allí hasta que haga clic en "Eliminar". También pide la contraseña y una frase, y no se puede deshacer. Si el espacio se restaura, vuelve a las personas que participaban, con los mismos roles. Los espacios borrados antes de la versión 0.7.6 no tienen esa lista y quedan con quien los restauró.
 
-**Personas.** El lector solo consulta. El editor también agrega y cambia movimientos. El administrador también invita personas, importa planillas y hace copias de seguridad.
+**Personas.** El lector solo consulta. El editor también agrega y cambia movimientos. El administrador también invita personas, importa planillas y hace copias de seguridad. Invitar o ascender a un administrador pide tu contraseña.
 
-**Apariencia e idioma.** Cada persona elige el color, el fondo claro u oscuro y el idioma (portugués, inglés o español). En todos los temas, los ingresos van en azul, los gastos en rojo y las inversiones en turquesa.
+**Invitaciones.** El enlace va solo al correo invitado y vale 7 días, mientras quien invitó administre el espacio. Quien ya tiene cuenta también encuentra la invitación en Espacios, sin necesitar el enlace. Si el correo no sale, el administrador del sistema genera el enlace en Administración > Invitaciones sin correo.
 
-- Lo que escribiste no se traduce, y los importes siguen en reales.
+**Idioma, moneda y apariencia.** Cada persona elige el idioma (portugués, inglés o español), la moneda, el color y el fondo claro u oscuro. Al cambiar el idioma, la moneda cambia también: real en portugués, dólar estadounidense en inglés y, en español, la eliges en la lista. Después, cualquier moneda funciona con cualquier idioma. En todos los temas, los ingresos van en azul, los gastos en rojo y las inversiones en turquesa.
+
+- Lo que escribiste no se traduce, y los importes de cada cuenta siguen en su moneda.
 - En inglés, los importes usan punto decimal (`1,234.56`) y el CSV sale separado por comas.
 - Las categorías estándar (las que vienen con el sistema y las que la importación de planilla crea sola) aparecen en el idioma de cada persona, en todas las pantallas y en los archivos exportados. Las personalizadas se quedan como se escribieron. Renombrar una categoría estándar la vuelve personalizada, y volver al nombre estándar lo deshace.
 - El historial de cambios guarda los detalles en el idioma de quien hizo la acción.
@@ -100,11 +108,13 @@ La copia se hace en el primer acceso después del plazo. Si nadie entra, no pasa
 2. En cPanel, abre "Cron Jobs" y elige "Once Per Day".
 3. Pega el comando y guarda. Al día siguiente, el panel muestra cuándo se ejecutó.
 
-Los archivos están en `app/storage/backups`, cerrada para la web, y no tienen contraseña. Quien administra el espacio los descarga o restaura en Personas > Hacer copia de seguridad. Están en el mismo hosting del sistema, así que no protegen contra la pérdida de la cuenta: descarga uno de vez en cuando y guárdalo en otro lugar.
+Los archivos están en `app/storage/backups`, cerrada para la web. Quien administra el espacio los descarga o restaura en Personas > Hacer copia de seguridad. Descargar pide tu contraseña de acceso. Están en el mismo hosting del sistema, así que no protegen contra la pérdida de la cuenta: descarga uno de vez en cuando y guárdalo en otro lugar.
 
-**Manual.** En el espacio, abre Personas > Hacer copia de seguridad (solo administradores), elige una contraseña y guarda el archivo fuera del hosting. Cada archivo es de un espacio: si usas varios, descarga uno de cada uno. El sistema avisa cuando pasan 30 días sin ninguna copia, ni automática.
+**Contraseña de las automáticas (opcional).** En Personas > Hacer copia de seguridad, quien administra el espacio define una contraseña para sus copias automáticas. Vale también para la última copia, hecha si el espacio se borra. El sistema no guarda esa contraseña: **si la olvidas, nadie puede abrir las copias hechas con ella**. Anótala en un lugar seguro. Al definirla, eliges si las copias ya guardadas sin contraseña también pasan a tenerla. Cambiar la contraseña vale para las próximas, y cada archivo antiguo sigue abriéndose con la contraseña de su época.
 
-Para restaurar, abre Espacios > "Restaurar una copia de seguridad". La pantalla muestra las copias guardadas en el servidor de los espacios que administras y también acepta un archivo del ordenador. Elige una, escribe tu contraseña de acceso y escribe "restaurar copia" para confirmar. La copia se convierte en un espacio nuevo, con "_restaurado" al final del nombre, y nada de lo que existe cambia. Vuelve a invitar a las otras personas. El archivo también funciona en otra instalación.
+**Manual.** En el espacio, abre Personas > Hacer copia de seguridad (solo administradores), escribe tu contraseña de acceso, elige una contraseña para el archivo (opcional, pero recomendada) y guarda el archivo fuera del hosting. Cada archivo es de un espacio: si usas varios, descarga uno de cada uno. El sistema avisa cuando pasan 30 días sin ninguna copia, ni automática.
+
+Para restaurar, abre Espacios > "Restaurar una copia de seguridad". La pantalla muestra las copias guardadas en el servidor de los espacios que administras y también acepta un archivo del ordenador. Elige una, escribe tu contraseña de acceso y escribe "restaurar copia" para confirmar. Si la copia tiene contraseña, la pantalla también la pide. La copia se convierte en un espacio nuevo, con "_restaurado" al final del nombre, y nada de lo que existe cambia. Vuelve a invitar a las otras personas. El archivo también funciona en otra instalación.
 
 Para guardar todo de una vez, con accesos e historial de cambios, copia la base en cPanel ("Copia de seguridad") junto con el archivo `app/config/config.php`.
 

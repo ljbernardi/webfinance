@@ -30,7 +30,7 @@ You need PHP 8.4 or newer, MariaDB 12.3.2 or newer and HTTPS on your domain. Not
 
 **Installer.** Open `https://yourdomain/financeiro/?idioma=en`, copy the key from `app/storage/chave-instalacao.php` and fill in the form. The installer locks itself when it finishes. The first time you sign in, set up the authenticator app and save the recovery codes.
 
-**Email (optional).** Without it, password reset is off and you send the invitation links yourself. To set it up after installing, edit `app/config/config.php` and replace the `'smtp'` part with:
+**Email (optional).** Without it, password reset is off and the system doesn't deliver invitations: the system administrator generates the link in Administration > Invitations without email and delivers it. To set it up after installing, edit `app/config/config.php` and replace the `'smtp'` part with:
 
 ```php
 'smtp' => ['host' => 'mail.yourdomain.com', 'port' => 465, 'security' => 'ssl',
@@ -55,6 +55,12 @@ The system needs an internet connection. No screen and no financial data is stor
 
 **First steps.** Under Accounts, add each account with today's balance. Under Cards, enter the closing day and the due day (a nickname is enough, don't type the card number).
 
+**Currencies.** The currency chosen in Language, currency and appearance applies to the accounts, wallets, cards, loans and investments you create from then on. What already exists stays in the currency it was created in, which can't be changed. Each entry follows the currency of its account or card. The system does not convert amounts or add up different currencies: the month highlights your currency and lists the others in a table, and the report covers one currency at a time.
+
+**Wallets.** They hold cash or cryptocurrencies and take entries and transfers just like accounts. With "It is a cryptocurrency wallet" checked, choose one of the ten in the list. Unchecked, the wallet uses your currency. The type and currency can't be changed later: if you make a mistake, create another wallet and archive the wrong one (with a zero balance). Crypto amounts accept up to 8 decimal places.
+
+**Transferring between currencies.** Enter the amount going out and the amount coming in, converted by you. For example, R$ 1,000.00 goes out and BTC 0.002 comes in.
+
 **Add.** Choose expense, income or transfer. The amount accepts sums, like `70+138.50`. Card purchases can be split into installments and go to the right statement based on the closing day. Future dates stay pending until someone marks them as paid.
 
 **Month.** Shows the opening balance, money in, money out and the closing balance (or the expected one, for the current and future months). A card purchase counts as money out in the month the statement is due. Paying a statement and transferring between accounts are neither money in nor money out.
@@ -63,17 +69,19 @@ The system needs an internet connection. No screen and no financial data is stor
 
 **Loans and investments.** The principal doesn't count as money in or out, only interest does. For investments, enter the current value from time to time to see the result.
 
-**Reports.** Filter by period, type, category, account, person or text, and download as CSV or PDF. The summary for the Brazilian income tax (IRPF) is only an aid: the official income statements and receipts prevail.
+**Reports.** Filter by period, type, category, account, person or text, and download as CSV or PDF. The summary for the Brazilian income tax (IRPF) uses only income and expenses in reais, and shows assets in other currencies unconverted. It is only an aid: the official income statements and receipts prevail.
 
 **Import a spreadsheet.** In the space, open People > Import spreadsheet (administrators only). The file goes to a preview and nothing is saved until you click Import. The same page has "Undo import", which deletes everything that came from the spreadsheet, including what you corrected later.
 
-**Deleting a space.** Only the system administrator can delete one, in Administration > Spaces in the system. The screen shows who loses access and asks for your password and the phrase "I confirm that I want to delete the space" followed by its name. The entries, the change log and the automatic backups of that space are gone. Before that, the system stores one last backup in `app/storage/backups`, and if it fails, nothing is deleted. The system administrator finds that backup in Spaces > "Restore a backup", and it stays there until they click "Delete". That also asks for the password and a phrase, and cannot be undone.
+**Deleting a space.** Only the system administrator can delete one, in Administration > Spaces in the system. The screen shows who loses access and asks for your password and the phrase "I confirm that I want to delete the space" followed by its name. The entries, the change log and the automatic backups of that space are gone. Before that, the system stores one last backup in `app/storage/backups`, and if it fails, nothing is deleted. The system administrator finds that backup in Spaces > "Restore a backup", and it stays there until they click "Delete". That also asks for the password and a phrase, and cannot be undone. If the space is restored, it goes back to the people who were in it, with the same roles. Spaces deleted before version 0.7.6 don't have that list and stay with whoever restored them.
 
-**People.** Viewers can only look. Editors can also add and change entries. Administrators can also invite people, import spreadsheets and make backups.
+**People.** Viewers can only look. Editors can also add and change entries. Administrators can also invite people, import spreadsheets and make backups. Inviting or promoting an administrator asks for your password.
 
-**Appearance and language.** Each person chooses the color, a light or dark background and the language (Portuguese, English or Spanish). In every theme, income is blue, expenses are red and investments are turquoise.
+**Invitations.** The link goes only to the invited email and is valid for 7 days, as long as whoever sent it administers the space. People who already have an account also find the invitation in Spaces, without the link. If the email isn't sent, the system administrator generates the link in Administration > Invitations without email.
 
-- What you typed is not translated, and amounts stay in Brazilian reais.
+**Language, currency and appearance.** Each person chooses the language (Portuguese, English or Spanish), the currency, the color and a light or dark background. Changing the language changes the currency too: Brazilian real for Portuguese, US dollar for English and, for Spanish, you choose from the list. After that, any currency works with any language. In every theme, income is blue, expenses are red and investments are turquoise.
+
+- What you typed is not translated, and the amounts of each account stay in its currency.
 - In English, amounts use a decimal point (`1,234.56`) and the CSV is separated by commas.
 - Standard categories (the ones that come with the system and the ones the spreadsheet import creates by itself) show up in each person's language, on every screen and in exported files. Custom ones stay as they were typed. Renaming a standard category makes it custom, and going back to the standard name undoes that.
 - The change log keeps its details in the language of whoever made the change.
@@ -100,11 +108,13 @@ The backup is made on the first visit after it is due. If no one signs in, nothi
 2. In cPanel, open "Cron Jobs" and choose "Once Per Day".
 3. Paste the command and save. The next day, the panel shows when the schedule ran.
 
-The files are in `app/storage/backups`, closed to the web, and have no password. The space's administrator downloads or restores them in People > Back up. They are on the same hosting as the system, so they don't protect you from losing the hosting account: download one from time to time and keep it somewhere else.
+The files are in `app/storage/backups`, closed to the web. The space's administrator downloads or restores them in People > Back up. Downloading asks for your login password. They are on the same hosting as the system, so they don't protect you from losing the hosting account: download one from time to time and keep it somewhere else.
 
-**Manual.** In the space, open People > Back up (administrators only), choose a password and keep the file outside the hosting. Each file covers one space: if you use several, download one for each. The system reminds you after 30 days without any backup, automatic ones included.
+**Password for the automatic ones (optional).** In People > Back up, the space's administrator sets a password for its automatic backups. It also applies to the last backup, made if the space is deleted. The system doesn't store this password: **if you forget it, no one can open the backups made with it**. Write it down somewhere safe. When you set it, you choose whether the backups already stored without a password get it too. Changing the password applies to the next backups, and each older file still opens with the password it was made with.
 
-To restore, open Spaces > "Restore a backup". The screen lists the backups stored on the server for the spaces you administer, and also accepts a file from your computer. Pick one, enter your login password and type "restore backup" to confirm. The backup becomes a new space, with "_restored" at the end of its name, and nothing that exists changes. Invite the other people again. The file also works on another installation.
+**Manual.** In the space, open People > Back up (administrators only), enter your login password, choose a password for the file (optional, but recommended) and keep the file outside the hosting. Each file covers one space: if you use several, download one for each. The system reminds you after 30 days without any backup, automatic ones included.
+
+To restore, open Spaces > "Restore a backup". The screen lists the backups stored on the server for the spaces you administer, and also accepts a file from your computer. Pick one, enter your login password and type "restore backup" to confirm. If the backup has a password, the screen asks for it too. The backup becomes a new space, with "_restored" at the end of its name, and nothing that exists changes. Invite the other people again. The file also works on another installation.
 
 To save everything at once, with sign-ins and the change log, copy the database in cPanel ("Backup") together with the file `app/config/config.php`.
 

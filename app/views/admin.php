@@ -15,7 +15,7 @@
 <form method="post" action="<?= u('administracao.backups') ?>"><?= csrf() ?>
 <div class="scroll"><table class="stack"><thead><tr><th><?= h('Espaço') ?></th><th><?= h('Frequência') ?></th><th><?= h('Último backup') ?></th><th class="num"><?= h('Guardados') ?></th><th class="num"><?= h('Tamanho') ?></th></tr></thead><tbody>
 <?php foreach ($spaces as $s): ?>
-<tr><td><?= e($s['name']) ?></td>
+<tr><td><?= e($s['name']) ?><?= $s['locked'] ? ' <span class="tag">' . h('com senha') . '</span>' : '' ?></td>
 <td><select name="cada[<?= e($s['id']) ?>]" class="wide" aria-label="<?= h('Frequência de {espaco}', ['espaco' => e($s['name'])]) ?>"><?php foreach (AutoBackup::EVERY as $k => $n): ?><option value="<?= e($k) ?>"<?= $k === $s['backup_every'] ? ' selected' : '' ?>><?= h($n) ?></option><?php endforeach ?></select></td>
 <td><?= $s['backup_at'] ? e(when($s['backup_at'])) : h('Nenhum') ?><?= $s['backup_failed'] ? ' <span class="danger">' . h('(a última tentativa falhou)') . '</span>' : '' ?></td>
 <td class="num"><?= e($s['n']) ?></td><td class="num"><?= $s['n'] ? e(size((int) $s['bytes'])) : '' ?></td></tr>
@@ -34,6 +34,15 @@
 <?php if ($spaces): ?><div class="scroll"><table class="stack"><thead><tr><th><?= h('Espaço') ?></th><th class="num"><?= h('Pessoas') ?></th><th><span class="sr"><?= h('Ações') ?></span></th></tr></thead><tbody>
 <?php foreach ($spaces as $s): ?><tr><td><?= e($s['name']) ?></td><td class="num"><?= e($s['people']) ?></td><td class="acts"><a class="danger" href="<?= u('administracao.espaco', ['id' => $s['id']]) ?>" aria-label="<?= h('Apagar o espaço {espaco}', ['espaco' => e($s['name'])]) ?>"><?= h('Apagar') ?></a></td></tr>
 <?php endforeach ?></tbody></table></div><?php else: ?><p><?= h('Não há nenhum espaço no sistema.') ?></p><?php endif ?>
+
+<?php if ($invites): ?>
+<h2 id="convites"><?= h('Convites sem e-mail') ?></h2>
+<p><?= h('O sistema não conseguiu enviar estes convites. Gere o link e entregue você mesmo, só depois de confirmar que o e-mail é mesmo da pessoa. Quem já tem conta não precisa de link.') ?></p>
+<?php if ($link): ?><div class="note ok"><p><?= h('Link de {email}, visível só agora:', ['email' => e($link[0])]) ?></p><p><code id="link" class="break"><?= e($link[1]) ?></code></p><button class="btn alt" type="button" data-copy="link"><?= h('Copiar link') ?></button></div><?php endif ?>
+<div class="scroll"><table class="stack"><thead><tr><th><?= h('E-mail') ?></th><th><?= h('Espaço') ?></th><th><?= h('Papel') ?></th><th><?= h('Quem convidou') ?></th><th><span class="sr"><?= h('Ações') ?></span></th></tr></thead><tbody>
+<?php foreach ($invites as $i): ?><tr><td><?= e($i['email']) ?></td><td><?= e($i['workspace']) ?></td><td><?= h(ROLE_NAMES[$i['role']]) ?></td><td><?= e($i['person']) ?></td><td class="acts"><form method="post" action="<?= u('administracao.convite') ?>"><?= csrf() ?><?= hidden('id', $i['id']) ?><button class="link"><?= h('Gerar link') ?></button></form></td></tr>
+<?php endforeach ?></tbody></table></div>
+<?php endif ?>
 
 <h2><?= h('Usuários do sistema') ?></h2>
 <div class="scroll"><table class="stack"><thead><tr><th><?= h('Nome') ?></th><th><?= h('E-mail') ?></th><th class="num"><?= h('Acessos abertos') ?></th><th><span class="sr"><?= h('Ações') ?></span></th></tr></thead><tbody>
