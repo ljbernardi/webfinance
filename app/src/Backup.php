@@ -17,17 +17,20 @@ final class Backup
     /** tabela => [colunas copiadas, colunas que apontam para outra tabela], na ordem em que são recriadas. */
     private const array TABLES = [
         'gf_categories' => [['type', 'name', 'archived', 'version'], []],
-        'gf_accounts' => [['name', 'kind', 'opening_cents', 'opening_date', 'archived', 'version'], []],
-        'gf_cards' => [['name', 'closing_day', 'due_day', 'limit_cents', 'archived', 'version'], []],
-        'gf_loans' => [['direction', 'name', 'note', 'archived', 'version'], []],
-        'gf_investments' => [['name', 'kind', 'owner', 'archived', 'version'], []],
+        'gf_accounts' => [['name', 'kind', 'opening_cents', 'opening_date', 'currency', 'archived', 'version'], []],
+        'gf_cards' => [['name', 'closing_day', 'due_day', 'limit_cents', 'currency', 'archived', 'version'], []],
+        'gf_loans' => [['direction', 'name', 'note', 'currency', 'archived', 'version'], []],
+        'gf_investments' => [['name', 'kind', 'owner', 'currency', 'archived', 'version'], []],
         'gf_investment_values' => [['date', 'value_cents'], ['investment_id' => 'gf_investments']],
         'gf_recurring' => [['type', 'description', 'amount_cents', 'day', 'generated_until', 'active', 'version'],
             ['account_id' => 'gf_accounts', 'card_id' => 'gf_cards', 'category_id' => 'gf_categories', 'person_id' => 'people']],
-        'gf_entries' => [['type', 'date', 'description', 'amount_cents', 'interest_cents', 'invoice_month', 'paid', 'group_key', 'part', 'parts', 'recurring_month', 'version'],
+        'gf_entries' => [['type', 'date', 'description', 'amount_cents', 'to_amount_cents', 'interest_cents', 'invoice_month', 'paid', 'group_key', 'part', 'parts', 'recurring_month', 'version'],
             ['account_id' => 'gf_accounts', 'to_account_id' => 'gf_accounts', 'card_id' => 'gf_cards', 'category_id' => 'gf_categories', 'person_id' => 'people',
                 'recurring_id' => 'gf_recurring', 'loan_id' => 'gf_loans', 'investment_id' => 'gf_investments']],
     ];
+
+    /** Colunas que os backups de antes da 0.8.0 não têm. Até ali, tudo era em reais. */
+    private const array ABSENT = ['currency' => 'BRL', 'to_amount_cents' => null];
 
     public static function last(int $ws): ?string
     {
@@ -214,7 +217,11 @@ final class Backup
                     foreach ($d['tables'][$t] as $row) {
                         $v = [];
                         foreach ($cols as $c) {
-                            $x = is_array($row) && array_key_exists($c, $row) ? $row[$c] : throw $bad;
+                            $row = is_array($row) ? $row + self::ABSENT : throw $bad;
+                            $x = array_key_exists($c, $row) ? $row[$c] : throw $bad;
+                            if ($c === 'currency' && (!is_string($x) || !Currency::exists($x) || ($t === 'gf_accounts' && Currency::isCrypto($x) !== ($row['kind'] === 'cripto')))) {
+                                throw $bad;
+                            }
                             $date = in_array($c, ['date', 'opening_date', 'invoice_month', 'generated_until', 'recurring_month'], true);
                             if (!($x === null || is_int($x) || is_string($x)) || ($date && $x !== null && !preg_match('/^20\d\d-\d\d-\d\d$/D', (string) $x)) || (in_array($c, ['invoice_month', 'recurring_month'], true) && $x !== null && !str_ends_with((string) $x, '-01'))) {
                                 throw $bad;
@@ -241,7 +248,7 @@ final class Backup
                         self::markStandard($ws);
                     }
                 }
-                if (self::sums($ws) != $d['sums']) {
+                if (self::sums($ws) != $d['sums'] || !Ledger::currenciesMatch($ws)) {
                     throw $bad;
                 }
                 Audit::log('backup.restaurado', $user, $ws, t('{n} lançamentos', ['n' => count($d['tables']['gf_entries'])]));

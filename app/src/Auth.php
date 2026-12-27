@@ -55,8 +55,8 @@ final class Auth
     {
         self::checkNewPassword($pw, $email, $name);
         try {
-            Db::run('INSERT INTO gf_users (name, email, password_hash, lang, created_at) VALUES (?, ?, ?, ?, UTC_TIMESTAMP())',
-                [$name, $email, Crypto::hashPassword($pw), Lang::now()]);
+            Db::run('INSERT INTO gf_users (name, email, password_hash, lang, currency, created_at) VALUES (?, ?, ?, ?, ?, UTC_TIMESTAMP())',
+                [$name, $email, Crypto::hashPassword($pw), Lang::now(), Currency::BY_LANG[Lang::now()]]);
         } catch (\PDOException $e) {
             if (($e->errorInfo[1] ?? 0) === 1062) {
                 throw new UserError('Já existe uma conta com este e-mail. Entre com ela.');

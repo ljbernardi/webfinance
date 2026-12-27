@@ -7,6 +7,7 @@ Money management for a home or a small business, for two or more people at the s
 ## What it does
 
 - Bank accounts, transfers and recurring entries, with the expected balance at month end.
+- Cash and cryptocurrency wallets, and accounts in any official currency, without mixing totals.
 - Cards with statements, installments and limits.
 - Loans you gave or took, and investments.
 - Reports with filters, CSV and PDF export and a summary for the Brazilian income tax (IRPF).

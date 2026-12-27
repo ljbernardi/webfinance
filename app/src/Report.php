@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf;
 
-/** Relatório de receitas e despesas, com as mesmas regras dos totais do mês. */
+/** Relatório de receitas e despesas em uma moeda, com as mesmas regras dos totais do mês. */
 final class Report
 {
     public const int PAGE = 200;
@@ -19,15 +19,16 @@ final class Report
     {
         $due = 'LEAST(LAST_DAY(e.invoice_month), e.invoice_month + INTERVAL k.due_day - 1 DAY)';
         $sql = "SELECT e.id, e.type, e.date, e.description, e.part, e.parts, e.recurring_id, e.loan_id, e.category_id, e.paid,
-                a.name AS account, k.name AS card, c.name AS category, c.std AS category_std, p.name AS person,
+                a.name AS account, k.name AS card, COALESCE(a.currency, k.currency) AS currency, c.name AS category, c.std AS category_std, p.name AS person,
                 " . ($f['cartao'] === 'compra' ? 'e.date' : "IF(e.card_id IS NULL, e.date, $due)") . " AS day,
                 IF(e.type = 'emp_entra' OR (e.type = 'receita' AND e.card_id IS NULL), 'receita', 'despesa') AS kind,
                 CASE WHEN e.loan_id IS NOT NULL THEN e.interest_cents WHEN e.type = 'receita' AND e.card_id IS NOT NULL THEN -e.amount_cents ELSE e.amount_cents END AS cents
             FROM gf_entries e LEFT JOIN gf_accounts a ON a.id = e.account_id LEFT JOIN gf_cards k ON k.id = e.card_id
             LEFT JOIN gf_categories c ON c.id = e.category_id LEFT JOIN gf_users p ON p.id = e.person_id
             WHERE e.workspace_id = ? AND e.deleted_at IS NULL
-                AND (e.type IN ('receita', 'despesa') OR (e.type IN ('emp_entra', 'emp_sai') AND e.interest_cents > 0 AND e.account_id IS NOT NULL))";
-        $args = [$ws];
+                AND (e.type IN ('receita', 'despesa') OR (e.type IN ('emp_entra', 'emp_sai') AND e.interest_cents > 0 AND e.account_id IS NOT NULL))
+                AND COALESCE(a.currency, k.currency) = ?";
+        $args = [$ws, $f['moeda']];
         foreach (['category_id' => $f['categoria'], 'person_id' => $f['pessoa'], 'account_id' => $f['conta'], 'card_id' => $f['cartaoId']] as $col => $v) {
             if ($v) {
                 $sql .= " AND e.$col = ?";

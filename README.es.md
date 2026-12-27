@@ -7,6 +7,7 @@ Control de las finanzas del hogar o de un pequeño negocio, para dos o más pers
 ## Qué hace
 
 - Cuentas bancarias, transferencias y movimientos fijos, con el saldo previsto para fin de mes.
+- Billeteras de efectivo y de criptomonedas, y cuentas en cualquier moneda oficial, sin mezclar los totales.
 - Tarjetas con estado de cuenta, cuotas y límite.
 - Préstamos otorgados y recibidos, e inversiones.
 - Informes con filtros, exportación en CSV y PDF y resumen para el impuesto de Brasil (IRPF).

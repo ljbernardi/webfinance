@@ -55,6 +55,12 @@ El sistema necesita internet. Ninguna pantalla y ningún dato financiero quedan 
 
 **Primeros pasos.** En Cuentas, registra cada cuenta con el saldo de hoy. En Tarjetas, informa el día de cierre y el de vencimiento (basta un apodo, no escribas el número de la tarjeta).
 
+**Monedas.** La moneda elegida en Idioma, moneda y apariencia vale para las cuentas, billeteras, tarjetas, préstamos e inversiones que crees desde ese momento. Lo que ya existe sigue en la moneda en que se creó, que no cambia. Cada movimiento sigue la moneda de su cuenta o tarjeta. El sistema no convierte importes ni suma monedas diferentes: el mes destaca tu moneda y muestra las otras en una tabla, y el informe es de una moneda por vez.
+
+**Billeteras.** Sirven para dinero en efectivo o criptomonedas y reciben movimientos y transferencias como las cuentas. Con la casilla "Es una billetera de criptomoneda" marcada, elige una de las diez de la lista. Sin marcar, la billetera usa tu moneda. El tipo y la moneda no cambian después: si te equivocas, crea otra y archiva la incorrecta (con el saldo en cero). Los importes en cripto aceptan hasta 8 decimales.
+
+**Transferir entre monedas.** Indica el importe que sale y el que entra, ya convertido por ti. Por ejemplo, salen R$ 1.000,00 y entran BTC 0,002.
+
 **Agregar.** Elige gasto, ingreso o transferencia. El importe acepta sumas, como `70+138,50`. Las compras con tarjeta se pueden dividir en cuotas y entran en el estado de cuenta correcto según el día de cierre. Las fechas futuras quedan pendientes hasta que alguien las marque como pagadas.
 
 **Mes.** Muestra el saldo inicial, las entradas, las salidas y el saldo final (o el previsto, en el mes actual y los siguientes). Una compra con tarjeta cuenta como salida en el mes en que vence el estado de cuenta. Pagar la tarjeta y transferir entre cuentas no son entrada ni salida.
@@ -63,7 +69,7 @@ El sistema necesita internet. Ninguna pantalla y ningún dato financiero quedan 
 
 **Préstamos e inversiones.** El capital no cuenta como entrada ni salida, solo los intereses. En las inversiones, informa el valor actual de vez en cuando para ver el resultado.
 
-**Informes.** Filtra por período, tipo, categoría, cuenta, persona o texto y descarga en CSV o PDF. El resumen para el impuesto de Brasil (IRPF) es solo una ayuda: valen los certificados de ingresos y los recibos.
+**Informes.** Filtra por período, tipo, categoría, cuenta, persona o texto y descarga en CSV o PDF. El resumen para el impuesto de Brasil (IRPF) usa solo los ingresos y gastos en reales, y muestra sin conversión los bienes en otra moneda. Es solo una ayuda: valen los certificados de ingresos y los recibos.
 
 **Importar planilla.** En el espacio, abre Personas > Importar planilla (solo administradores). El archivo va a una vista previa y no se guarda nada hasta que pulses Importar. En la misma página está "Deshacer importación", que borra todo lo que vino de la planilla, incluso lo que corregiste después.
 
@@ -73,9 +79,9 @@ El sistema necesita internet. Ninguna pantalla y ningún dato financiero quedan 
 
 **Invitaciones.** El enlace va solo al correo invitado y vale 7 días, mientras quien invitó administre el espacio. Quien ya tiene cuenta también encuentra la invitación en Espacios, sin necesitar el enlace. Si el correo no sale, el administrador del sistema genera el enlace en Administración > Invitaciones sin correo.
 
-**Apariencia e idioma.** Cada persona elige el color, el fondo claro u oscuro y el idioma (portugués, inglés o español). En todos los temas, los ingresos van en azul, los gastos en rojo y las inversiones en turquesa.
+**Idioma, moneda y apariencia.** Cada persona elige el idioma (portugués, inglés o español), la moneda, el color y el fondo claro u oscuro. Al cambiar el idioma, la moneda cambia también: real en portugués, dólar estadounidense en inglés y, en español, la eliges en la lista. Después, cualquier moneda funciona con cualquier idioma. En todos los temas, los ingresos van en azul, los gastos en rojo y las inversiones en turquesa.
 
-- Lo que escribiste no se traduce, y los importes siguen en reales.
+- Lo que escribiste no se traduce, y los importes de cada cuenta siguen en su moneda.
 - En inglés, los importes usan punto decimal (`1,234.56`) y el CSV sale separado por comas.
 - Las categorías estándar (las que vienen con el sistema y las que la importación de planilla crea sola) aparecen en el idioma de cada persona, en todas las pantallas y en los archivos exportados. Las personalizadas se quedan como se escribieron. Renombrar una categoría estándar la vuelve personalizada, y volver al nombre estándar lo deshace.
 - El historial de cambios guarda los detalles en el idioma de quien hizo la acción.

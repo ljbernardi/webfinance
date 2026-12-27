@@ -3,40 +3,64 @@ declare(strict_types=1);
 
 namespace Gf;
 
-/** Valores em centavos inteiros, para as somas nunca perderem um centavo por arredondamento. */
+/**
+ * Valores em inteiros da menor parte da moeda (centavos, no real), para as somas nunca perderem nada por
+ * arredondamento. As colunas do banco se chamam "cents", mas a quantidade de casas é a de cada moeda.
+ */
 final class Money
 {
-    private const int MAX = 99_999_999_999;
+    /** Limite de um lançamento, com folga para somar centenas deles no BIGINT do banco. */
+    private const int MAX = 9_999_999_999_999;
+    private const int MAX_CRYPTO = 9_999_999_999_999_999;
 
     /**
      * Aceita "1.234,56", "1234.56" e somas como "70+138,50". Em inglês, a vírgula separa os milhares: "1,234.56".
-     * O que teria dois sentidos, como "1.234" em inglês, é recusado.
+     * O que teria dois sentidos é recusado, como "1.234" em inglês. Nas moedas com três casas ou mais, "1.234"
+     * também tem dois sentidos em português. Casas além das que a moeda tem são recusadas, nunca arredondadas.
      */
-    public static function parse(string $s, bool $allowNegative = false, bool $allowZero = false): int
+    public static function parse(string $s, string $currency, bool $allowNegative = false, bool $allowZero = false): int
     {
-        $s = (string) preg_replace('/R\$|\s|\x{00A0}/u', '', $s);
+        $d = Currency::digits($currency);
+        $s = (string) preg_replace('/US\$|R\$|€|£|\s|\x{00A0}|' . preg_quote($currency, '/') . '/iu', '', $s);
         $sign = 1;
         if ($allowNegative && str_starts_with($s, '-')) {
             [$sign, $s] = [-1, substr($s, 1)];
         }
+        [$dot, $comma] = Lang::now() === 'en' ? [',', '\.'] : ['\.', ','];
+        $max = Currency::isCrypto($currency) ? self::MAX_CRYPTO : self::MAX;
         $total = 0;
         foreach (explode('+', $s) as $p) {
-            [$dot, $comma] = Lang::now() === 'en' ? [',', '\.'] : ['\.', ','];
-            if (preg_match("/^(\\d{1,3}(?:$dot\\d{3})+|\\d{1,9})(?:$comma(\\d{1,2}))?$/", $p, $m) || preg_match('/^(\d{1,9})[.,](\d{1,2})$/', $p, $m)) {
-                $total += (int) str_replace(['.', ','], '', $m[1]) * 100 + (int) str_pad($m[2] ?? '', 2, '0');
-            } else {
-                throw new UserError('Informe um valor como 1.234,56.');
+            if ($d >= 3 && preg_match("/^[1-9]\\d{0,2}$dot\\d{3}$/D", $p)) {
+                throw new UserError('Este valor pode ser lido de dois jeitos. Escreva {a} ou {b}.', ['a' => self::plain((int) preg_replace('/\D/', '', $p) * 10 ** $d, $currency), 'b' => self::plain((int) preg_replace('/\D/', '', $p) * 10 ** ($d - 3), $currency)]);
+            }
+            if (!preg_match("/^([1-9]\\d{0,2}(?:$dot\\d{3})+|\\d+)" . ($d ? "(?:$comma(\\d{1,$d}))?" : '') . '$/D', $p, $m) && !($d && preg_match("/^(\\d+)[.,](\\d{1,$d})$/D", $p, $m))) {
+                throw new UserError('Informe um valor como {exemplo}.', ['exemplo' => self::plain($d ? 123_456 * 10 ** ($d - 2) : 1234, $currency)]);
+            }
+            $whole = ltrim((string) preg_replace('/\D/', '', $m[1]), '0');
+            if (strlen($whole) + $d > 17 || ($total += (int) ($whole . str_pad($m[2] ?? '', $d, '0'))) > $max) {
+                throw new UserError('O valor é alto demais.');
             }
         }
-        if ($total > self::MAX || ($total === 0 && !$allowZero)) {
-            throw new UserError($total === 0 ? 'O valor precisa ser maior que zero.' : 'O valor é alto demais.');
+        if ($total === 0 && !$allowZero) {
+            throw new UserError('O valor precisa ser maior que zero.');
         }
         return $sign * $total;
     }
 
-    public static function plain(int $cents): string
+    /** Sem o símbolo da moeda. Em criptomoedas, os zeros do fim somem, até sobrarem duas casas. */
+    public static function plain(int $cents, string $currency): string
     {
-        return ($cents < 0 ? '-' : '') . Lang::number(intdiv(abs($cents), 100)) . Lang::point() . str_pad((string) (abs($cents) % 100), 2, '0', STR_PAD_LEFT);
+        $d = Currency::digits($currency);
+        $part = $d ? str_pad((string) (abs($cents) % 10 ** $d), $d, '0', STR_PAD_LEFT) : '';
+        if (Currency::isCrypto($currency)) {
+            $part = str_pad(rtrim($part, '0'), 2, '0');
+        }
+        return ($cents < 0 ? '-' : '') . Lang::number(intdiv(abs($cents), 10 ** $d)) . ($d ? Lang::point() . $part : '');
+    }
+
+    public static function format(int $cents, string $currency): string
+    {
+        return Currency::symbol($currency) . ' ' . self::plain($cents, $currency);
     }
 
     /** Divide em parcelas; os centavos que sobram vão para as primeiras. @return list<int> */

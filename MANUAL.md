@@ -55,6 +55,12 @@ O sistema precisa de internet. Nenhuma tela e nenhum dado financeiro ficam guard
 
 **Primeiros passos.** Em Contas, cadastre cada conta com o saldo de hoje. Em Cartões, informe o dia de fechamento e o de vencimento (um apelido basta, não digite o número do cartão).
 
+**Moedas.** A moeda escolhida em Idioma, moeda e aparência vale para as contas, carteiras, cartões, empréstimos e investimentos que você criar dali em diante. O que já existe fica na moeda em que nasceu, e ela não muda. Cada lançamento segue a moeda da conta ou do cartão. O sistema não converte valores nem soma moedas diferentes: o mês mostra a sua moeda em destaque e as outras em uma tabela, e o relatório é de uma moeda por vez.
+
+**Carteiras.** Servem para dinheiro em espécie ou criptomoedas e recebem lançamentos e transferências como as contas. Com a caixa "É uma carteira de criptomoeda" marcada, escolha uma das dez da lista. Desmarcada, a carteira usa a sua moeda. O tipo e a moeda não mudam depois: se errar, crie outra e arquive a errada (com o saldo zerado). Valores em cripto aceitam até 8 casas decimais.
+
+**Transferir entre moedas.** Informe o valor que sai e o valor que entra, já convertido por você. Exemplo: saem R$ 1.000,00 e entram BTC 0,002.
+
 **Lançar.** Escolha despesa, receita ou transferência. O valor aceita somas, como `70+138,50`. Compras no cartão podem ser parceladas e entram na fatura certa pelo dia de fechamento. Datas futuras ficam pendentes até alguém marcar como pagas.
 
 **Mês.** Mostra o saldo no início, as entradas, as saídas e o saldo no fim (ou o previsto, no mês atual e nos próximos). Compra no cartão conta como saída no mês em que a fatura vence. Pagar a fatura e transferir entre contas não são entrada nem saída.
@@ -63,7 +69,7 @@ O sistema precisa de internet. Nenhuma tela e nenhum dado financeiro ficam guard
 
 **Empréstimos e investimentos.** O valor principal não conta como entrada nem saída, só os juros contam. Nos investimentos, informe o valor atual de vez em quando para ver o resultado.
 
-**Relatórios.** Filtre por período, tipo, categoria, conta, pessoa ou texto e baixe em CSV ou PDF. O resumo para o IRPF é um apoio: valem os informes de rendimentos e os recibos.
+**Relatórios.** Filtre por período, tipo, categoria, conta, pessoa ou texto e baixe em CSV ou PDF. O resumo para o IRPF usa só as receitas e os gastos em reais, e mostra sem conversão os bens em outra moeda. Ele é um apoio: valem os informes de rendimentos e os recibos.
 
 **Importar planilha.** No espaço, abra Pessoas > Importar planilha (só administrador). O arquivo vai para uma prévia e nada é gravado até você clicar em Importar. Na mesma página há "Desfazer importação", que apaga tudo o que veio da planilha, inclusive o que você corrigiu depois.
 
@@ -73,9 +79,9 @@ O sistema precisa de internet. Nenhuma tela e nenhum dado financeiro ficam guard
 
 **Convites.** O link vai só para o e-mail convidado e vale 7 dias, enquanto quem convidou administrar o espaço. Quem já tem conta também encontra o convite em Espaços, sem precisar do link. Se o e-mail não sair, o administrador do sistema gera o link em Administração > Convites sem e-mail.
 
-**Aparência e idioma.** Cada pessoa escolhe a cor, o fundo claro ou escuro e o idioma (português, inglês ou espanhol). Em todos os temas, receitas ficam em azul, despesas em vermelho e investimentos em turquesa.
+**Idioma, moeda e aparência.** Cada pessoa escolhe o idioma (português, inglês ou espanhol), a moeda, a cor e o fundo claro ou escuro. Ao trocar o idioma, a moeda vai junto: real em português, dólar americano em inglês e, em espanhol, você escolhe na lista. Depois disso, qualquer moeda funciona com qualquer idioma. Em todos os temas, receitas ficam em azul, despesas em vermelho e investimentos em turquesa.
 
-- O que você digitou não é traduzido, e os valores continuam em reais.
+- O que você digitou não é traduzido, e os valores de cada conta continuam na moeda dela.
 - Em inglês, os valores usam ponto para os centavos (`1,234.56`), e o CSV sai separado por vírgula.
 - As categorias padrão (as que vêm com o sistema e as que a importação de planilha cria sozinha) aparecem no idioma de cada pessoa, em todas as telas e nos arquivos exportados. As personalizadas ficam como foram digitadas. Renomear uma categoria padrão a torna personalizada, e voltar ao nome padrão desfaz isso.
 - O registro de alterações guarda os detalhes no idioma de quem fez a ação.

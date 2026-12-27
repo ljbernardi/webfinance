@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Backup, Db, HttpError, Ledger, Money, Month, RateLimit, Request, Session, UserError, View, Workspaces};
+use Gf\{App, Backup, Currency, Db, HttpError, Ledger, Money, Month, RateLimit, Request, Session, UserError, View, Workspaces};
 
 final class LedgerController
 {
@@ -42,25 +42,42 @@ final class LedgerController
         $m = $this->monthParam();
         Ledger::generate($w['id'], $m);
         $now = Month::current();
-        $end = Month::last($m);
         $all = Ledger::invoices($w['id'], '2000-01-01', $m);
-        $open = array_sum(array_map(static fn (array $i): int => max(0, $i['open']), $all));
         $accounts = Ledger::items('conta', $w['id']);
         $f = ['conta' => Request::int('conta'), 'categoria' => Request::int('categoria'), 'pessoa' => Request::int('pessoa')];
-        // Com uma conta escolhida, os saldos são só dela. As faturas em aberto ainda não têm conta, então ficam fora.
-        $sum = static fn (string $until, bool $paid): int => array_sum($f['conta'] ? [Ledger::balances($w['id'], $until, $paid)[$f['conta']] ?? 0] : Ledger::balances($w['id'], $until, $paid));
-        $before = array_sum(array_map(static fn (array $i): int => $i['month'] < $m ? max(0, $i['open']) : 0, $all));
+        $of = array_column($accounts, 'currency', 'id');
+        $list = isset($of[$f['conta']]) ? [$of[$f['conta']]] : Currency::inSpace($w['id']);
+        // Cada moeda tem os próprios totais. Com uma conta escolhida, os saldos são só dela.
+        $sum = static function (string $until, bool $paid) use ($w, $f, $of): array {
+            $out = [];
+            foreach (Ledger::balances($w['id'], $until, $paid) as $id => $v) {
+                if (!$f['conta'] || $id === $f['conta']) {
+                    $out[$of[$id]] = ($out[$of[$id]] ?? 0) + $v;
+                }
+            }
+            return $out;
+        };
+        [$start, $end, $today] = [$sum(Month::last(Month::add($m, -1)), $m <= $now), $sum(Month::last($m), $m < $now), $sum(Month::today(), true)];
+        $totals = Ledger::totals($w['id'], $m, $f['conta'], $f['categoria'], $f['pessoa']);
+        $figures = [];
+        foreach ($list as $c) {
+            $due = array_filter($all, static fn (array $i): bool => $i['currency'] === $c && $i['open'] > 0);
+            $open = array_sum(array_column($due, 'open'));
+            $before = array_sum(array_column(array_filter($due, static fn (array $i): bool => $i['month'] < $m), 'open'));
+            // As faturas em aberto ainda não têm conta, então ficam fora quando há uma escolhida.
+            $figures[$c] = ($totals[$c] ?? ['in' => 0, 'out' => 0]) + ['open' => $open, 'today' => $today[$c] ?? 0,
+                'start' => ($start[$c] ?? 0) - ($m > $now && !$f['conta'] ? $before : 0),
+                'end' => ($end[$c] ?? 0) - ($m < $now || $f['conta'] ? 0 : $open)];
+        }
+        $main = array_key_first($figures);
         $undo = Session::get('undo');
         if ($undo) {
             Session::set('undo', null);
         }
         View::show('month', $w['name'], [
             'w' => $w, 'tab' => 'mes', 'm' => $m, 'canEdit' => $w['role'] !== 'leitor',
-            'totals' => Ledger::totals($w['id'], $m, $f['conta'], $f['categoria'], $f['pessoa']),
-            'today' => $sum(Month::today(), true), 'open' => $open,
-            'start' => $sum(Month::last(Month::add($m, -1)), $m <= $now) - ($m > $now && !$f['conta'] ? $before : 0),
-            'end' => $m < $now ? $sum($end, true) : $sum($end, false) - ($f['conta'] ? 0 : $open),
-            'past' => $m < $now,
+            'cur' => $main, 'sum' => $figures[$main], 'past' => $m < $now,
+            'more' => array_filter($figures, static fn (array $x, string $c): bool => $c !== $main && (array_filter($x) || in_array($c, $of, true)), ARRAY_FILTER_USE_BOTH),
             'balances' => Ledger::balances($w['id'], Month::today(), true),
             'invoices' => array_filter($all, static fn (array $i): bool => $i['month'] === $m),
             'lateInvoices' => $m === $now ? array_filter($all, static fn (array $i): bool => $i['month'] < $m && $i['open'] > 0) : [],
@@ -98,7 +115,7 @@ final class LedgerController
     private function typed(): array
     {
         $v = [];
-        foreach (['date', 'description', 'amount', 'where', 'from', 'to', 'category', 'person', 'invoice', 'parts', 'first', 'amount_is', 'paid', 'scope'] as $k) {
+        foreach (['date', 'description', 'amount', 'amount_to', 'where', 'from', 'to', 'category', 'person', 'invoice', 'parts', 'first', 'amount_is', 'paid', 'scope'] as $k) {
             $v[$k] = Request::text($k);
         }
         return $v;
@@ -155,7 +172,8 @@ final class LedgerController
     private function values(array $e): array
     {
         return [
-            'date' => $e['date'], 'description' => $e['description'], 'amount' => Money::plain($e['amount_cents']),
+            'date' => $e['date'], 'description' => $e['description'], 'amount' => Money::plain($e['amount_cents'], $e['currency']),
+            'amount_to' => $e['to_amount_cents'] === null ? '' : Money::plain($e['to_amount_cents'], $e['to_currency']),
             'where' => $e['card_id'] !== null ? "k{$e['card_id']}" : "c{$e['account_id']}", 'from' => (string) $e['account_id'], 'to' => (string) $e['to_account_id'],
             'category' => (string) $e['category_id'], 'person' => (string) $e['person_id'], 'paid' => (string) $e['paid'],
             'invoice' => $e['invoice_month'] ? substr($e['invoice_month'], 0, 7) : '', 'scope' => 'uma',
@@ -240,7 +258,7 @@ final class LedgerController
         $inv = Ledger::invoices($w['id'], $m, $m, $card['id'])[0] ?? ['total' => 0, 'paid' => 0, 'open' => 0, 'due' => Month::day($m, $card['due_day'])];
         View::show('invoice', $card['name'], [
             'w' => $w, 'tab' => 'cartoes', 'card' => $card, 'm' => $m, 'inv' => $inv, 'rows' => Ledger::invoiceEntries($w['id'], $card['id'], $m),
-            'accounts' => Ledger::items('conta', $w['id'], false), 'canEdit' => $w['role'] !== 'leitor',
+            'accounts' => Ledger::accountsIn($w['id'], $card['currency']), 'canEdit' => $w['role'] !== 'leitor',
         ]);
     }
 

@@ -1,4 +1,6 @@
 <?php $g = static fn (string $k): string => (string) ($v[$k] ?? ''); ?>
+<?php $coins = array_column($accounts, 'currency', 'id'); $mixed = count(array_unique([...$coins, ...array_column($cards, 'currency')])) > 1;
+$byWhere = []; foreach (['c' => $accounts, 'k' => $cards] as $p => $l) { foreach ($l as $i) { $byWhere[$p . $i['id']] = $i['currency']; } } ?>
 <?php place($w, 'mes') ?>
 <h1><?= h($old ? 'Editar lançamento' : 'Novo lançamento') ?></h1>
 <?php if ($error): ?><p class="note bad" role="alert"><?= e($error) ?></p><?php endif ?>
@@ -10,7 +12,7 @@
 <?php if (!$old): ?>
 <nav class="tabs small" aria-label="<?= h('Tipo') ?>"><?php foreach (TYPE_NAMES as $k => $n): ?><a href="<?= u('lancamento.novo', ['e' => $w['id'], 'tipo' => $k, 'data' => $g('date')]) ?>"<?= $k === $type ? ' aria-current="page"' : '' ?>><?= h($n) ?></a><?php endforeach ?></nav>
 <?php endif ?>
-<form method="post" action="<?= u($old ? 'lancamento.salvar' : 'lancamento.criar') ?>" class="form" id="lancamento" data-suggest="<?= e(json_encode((object) $suggestions, JSON_UNESCAPED_UNICODE)) ?>">
+<form method="post" action="<?= u($old ? 'lancamento.salvar' : 'lancamento.criar') ?>" class="form" id="lancamento"<?= $mixed ? ' data-moedas="' . e(json_encode($byWhere, JSON_THROW_ON_ERROR)) . '"' : '' ?> data-suggest="<?= e(json_encode((object) $suggestions, JSON_UNESCAPED_UNICODE)) ?>">
   <?= csrf() ?><?= hidden('e', $w['id']) ?><?= $old ? hidden('id', $old['id']) . hidden('version', $version) : hidden('type', $type) ?>
   <div class="pair">
     <?= field('amount', 'Valor', 'text', 'required inputmode="decimal" maxlength="80" autocomplete="off"' . ($old ? '' : ' autofocus'), 'Aceita somas, como 70+138,50.', $g('amount')) ?>
@@ -19,7 +21,8 @@
   <?= field('description', 'Descrição', 'text', 'required maxlength="120" autocomplete="off" list="descricoes"', '', $g('description')) ?>
   <datalist id="descricoes"><?php foreach (array_keys($suggestions) as $d): ?><option value="<?= e($d) ?>"></option><?php endforeach ?></datalist>
   <?php if ($type === 'transferencia'): ?>
-  <div class="pair"><?= select('from', 'Sai de', options($accounts), $g('from')) ?><?= select('to', 'Entra em', options($accounts), $g('to')) ?></div>
+  <div class="pair"><?= select('from', 'Sai de', accountOptions($accounts), $g('from')) ?><?= select('to', 'Entra em', accountOptions($accounts), $g('to')) ?></div>
+  <?php if (count(array_unique($coins)) > 1): ?><div data-entra><?= field('amount_to', 'Valor que entra', 'text', 'inputmode="decimal" maxlength="80" autocomplete="off"', 'Preencha se as contas têm moedas diferentes. O campo Valor é o que sai.', $g('amount_to')) ?></div><?php endif ?>
   <?php else: ?>
   <div class="pair"><?= where($accounts, $cards, $g('where')) ?><?= select('category', 'Categoria', options($categories), $g('category')) ?></div>
   <?php endif ?>

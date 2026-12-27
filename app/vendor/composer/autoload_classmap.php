@@ -35,6 +35,7 @@ return array(
     'Gf\\Controllers\\ThemeController' => $baseDir . '/app/src/Controllers/ThemeController.php',
     'Gf\\Controllers\\WorkspaceController' => $baseDir . '/app/src/Controllers/WorkspaceController.php',
     'Gf\\Crypto' => $baseDir . '/app/src/Crypto.php',
+    'Gf\\Currency' => $baseDir . '/app/src/Currency.php',
     'Gf\\Db' => $baseDir . '/app/src/Db.php',
     'Gf\\Device' => $baseDir . '/app/src/Device.php',
     'Gf\\Download' => $baseDir . '/app/src/Download.php',

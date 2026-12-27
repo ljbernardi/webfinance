@@ -3,12 +3,12 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Db, Download, Lang, Ledger, Money, Month, Pdf, RateLimit, Report, Request, Session, Tax, UserError, View, Workspaces};
+use Gf\{App, Currency, Db, Download, Lang, Ledger, Money, Month, Pdf, RateLimit, Report, Request, Session, Tax, UserError, View, Workspaces};
 
 final class ReportController
 {
-    /** Lê os filtros do endereço. @return array{array<string,mixed>,array<string,mixed>,?string} filtros, filtros da consulta e aviso */
-    private function filters(): array
+    /** Lê os filtros do endereço. O relatório é sempre de uma moeda: a da conta ou do cartão filtrado, a pedida ou a principal. @return array{array<string,mixed>,array<string,mixed>,?string} filtros, filtros da consulta e aviso */
+    private function filters(int $ws): array
     {
         $error = null;
         // $q são os filtros como vão no endereço; $f, os mesmos já convertidos para a consulta.
@@ -39,17 +39,21 @@ final class ReportController
         $f = $q;
         $f['conta'] = str_starts_with($q['where'], 'c') ? (int) substr($q['where'], 1) : 0;
         $f['cartaoId'] = str_starts_with($q['where'], 'k') ? (int) substr($q['where'], 1) : 0;
+        $all = Currency::inSpace($ws);
+        $f['moeda'] = $f['conta'] || $f['cartaoId'] ? Db::value('SELECT currency FROM ' . ($f['conta'] ? 'gf_accounts' : 'gf_cards') . ' WHERE id = ? AND workspace_id = ?', [$f['conta'] ?: $f['cartaoId'], $ws]) : null;
+        $f['moeda'] ??= in_array(Request::query('moeda'), $all, true) ? Request::query('moeda') : $all[0];
+        $q['moeda'] = count($all) > 1 ? $f['moeda'] : '';
         return [$q, $f, $error];
     }
 
     public function show(): void
     {
         $w = Workspaces::access(Request::int('e'), 'leitor');
-        [$q, $f, $error] = $this->filters();
+        [$q, $f, $error] = $this->filters($w['id']);
         Ledger::generate($w['id'], Month::of($f['ate']));
         $page = max(1, min(1000, Request::int('pagina')));
         View::show('relatorios', t('Relatórios'), Report::run($w['id'], $f, $page) + [
-            'w' => $w, 'q' => $q, 'page' => $page, 'error' => $error, 'canEdit' => $w['role'] !== 'leitor',
+            'w' => $w, 'q' => $q, 'cur' => $f['moeda'], 'currencies' => Currency::inSpace($w['id']), 'page' => $page, 'error' => $error, 'canEdit' => $w['role'] !== 'leitor',
             'accounts' => Ledger::items('conta', $w['id']), 'cards' => Ledger::items('cartao', $w['id']), 'categoryList' => Ledger::items('categoria', $w['id']),
             'people' => Db::all('SELECT u.id, u.name FROM gf_members m JOIN gf_users u ON u.id = m.user_id WHERE m.workspace_id = ? ORDER BY u.name', [$w['id']]),
             'first' => (string) (Db::value('SELECT MIN(LEAST(date, COALESCE(invoice_month, date))) FROM gf_entries WHERE workspace_id = ? AND deleted_at IS NULL', [$w['id']]) ?: Month::current()),
@@ -61,7 +65,7 @@ final class ReportController
     {
         $w = Workspaces::access(Request::int('e'), 'leitor');
         RateLimit::hit('exportar:' . Session::userId(), 120, 3600);
-        [$q, $f, $error] = $this->filters();
+        [$q, $f, $error] = $this->filters($w['id']);
         try {
             if ($error) {
                 throw new UserError($error);
@@ -81,11 +85,11 @@ final class ReportController
             return;
         }
         [, $f, $rows] = $x;
-        $out = [array_map(t(...), ['Data', 'Tipo', 'Descrição', 'Parcela', 'Categoria', 'Conta ou cartão', 'Pessoa', 'Situação', 'Valor'])];
+        $out = [array_map(t(...), ['Data', 'Tipo', 'Descrição', 'Parcela', 'Categoria', 'Conta ou cartão', 'Pessoa', 'Situação', 'Valor', 'Moeda'])];
         foreach ($rows as $r) {
             $out[] = [Lang::now() === 'en' ? $r['day'] : Lang::date($r['day']), t($r['kind'] === 'receita' ? 'Receita' : ($r['cents'] < 0 ? 'Estorno' : 'Despesa')), Download::text($r['description']), $r['parts'] ? t('{n} de {total}', ['n' => $r['part'], 'total' => $r['parts']]) : '',
                 Download::text($r['category'] ?? t('Juros de empréstimos')), Download::text($r['account'] ?? $r['card']), Download::text($r['person']), t($r['paid'] ? 'Pago' : 'Pendente'),
-                str_replace(Lang::now() === 'en' ? ',' : '.', '', Money::plain($r['kind'] === 'receita' ? $r['cents'] : -$r['cents']))];
+                str_replace(Lang::now() === 'en' ? ',' : '.', '', Money::plain($r['kind'] === 'receita' ? $r['cents'] : -$r['cents'], $r['currency'])), $r['currency']];
         }
         Download::send(t('relatorio') . "-{$f['de']}-{$f['ate']}.csv", 'text/csv; charset=utf-8', Download::csv($out));
     }
@@ -96,7 +100,7 @@ final class ReportController
             return;
         }
         [$w, $f, $rows] = $x;
-        $m = static fn (int $c): string => 'R$ ' . Money::plain($c);
+        $m = static fn (int $c): string => Money::format($c, $f['moeda']);
         $r = Report::run($w['id'], $f, 1);
         $pdf = new Pdf(t('Relatório de {de} a {ate}', ['de' => Lang::date($f['de']), 'ate' => Lang::date($f['ate'])]), $w['name']);
         $names = [];
@@ -114,6 +118,7 @@ final class ReportController
         if ($f['texto'] !== '') {
             $names[] = t('Descrição contém') . ": {$f['texto']}";
         }
+        $names[] = t('Moeda') . ': ' . Currency::label($f['moeda']);
         $names[] = t($f['cartao'] === 'compra' ? 'Compras no cartão pela data da compra' : 'Compras no cartão pelo vencimento da fatura');
         $pdf->paragraph(t('Filtros') . ': ' . implode('; ', $names) . '.');
         $t = $r['totals'];
@@ -134,7 +139,7 @@ final class ReportController
             }
         }
         $pdf->title('Lançamentos');
-        $pdf->table(['Data' => 20, 'Descrição' => 66, 'Categoria' => 34, 'Conta ou cartão' => 32, 'Valor' => -30], array_map(static fn (array $x): array => [
+        $pdf->table(['Data' => 20, 'Descrição' => 62, 'Categoria' => 32, 'Conta ou cartão' => 32, 'Valor' => -36], array_map(static fn (array $x): array => [
             Lang::date($x['day']), $x['description'] . ($x['parts'] ? " {$x['part']}/{$x['parts']}" : '') . ($x['paid'] ? '' : ' (' . t('pendente') . ')'), $x['category'] ?? t('Juros de empréstimos'), $x['account'] ?? $x['card'],
             ($x['kind'] === 'receita' || $x['cents'] < 0 ? '+ ' : '- ') . $m(abs($x['cents']))], $rows), tones: ['Valor' => 'sinal']);
         Download::send(t('relatorio') . "-{$f['de']}-{$f['ate']}.pdf", 'application/pdf', $pdf->Output('S'));
@@ -163,9 +168,12 @@ final class ReportController
         RateLimit::hit('exportar:' . Session::userId(), 120, 3600);
         [$y] = $this->year($w['id']);
         $t = Tax::year($w['id'], $y);
-        $m = static fn (int $c): string => 'R$ ' . Money::plain($c);
+        $m = static fn (int $c, string $cur = 'BRL'): string => Money::format($c, $cur);
         $pdf = new Pdf(t('Resumo de {ano} para o IRPF', ['ano' => $y]), $w['name']);
         $pdf->paragraph(t('Apoio para preencher a declaração. Valem os informes de rendimentos e os recibos: o salário lançado aqui costuma ser o líquido, e só entra o que foi marcado como pago ou recebido.'));
+        if ($t['foreign']) {
+            $pdf->paragraph(t('Receitas e gastos em outras moedas não entram aqui, e os bens e as dívidas nelas aparecem sem conversão. Converta para reais pela regra da Receita Federal.'));
+        }
         $lines = static fn (array $l): array => [...array_map(static fn (array $x): array => [$x['category'], $x['name'], (string) $x['n'], $m($x['cents'])], $l), [t('Total'), '', '', $m(array_sum(array_column($l, 'cents')))]];
         $pdf->title('Recebido por mês');
         $pdf->table(['Mês' => 122, 'Total' => -60], [...array_map(static fn (int $n): array => [ucfirst(Month::label(sprintf('%d-%02d-01', $y, $n))), $m(array_sum($t['months'][$n] ?? []))], range(1, 12)), [t('Total'), $m(array_sum(array_column($t['income'], 'cents')))]], true, ['Total' => 'receita']);
@@ -176,7 +184,7 @@ final class ReportController
         foreach (['Bens e direitos' => $t['assets'], 'Dívidas' => $t['debts']] as $label => $l) {
             if ($l) {
                 $pdf->title($label);
-                $pdf->table(['Tipo' => 25, 'Nome' => 52, t('Em {data}', ['data' => Lang::date($y - 1 . '-12-31')]) => -32, t('Em {data}', ['data' => Lang::date("$y-12-31")]) => -32, 'Observação' => 41], array_map(static fn (array $x): array => [$x['group'], $x['name'], $m($x['before']), $m($x['now']), $x['note']], $l));
+                $pdf->table(['Tipo' => 25, 'Nome' => 52, t('Em {data}', ['data' => Lang::date($y - 1 . '-12-31')]) => -32, t('Em {data}', ['data' => Lang::date("$y-12-31")]) => -32, 'Observação' => 41], array_map(static fn (array $x): array => [$x['group'], $x['name'], $m($x['before'], $x['currency']), $m($x['now'], $x['currency']), $x['note']], $l));
             }
         }
         Download::send("irpf-$y.pdf", 'application/pdf', $pdf->Output('S'));

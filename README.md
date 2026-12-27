@@ -7,6 +7,7 @@ Controle de finanças de casa ou de um pequeno negócio, para duas ou mais pesso
 ## O que faz
 
 - Contas bancárias, transferências e contas fixas, com saldo previsto para o fim do mês.
+- Carteiras de dinheiro em espécie e de criptomoedas, e contas em qualquer moeda oficial, sem misturar os totais.
 - Cartões com fatura, parcelas e limite.
 - Empréstimos tomados e fornecidos, e investimentos.
 - Relatórios com filtros, exportação em CSV e PDF e resumo para o IRPF.

@@ -75,6 +75,7 @@ class ComposerStaticInit0b0d31200c6c1accb5b851e4ba12c36a
         'Gf\\Controllers\\ThemeController' => __DIR__ . '/../../..' . '/app/src/Controllers/ThemeController.php',
         'Gf\\Controllers\\WorkspaceController' => __DIR__ . '/../../..' . '/app/src/Controllers/WorkspaceController.php',
         'Gf\\Crypto' => __DIR__ . '/../../..' . '/app/src/Crypto.php',
+        'Gf\\Currency' => __DIR__ . '/../../..' . '/app/src/Currency.php',
         'Gf\\Db' => __DIR__ . '/../../..' . '/app/src/Db.php',
         'Gf\\Device' => __DIR__ . '/../../..' . '/app/src/Device.php',
         'Gf\\Download' => __DIR__ . '/../../..' . '/app/src/Download.php',

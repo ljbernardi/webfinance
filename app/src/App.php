@@ -7,7 +7,7 @@ use Gf\Controllers\{AccountController, AdminController, AppController, AssetsCon
 
 final class App
 {
-    public const string VERSION = '0.7.6';
+    public const string VERSION = '0.8.0';
     /** Data desta versão, mostrada no rodapé. */
     public const string RELEASED = '2026-12-27';
 
@@ -70,6 +70,8 @@ final class App
         'fatura.pagar' => ['POST', LedgerController::class, 'pay', 'user'],
         'contas' => ['GET', RegistryController::class, 'accounts', 'user'],
         'conta.salvar' => ['POST', RegistryController::class, 'saveAccount', 'user'],
+        'carteiras' => ['GET', RegistryController::class, 'wallets', 'user'],
+        'carteira.salvar' => ['POST', RegistryController::class, 'saveWallet', 'user'],
         'cartoes' => ['GET', RegistryController::class, 'cards', 'user'],
         'cartao.salvar' => ['POST', RegistryController::class, 'saveCard', 'user'],
         'fixas' => ['GET', RegistryController::class, 'recurring', 'user'],

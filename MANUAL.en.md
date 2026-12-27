@@ -55,6 +55,12 @@ The system needs an internet connection. No screen and no financial data is stor
 
 **First steps.** Under Accounts, add each account with today's balance. Under Cards, enter the closing day and the due day (a nickname is enough, don't type the card number).
 
+**Currencies.** The currency chosen in Language, currency and appearance applies to the accounts, wallets, cards, loans and investments you create from then on. What already exists stays in the currency it was created in, which can't be changed. Each entry follows the currency of its account or card. The system does not convert amounts or add up different currencies: the month highlights your currency and lists the others in a table, and the report covers one currency at a time.
+
+**Wallets.** They hold cash or cryptocurrencies and take entries and transfers just like accounts. With "It is a cryptocurrency wallet" checked, choose one of the ten in the list. Unchecked, the wallet uses your currency. The type and currency can't be changed later: if you make a mistake, create another wallet and archive the wrong one (with a zero balance). Crypto amounts accept up to 8 decimal places.
+
+**Transferring between currencies.** Enter the amount going out and the amount coming in, converted by you. For example, R$ 1,000.00 goes out and BTC 0.002 comes in.
+
 **Add.** Choose expense, income or transfer. The amount accepts sums, like `70+138.50`. Card purchases can be split into installments and go to the right statement based on the closing day. Future dates stay pending until someone marks them as paid.
 
 **Month.** Shows the opening balance, money in, money out and the closing balance (or the expected one, for the current and future months). A card purchase counts as money out in the month the statement is due. Paying a statement and transferring between accounts are neither money in nor money out.
@@ -63,7 +69,7 @@ The system needs an internet connection. No screen and no financial data is stor
 
 **Loans and investments.** The principal doesn't count as money in or out, only interest does. For investments, enter the current value from time to time to see the result.
 
-**Reports.** Filter by period, type, category, account, person or text, and download as CSV or PDF. The summary for the Brazilian income tax (IRPF) is only an aid: the official income statements and receipts prevail.
+**Reports.** Filter by period, type, category, account, person or text, and download as CSV or PDF. The summary for the Brazilian income tax (IRPF) uses only income and expenses in reais, and shows assets in other currencies unconverted. It is only an aid: the official income statements and receipts prevail.
 
 **Import a spreadsheet.** In the space, open People > Import spreadsheet (administrators only). The file goes to a preview and nothing is saved until you click Import. The same page has "Undo import", which deletes everything that came from the spreadsheet, including what you corrected later.
 
@@ -73,9 +79,9 @@ The system needs an internet connection. No screen and no financial data is stor
 
 **Invitations.** The link goes only to the invited email and is valid for 7 days, as long as whoever sent it administers the space. People who already have an account also find the invitation in Spaces, without the link. If the email isn't sent, the system administrator generates the link in Administration > Invitations without email.
 
-**Appearance and language.** Each person chooses the color, a light or dark background and the language (Portuguese, English or Spanish). In every theme, income is blue, expenses are red and investments are turquoise.
+**Language, currency and appearance.** Each person chooses the language (Portuguese, English or Spanish), the currency, the color and a light or dark background. Changing the language changes the currency too: Brazilian real for Portuguese, US dollar for English and, for Spanish, you choose from the list. After that, any currency works with any language. In every theme, income is blue, expenses are red and investments are turquoise.
 
-- What you typed is not translated, and amounts stay in Brazilian reais.
+- What you typed is not translated, and the amounts of each account stay in its currency.
 - In English, amounts use a decimal point (`1,234.56`) and the CSV is separated by commas.
 - Standard categories (the ones that come with the system and the ones the spreadsheet import creates by itself) show up in each person's language, on every screen and in exported files. Custom ones stay as they were typed. Renaming a standard category makes it custom, and going back to the standard name undoes that.
 - The change log keeps its details in the language of whoever made the change.
