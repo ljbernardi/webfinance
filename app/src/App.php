@@ -7,6 +7,10 @@ use Gf\Controllers\{AccountController, AdminController, AppController, AssetsCon
 
 final class App
 {
+    public const string AUTHOR = 'Lucas José Bernardi';
+    public const string AUTHOR_URL = 'https://carreira.bernardi.inf.br/';
+    public const string LICENSE = 'GPL-3.0';
+    public const string LICENSE_URL = 'https://github.com/ljbernardi/webfinance/blob/main/LICENSE';
     public const string VERSION = '0.10.2';
     /** Data desta versão, mostrada no rodapé. */
     public const string RELEASED = '2026-12-28';
@@ -37,6 +41,7 @@ final class App
         'pagina.fechar' => ['POST', TabController::class, 'close', 'user'],
         'sessao.tempo' => ['GET', TabController::class, 'time', 'user'],
         'sessao.renovar' => ['POST', TabController::class, 'extend', 'user'],
+        'sobre' => ['GET', AppController::class, 'about', 'user'],
         'manifesto' => ['GET', AppController::class, 'manifest', 'public'],
         'idioma.salvar' => ['POST', ThemeController::class, 'saveLanguage', 'user'],
         'aparencia' => ['GET', ThemeController::class, 'show', 'user'],

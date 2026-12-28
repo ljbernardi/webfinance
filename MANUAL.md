@@ -89,6 +89,8 @@ O sistema precisa de internet. Nenhuma tela e nenhum dado financeiro ficam guard
 
 **Idioma, moeda e aparência.** Cada pessoa escolhe o idioma (português, inglês ou espanhol), a moeda, a cor e o fundo claro ou escuro. Ao trocar o idioma, a moeda vai junto: real em português, dólar americano em inglês e, em espanhol, você escolhe na lista. Depois disso, qualquer moeda funciona com qualquer idioma. Em todos os temas, receitas ficam em azul, despesas em vermelho e investimentos em turquesa.
 
+**Sobre.** O menu da sua conta tem a tela Sobre, com a versão instalada, a autoria, a licença e as bibliotecas usadas.
+
 - O que você digitou não é traduzido, e os valores de cada conta continuam na moeda dela.
 - Em inglês, os valores usam ponto para os centavos (`1,234.56`), e o CSV sai separado por vírgula.
 - As categorias padrão (as que vêm com o sistema e as que a importação de planilha cria sozinha) aparecem no idioma de cada pessoa, em todas as telas e nos arquivos exportados. As personalizadas ficam como foram digitadas. Renomear uma categoria padrão a torna personalizada, e voltar ao nome padrão desfaz isso.

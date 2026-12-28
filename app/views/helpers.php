@@ -23,6 +23,17 @@ function h(string $text, array $args = []): string
     return t($text, $args);
 }
 
+/** Autoria, igual no rodapé e na tela Sobre. */
+function credit(): string
+{
+    return h('Desenvolvido por {autor}', ['autor' => '<a href="' . e(App::AUTHOR_URL) . '" target="_blank" rel="noopener noreferrer" lang="pt-BR">' . e(App::AUTHOR) . '</a>']);
+}
+
+function license(): string
+{
+    return h('Licença {licenca}', ['licenca' => '<a href="' . e(App::LICENSE_URL) . '" target="_blank" rel="noopener noreferrer">' . e(App::LICENSE) . '</a>']);
+}
+
 function u(string $r, array $q = []): string
 {
     return e(App::url($r, $q));
