@@ -33,10 +33,12 @@ final class Pdf extends \FPDF
 
     public function Footer(): void
     {
-        $this->SetY(-11);
+        $this->SetY(-14);
         $this->SetFont('Helvetica', '', 8);
         $this->Cell(130, 5, $this->fit(self::enc("$this->heading, $this->space"), 130));
-        $this->Cell(0, 5, self::enc(t('Página {n} de {total}', ['n' => $this->PageNo(), 'total' => '{nb}'])), 0, 0, 'R');
+        $this->Cell(0, 5, self::enc(t('Página {n} de {total}', ['n' => $this->PageNo(), 'total' => '{nb}'])), 0, 1, 'R');
+        $by = self::enc(t('Desenvolvido por {autor}', ['autor' => App::AUTHOR]));
+        $this->Cell($this->GetStringWidth($by) + 2, 4, $by, 0, 0, 'L', false, App::AUTHOR_URL);
     }
 
     public function title(string $s): void
