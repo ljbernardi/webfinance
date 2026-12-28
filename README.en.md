@@ -43,7 +43,7 @@ To test, with Docker, Composer and Python 3:
 tools/build.sh && tests/run.sh
 ```
 
-The tests install the ZIP in two environments (PHP 8.4 with MariaDB 12.3.2 and PHP 8.5 with MariaDB 10.11) and use only made-up data.
+The tests install the ZIP in three environments (PHP 8.4 and 8.6 with MariaDB 12.3.2 and PHP 8.5 with MariaDB 10.11) and use only made-up data.
 
 The libraries live in `app/vendor`, inside the repository. To update them, change `composer.lock` with Composer, run `tools/bibliotecas.sh` and commit `app/vendor`.
 

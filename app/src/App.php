@@ -7,9 +7,12 @@ use Gf\Controllers\{AccountController, AdminController, AppController, AssetsCon
 
 final class App
 {
-    public const string VERSION = '0.10.0';
+    public const string VERSION = '0.10.1';
     /** Data desta versão, mostrada no rodapé. */
-    public const string RELEASED = '2026-12-27';
+    public const string RELEASED = '2026-12-28';
+
+    /** Sem uma destas, o sistema não abre. */
+    public const array EXTENSIONS = ['pdo_mysql', 'openssl', 'mbstring', 'ctype', 'filter', 'json'];
 
     /**
      * rota => [método, classe, função, acesso]. Acesso: public (qualquer um), pending (senha já
@@ -116,6 +119,12 @@ final class App
         'seguranca.encerrar' => ['POST', AccountController::class, 'endSessions', 'user'],
     ];
 
+    /** @return list<string> */
+    public static function missingExtensions(): array
+    {
+        return array_values(array_filter(self::EXTENSIONS, static fn (string $x): bool => !extension_loaded($x)));
+    }
+
     public static function run(): void
     {
         ini_set('display_errors', '0');
@@ -123,6 +132,10 @@ final class App
         date_default_timezone_set('America/Sao_Paulo');
         mb_internal_encoding('UTF-8');
         set_error_handler(static function (int $no, string $msg, string $file, int $line): bool {
+            // Aviso de função que um PHP futuro vai retirar: ainda funciona, então só vai para o error_log do PHP.
+            if ($no & (E_DEPRECATED | E_USER_DEPRECATED)) {
+                return false;
+            }
             if (error_reporting() & $no) {
                 throw new \ErrorException($msg, 0, $no, $file, $line);
             }

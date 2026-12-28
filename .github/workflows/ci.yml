@@ -23,7 +23,7 @@ jobs:
           persist-credentials: false
       - name: Gerar o ZIP
         run: sh tools/build.sh
-      - name: PHP 8.4 e 8.5, MariaDB 12.3 e 10.11
+      - name: PHP 8.4, 8.5 e 8.6, MariaDB 12.3 e 10.11
         run: sh tests/run.sh
 
   release:
