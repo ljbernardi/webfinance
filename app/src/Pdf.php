@@ -26,6 +26,8 @@ final class Pdf extends \FPDF
     /** As fontes do PDF usam Windows-1252, que cobre o português, o inglês e o espanhol. O que não existir nela vira "?". */
     private static function enc(string $s): string
     {
+        // A troca por "?" é feita aqui porque a substituta da mbstring apagaria o que não existe na fonte.
+        $s = (string) preg_replace('/[^\x00-\x7F\x{A0}-\x{FF}€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/u', '?', $s);
         return mb_convert_encoding($s, 'Windows-1252', 'UTF-8');
     }
 

@@ -7,11 +7,11 @@ use Gf\Controllers\{AccountController, AdminController, AppController, AssetsCon
 
 final class App
 {
-    public const string VERSION = '0.10.1';
+    public const string VERSION = '0.10.2';
     /** Data desta versão, mostrada no rodapé. */
     public const string RELEASED = '2026-12-28';
 
-    /** Sem uma destas, o sistema não abre. */
+    /** Sem uma destas, o sistema não abre. A mbstring tem substituta em app/vendor/symfony, que usa a iconv. */
     public const array EXTENSIONS = ['pdo_mysql', 'openssl', 'mbstring', 'ctype', 'filter', 'json'];
 
     /**
@@ -119,10 +119,15 @@ final class App
         'seguranca.encerrar' => ['POST', AccountController::class, 'endSessions', 'user'],
     ];
 
+    public static function hasExtension(string $x): bool
+    {
+        return extension_loaded($x) || ($x === 'mbstring' && extension_loaded('iconv'));
+    }
+
     /** @return list<string> */
     public static function missingExtensions(): array
     {
-        return array_values(array_filter(self::EXTENSIONS, static fn (string $x): bool => !extension_loaded($x)));
+        return array_values(array_filter(self::EXTENSIONS, static fn (string $x): bool => !self::hasExtension($x)));
     }
 
     public static function run(): void

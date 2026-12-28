@@ -976,6 +976,9 @@ c=login1(A); ok('socorro por arquivo refaz o autenticador','svg' in c.t and sh(P
 # ---------- unidade: vetores do RFC 6238
 r=sh(PHP,'php','-r',"require '%sapp/vendor/autoload.php';$s=Gf\\Totp::base32('12345678901234567890');foreach([59,1111111109,1111111111,1234567890,2000000000,20000000000] as $t)echo Gf\\Totp::code($s,intdiv($t,30)),' ';"%ROOT).stdout.split()
 ok('códigos conferem com o RFC 6238',r==['287082','081804','050471','005924','279037','353130'],r)
+# ---------- PDF: o que não existe na fonte vira "?", com ou sem a mbstring
+r=sh(PHP,'php','-r',"require '%sapp/vendor/autoload.php';echo bin2hex((new ReflectionMethod('Gf\\Pdf','enc'))->invoke(null,'São João € “ç” ₿ 漢'));"%ROOT).stdout
+ok('PDF mantém acentos e troca o resto por ?',bytes.fromhex(r)=='São João € “ç” ? ?'.encode('cp1252'),r)
 # ---------- avisos de versões futuras do PHP
 r=sh(PHP,'php','-r',"require '%sapp/vendor/autoload.php';ob_start();Gf\\App::run();ob_end_clean();trigger_error('antiga',E_USER_DEPRECATED);echo 'seguiu ';try{trigger_error('falha',E_USER_WARNING);}catch(ErrorException $e){echo 'parou';}"%ROOT)
 ok('função obsoleta não derruba o sistema, mas aviso de falha para',r.stdout.strip()=='seguiu parou',r.stdout+r.stderr)

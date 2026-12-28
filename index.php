@@ -17,7 +17,7 @@ require __DIR__ . '/app/vendor/autoload.php';
 if ($missing = Gf\App::missingExtensions()) {
     http_response_code(500);
     header('Content-Type: text/plain; charset=utf-8');
-    exit('Faltam extensões do PHP: ' . implode(', ', $missing) . '. No cPanel, ative em "Selecionar versão do PHP", na lista da versão em uso, ou peça ao suporte da hospedagem.');
+    exit('Faltam extensões do PHP: ' . implode(', ', $missing) . '. Ative no painel da hospedagem, na lista da versão do PHP em uso (no cPanel, "Selecionar versão do PHP"). Se o painel já mostra como ativa, o PHP não está carregando a extensão: avise o suporte da hospedagem.');
 }
 
 Gf\App::run();

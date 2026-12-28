@@ -4,6 +4,7 @@ PHPMailer                         LGPL-2.1   https://github.com/PHPMailer/PHPMai
 chillerlan/php-qrcode             MIT e Apache-2.0   https://github.com/chillerlan/php-qrcode
 chillerlan/php-settings-container MIT        https://github.com/chillerlan/php-settings-container
 setasign/fpdf (FPDF)              MIT        https://github.com/Setasign/FPDF
+symfony/polyfill-mbstring         MIT        https://github.com/symfony/polyfill-mbstring
 Composer (carregador de classes)  MIT        https://github.com/composer/composer
 
 Fonte em assets:

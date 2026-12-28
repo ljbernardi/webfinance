@@ -50,7 +50,7 @@ final class InstallController
             && preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/', $_SERVER['HTTP_HOST'] ?? '') === 1;
         $c = [[t('PHP 8.4 ou mais novo'), PHP_VERSION_ID >= 80400, PHP_VERSION]];
         foreach (App::EXTENSIONS as $x) {
-            $c[] = [t('Extensão {nome}', ['nome' => $x]), extension_loaded($x), t(extension_loaded($x) ? 'ativa' : 'ative em "Selecionar versão do PHP"')];
+            $c[] = [t('Extensão {nome}', ['nome' => $x]), App::hasExtension($x), t(extension_loaded($x) ? 'ativa' : (App::hasExtension($x) ? 'inativa; o sistema usa uma substituta' : 'ative em "Selecionar versão do PHP"'))];
         }
         // Só a importação de planilhas depende desta, então a falta dela não impede a instalação.
         $c[] = [t('Extensão xmlreader (importar planilhas)'), true, t(extension_loaded('xmlreader') ? 'ativa' : 'inativa; ative para importar planilhas')];

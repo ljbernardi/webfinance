@@ -9,8 +9,9 @@ docker build -q -t gf-php85 -f - tests >/dev/null <<D || exit 1
 FROM php:8.5-cli
 RUN docker-php-ext-install pdo_mysql >/dev/null
 D
-# Sem as extensões (a imagem oficial do 8.6 não tem estas duas), o sistema diz quais faltam em vez de abrir em branco.
-docker run --rm -v "$PWD:/p:ro" php:8.6-cli php /p/index.php | grep -q 'Faltam extensões do PHP: pdo_mysql, mbstring\.' || { echo 'FALHA aviso de extensão que falta'; exit 1; }
+# Sem uma extensão necessária, o sistema diz qual falta em vez de abrir em branco. A mbstring não entra na lista, porque tem substituta.
+! docker run --rm gf-php86 php -m | grep -qx mbstring || { echo 'FALHA o ambiente do PHP 8.6 deveria estar sem a mbstring'; exit 1; }
+docker run --rm -v "$PWD:/p:ro" php:8.6-cli php /p/index.php | grep -q 'Faltam extensões do PHP: pdo_mysql\.' || { echo 'FALHA aviso de extensão que falta'; exit 1; }
 docker network create gfnet >/dev/null 2>&1
 env_up() { # nome imagem-php imagem-db porta
   docker rm -f $1-php $1-db >/dev/null 2>&1
@@ -25,5 +26,5 @@ python3 -u tests/run.py 8184 novo-php novo-db apache > /tmp/gf-novo.txt 2>&1 & A
 python3 -u tests/run.py 8185 antigo-php antigo-db embutido > /tmp/gf-antigo.txt 2>&1 & B=$!
 python3 -u tests/run.py 8186 recente-php recente-db apache > /tmp/gf-recente.txt 2>&1 & C=$!
 wait $A; a=$?; wait $B; b=$?; wait $C; c=$?
-echo "PHP 8.4 + MariaDB 12.3.2:"; grep -vE '^ok ' /tmp/gf-novo.txt; echo "PHP 8.5 + MariaDB 10.11:"; grep -vE '^ok ' /tmp/gf-antigo.txt; echo "PHP 8.6 + MariaDB 12.3.2:"; grep -vE '^ok ' /tmp/gf-recente.txt
+echo "PHP 8.4 + MariaDB 12.3.2:"; grep -vE '^ok ' /tmp/gf-novo.txt; echo "PHP 8.5 + MariaDB 10.11:"; grep -vE '^ok ' /tmp/gf-antigo.txt; echo "PHP 8.6 sem mbstring + MariaDB 12.3.2:"; grep -vE '^ok ' /tmp/gf-recente.txt
 exit $((a+b+c))
