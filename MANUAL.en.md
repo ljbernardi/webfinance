@@ -156,6 +156,7 @@ Don't edit the system's files on the server, or Git may refuse the update. You c
 
 - **I lost my phone and the recovery codes.** In File Manager, create the file `app/storage/redefinir-2fa.txt` containing only the account's email. Sign in with your password: the system deletes the file and asks you to set up the authenticator again.
 - **"Arquivos incompletos" (incomplete files).** The `app/vendor` folder is missing. With cPanel Git, click "Update from Remote" (from version 0.7.1 on, it comes in the repository). With the ZIP, upload and extract the whole file again.
+- **The system stopped after changing the PHP version, or shows "Faltam extensões do PHP" (missing PHP extensions).** Each version has its own list of extensions. In cPanel, under "Select PHP Version", turn on `pdo_mysql`, `openssl` and `mbstring` for the new version (and `xmlreader`, to import spreadsheets). If that screen isn't there, ask your hosting support.
 - **The installer shows up on a system that was already working.** The file `app/config/config.php` is missing. Copy it from the old folder or from your copy, and don't install again.
 - **An error code appeared.** Look for the code in the files under `app/storage/logs`.
 - **The authenticator code doesn't work.** Check that your phone's clock is set automatically.

@@ -7,5 +7,6 @@
 *.csv
 *.sql
 *.log
+error_log
 .env*
 !/app/vendor/**

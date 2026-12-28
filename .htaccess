@@ -1,6 +1,6 @@
 Options -Indexes
 DirectoryIndex index.php
-<FilesMatch "(^\.|\.(md|json|lock|sql|log|txt|dist)$)">
+<FilesMatch "(^\.|^error_log$|\.(md|json|lock|sql|log|txt|dist)$)">
     Require all denied
 </FilesMatch>
 # Quando a pasta é um clone do git.

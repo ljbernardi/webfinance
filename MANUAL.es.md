@@ -156,6 +156,7 @@ No edites los archivos del sistema en el servidor, o Git puede rechazar la actua
 
 - **Perdí el celular y los códigos de recuperación.** En el Administrador de archivos, crea el archivo `app/storage/redefinir-2fa.txt` solo con el correo de la cuenta. Entra con tu contraseña: el sistema borra el archivo y pide activar el autenticador de nuevo.
 - **"Arquivos incompletos" (archivos incompletos).** Falta la carpeta `app/vendor`. Con el Git de cPanel, haz clic en "Update from Remote" (desde la versión 0.7.1 viene en el repositorio). Con el ZIP, sube y extrae el archivo completo otra vez.
+- **El sistema dejó de funcionar al cambiar la versión de PHP, o aparece "Faltam extensões do PHP" (faltan extensiones de PHP).** Cada versión tiene su propia lista de extensiones. En cPanel, en "Select PHP Version", activa en la versión nueva `pdo_mysql`, `openssl` y `mbstring` (y `xmlreader`, para importar planillas). Si esa pantalla no existe, pídelo al soporte del hosting.
 - **El instalador aparece en un sistema que ya funcionaba.** Falta el archivo `app/config/config.php`. Cópialo de la carpeta antigua o de tu copia, y no instales de nuevo.
 - **Apareció un código de error.** Busca el código en los archivos de `app/storage/logs`.
 - **El código del autenticador no funciona.** Revisa que el reloj del celular esté en hora automática.

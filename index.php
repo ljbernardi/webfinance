@@ -13,4 +13,11 @@ if (!is_file(__DIR__ . '/app/vendor/autoload.php')) {
 }
 require __DIR__ . '/app/vendor/autoload.php';
 
+// Cada versão do PHP tem a sua lista de extensões, então trocar de versão pode desligar alguma.
+if ($missing = Gf\App::missingExtensions()) {
+    http_response_code(500);
+    header('Content-Type: text/plain; charset=utf-8');
+    exit('Faltam extensões do PHP: ' . implode(', ', $missing) . '. No cPanel, ative em "Selecionar versão do PHP", na lista da versão em uso, ou peça ao suporte da hospedagem.');
+}
+
 Gf\App::run();

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{Audit, Auth, Config, Db, Log, Migrator, Request, UserError, View, Workspaces};
+use Gf\{App, Audit, Auth, Config, Db, Log, Migrator, Request, UserError, View, Workspaces};
 
 /** Só existe enquanto não houver app/config/config.php. */
 final class InstallController
@@ -49,7 +49,7 @@ final class InstallController
         $local = in_array(Request::ip(), ['127.0.0.1', '::1'], true)
             && preg_match('/^(localhost|127\.0\.0\.1)(:\d+)?$/', $_SERVER['HTTP_HOST'] ?? '') === 1;
         $c = [[t('PHP 8.4 ou mais novo'), PHP_VERSION_ID >= 80400, PHP_VERSION]];
-        foreach (['pdo_mysql', 'openssl', 'mbstring', 'ctype', 'filter', 'json'] as $x) {
+        foreach (App::EXTENSIONS as $x) {
             $c[] = [t('Extensão {nome}', ['nome' => $x]), extension_loaded($x), t(extension_loaded($x) ? 'ativa' : 'ative em "Selecionar versão do PHP"')];
         }
         // Só a importação de planilhas depende desta, então a falta dela não impede a instalação.

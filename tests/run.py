@@ -976,6 +976,12 @@ c=login1(A); ok('socorro por arquivo refaz o autenticador','svg' in c.t and sh(P
 # ---------- unidade: vetores do RFC 6238
 r=sh(PHP,'php','-r',"require '%sapp/vendor/autoload.php';$s=Gf\\Totp::base32('12345678901234567890');foreach([59,1111111109,1111111111,1234567890,2000000000,20000000000] as $t)echo Gf\\Totp::code($s,intdiv($t,30)),' ';"%ROOT).stdout.split()
 ok('códigos conferem com o RFC 6238',r==['287082','081804','050471','005924','279037','353130'],r)
+# ---------- avisos de versões futuras do PHP
+r=sh(PHP,'php','-r',"require '%sapp/vendor/autoload.php';ob_start();Gf\\App::run();ob_end_clean();trigger_error('antiga',E_USER_DEPRECATED);echo 'seguiu ';try{trigger_error('falha',E_USER_WARNING);}catch(ErrorException $e){echo 'parou';}"%ROOT)
+ok('função obsoleta não derruba o sistema, mas aviso de falha para',r.stdout.strip()=='seguiu parou',r.stdout+r.stderr)
+dep=[l for l in subprocess.run(['docker','logs',PHP],capture_output=True,text=True).stderr.splitlines() if 'Deprecated' in l]; ok('o código não usa nada obsoleto nesta versão do PHP',not dep,dep[:3])
+if KIND=='apache':
+    sh(PHP,'sh','-c',f'echo segredo > {ROOT}error_log'); c=C().req('GET','error_log'); ok('error_log do PHP não abre pela web',c.st==403 and 'segredo' not in c.t,c.st); sh(PHP,'rm',ROOT+'error_log')
 log=sh(PHP,'sh','-c',f'cat {ROOT}app/storage/logs/*.php').stdout; errs=[l for l in log.splitlines() if l.startswith('[') and '1045' not in l]
 ok('nenhum erro inesperado no log',not errs,errs); ok('senhas não aparecem no log',not any(p in log for p in PW.values()) and 'senha-teste' not in log)
 print(f'\n{n-len(fails)} de {n} passaram'); sys.exit(bool(fails))
