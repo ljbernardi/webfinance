@@ -1,5 +1,5 @@
 """Testes de ponta a ponta contra o ZIP gerado. Uso: run.py <porta> <container-php> <container-db> <apache|embutido>"""
-import base64,hashlib,hmac,html,http.client,json,re,socket,socketserver,struct,subprocess,sys,threading,time,urllib.parse as U
+import base64,hashlib,hmac,html,http.client,json,re,socket,socketserver,struct,subprocess,sys,threading,time,zlib,urllib.parse as U
 from concurrent.futures import ThreadPoolExecutor
 PORT,PHP,DB,KIND=int(sys.argv[1]),sys.argv[2],sys.argv[3],sys.argv[4]
 B='/financeiro/'; ROOT='/var/www/html/financeiro/'
@@ -489,6 +489,8 @@ rep(ana,r='irpf',ano=2025); t=c1(ana.t); ok('IRPF: receitas do ano pago',re.sear
 sa=D(f"select 100010+sum(case when to_account_id={a1} then amount_cents when type in('receita','emp_entra','resgate','ajuste_entra') then amount_cents else -amount_cents end) from gf_entries where deleted_at is null and paid=1 and date<='2025-12-31' and (account_id={a1} or to_account_id={a1})")
 ok('IRPF: valor confere com o banco',cent(re.search(r'Conta Banco A R\$ [\d.,-]+ R\$ ([\d.,-]+)',t).group(1))==sa,(sa,t[:600])); ok('IRPF: dívida separada dos bens',re.search(r'Dívidas .*Banco Teste R\$ 0,00 R\$ 500,00',t),t)
 st,h,b_=raw(ana,'irpf.pdf&e=1&ano=2025'); ok('PDF do IRPF',st==200 and b_[:5]==b'%PDF-')
+autor=lambda b:(len(re.findall(rb'/Type /Page\b',b)),sum(zlib.decompress(x).count('(Desenvolvido por Lucas José Bernardi)'.encode('cp1252')) for x in re.findall(rb'/FlateDecode[^>]*>>\s*stream\n(.*?)\nendstream',b,re.S)),b.count(b'(https://carreira.bernardi.inf.br/)'))
+for nome,q in(('relatório','relatorios.pdf&e=1&periodo=datas&de=2025-01-01&ate=2025-12-31'),('IRPF','irpf.pdf&e=1&ano=2025')): a_=autor(raw(ana,q)[2]); ok('autoria e link em todas as páginas do PDF: '+nome,a_[0]>0 and len(set(a_))==1,a_)
 for r_ in('relatorios','relatorios.csv','relatorios.pdf','irpf','irpf.pdf','backup'): rep(xav,r=r_); ok(f'estranho não abre {r_}',xav.st==404)
 for cl,who in((edu,'editor'),(lia,'leitor')):
     rep(cl,r='backup'); s1=cl.st; cl.csrf('index.php?r=seguranca'); cl.post('backup.baixar',{'e':1},follow=False); ok(f'{who} não faz backup',(s1,cl.st)==(403,403))
