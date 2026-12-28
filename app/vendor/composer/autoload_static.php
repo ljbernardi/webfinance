@@ -4,9 +4,10 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInit0b0d31200c6c1accb5b851e4ba12c36a
+class ComposerStaticInita29a3c1018b626332cc7f7c0518b5375
 {
     public static $files = array (
+        '0e6d7bf4a5811bfa5cf40c5ccd6fae6a' => __DIR__ . '/..' . '/symfony/polyfill-mbstring/bootstrap.php',
         '7302e24b156d9d544d7c1feb940d45e2' => __DIR__ . '/../../..' . '/app/src/t.php',
     );
 
@@ -15,6 +16,10 @@ class ComposerStaticInit0b0d31200c6c1accb5b851e4ba12c36a
         array (
             'chillerlan\\Settings\\' => 20,
             'chillerlan\\QRCode\\' => 18,
+        ),
+        'S' => 
+        array (
+            'Symfony\\Polyfill\\Mbstring\\' => 26,
         ),
         'P' => 
         array (
@@ -34,6 +39,10 @@ class ComposerStaticInit0b0d31200c6c1accb5b851e4ba12c36a
         'chillerlan\\QRCode\\' => 
         array (
             0 => __DIR__ . '/..' . '/chillerlan/php-qrcode/src',
+        ),
+        'Symfony\\Polyfill\\Mbstring\\' => 
+        array (
+            0 => __DIR__ . '/..' . '/symfony/polyfill-mbstring',
         ),
         'PHPMailer\\PHPMailer\\' => 
         array (
@@ -102,6 +111,7 @@ class ComposerStaticInit0b0d31200c6c1accb5b851e4ba12c36a
         'Gf\\Totp' => __DIR__ . '/../../..' . '/app/src/Totp.php',
         'Gf\\UserError' => __DIR__ . '/../../..' . '/app/src/UserError.php',
         'Gf\\View' => __DIR__ . '/../../..' . '/app/src/View.php',
+        'Gf\\Voucher' => __DIR__ . '/../../..' . '/app/src/Voucher.php',
         'Gf\\Workspaces' => __DIR__ . '/../../..' . '/app/src/Workspaces.php',
         'Gf\\Xlsx' => __DIR__ . '/../../..' . '/app/src/Xlsx.php',
         'PHPMailer\\PHPMailer\\DSNConfigurator' => __DIR__ . '/..' . '/phpmailer/phpmailer/src/DSNConfigurator.php',
@@ -111,6 +121,7 @@ class ComposerStaticInit0b0d31200c6c1accb5b851e4ba12c36a
         'PHPMailer\\PHPMailer\\PHPMailer' => __DIR__ . '/..' . '/phpmailer/phpmailer/src/PHPMailer.php',
         'PHPMailer\\PHPMailer\\POP3' => __DIR__ . '/..' . '/phpmailer/phpmailer/src/POP3.php',
         'PHPMailer\\PHPMailer\\SMTP' => __DIR__ . '/..' . '/phpmailer/phpmailer/src/SMTP.php',
+        'Symfony\\Polyfill\\Mbstring\\Mbstring' => __DIR__ . '/..' . '/symfony/polyfill-mbstring/Mbstring.php',
         'chillerlan\\QRCode\\Common\\BitBuffer' => __DIR__ . '/..' . '/chillerlan/php-qrcode/src/Common/BitBuffer.php',
         'chillerlan\\QRCode\\Common\\ECICharset' => __DIR__ . '/..' . '/chillerlan/php-qrcode/src/Common/ECICharset.php',
         'chillerlan\\QRCode\\Common\\EccLevel' => __DIR__ . '/..' . '/chillerlan/php-qrcode/src/Common/EccLevel.php',
@@ -185,9 +196,9 @@ class ComposerStaticInit0b0d31200c6c1accb5b851e4ba12c36a
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit0b0d31200c6c1accb5b851e4ba12c36a::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit0b0d31200c6c1accb5b851e4ba12c36a::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInit0b0d31200c6c1accb5b851e4ba12c36a::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInita29a3c1018b626332cc7f7c0518b5375::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInita29a3c1018b626332cc7f7c0518b5375::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInita29a3c1018b626332cc7f7c0518b5375::$classMap;
 
         }, null, ClassLoader::class);
     }

@@ -14,7 +14,7 @@
 
 You need PHP 8.4 or newer, MariaDB 12.3.2 or newer and HTTPS on your domain. Nothing here uses SSH or a command line.
 
-**PHP.** In cPanel, open "MultiPHP Manager" or "Select PHP Version" and choose 8.4 or newer. Turn on the `pdo_mysql`, `openssl` and `mbstring` extensions. To import spreadsheets, also turn on `xmlreader` (some servers list it only as `xml`).
+**PHP.** In cPanel, open "MultiPHP Manager" or "Select PHP Version" and choose 8.4 or newer. Turn on the `pdo_mysql` and `openssl` extensions. `mbstring` is recommended; without it, the system uses a replacement, which needs `iconv`. To import spreadsheets, also turn on `xmlreader` (some servers list it only as `xml`).
 
 **Database.** Open "MySQL Databases" (it has this name even when the server is MariaDB).
 
@@ -156,7 +156,7 @@ Don't edit the system's files on the server, or Git may refuse the update. You c
 
 - **I lost my phone and the recovery codes.** In File Manager, create the file `app/storage/redefinir-2fa.txt` containing only the account's email. Sign in with your password: the system deletes the file and asks you to set up the authenticator again.
 - **"Arquivos incompletos" (incomplete files).** The `app/vendor` folder is missing. With cPanel Git, click "Update from Remote" (from version 0.7.1 on, it comes in the repository). With the ZIP, upload and extract the whole file again.
-- **The system stopped after changing the PHP version, or shows "Faltam extensões do PHP" (missing PHP extensions).** Each version has its own list of extensions. In cPanel, under "Select PHP Version", turn on `pdo_mysql`, `openssl` and `mbstring` for the new version (and `xmlreader`, to import spreadsheets). If that screen isn't there, ask your hosting support.
+- **The system stopped after changing the PHP version, or shows "Faltam extensões do PHP" (missing PHP extensions).** Each version has its own list of extensions. In cPanel, under "Select PHP Version", turn on `pdo_mysql` and `openssl` for the new version (and `xmlreader`, to import spreadsheets). If that screen isn't there, or the extension already shows as on, ask your hosting support.
 - **The installer shows up on a system that was already working.** The file `app/config/config.php` is missing. Copy it from the old folder or from your copy, and don't install again.
 - **An error code appeared.** Look for the code in the files under `app/storage/logs`.
 - **The authenticator code doesn't work.** Check that your phone's clock is set automatically.

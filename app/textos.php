@@ -913,6 +913,7 @@ return [
     'Extensão xmlreader (importar planilhas)' => ['xmlreader extension (import spreadsheets)', 'Extensión xmlreader (importar planillas)'],
     'ativa' => ['on', 'activa'],
     'ative em "Selecionar versão do PHP"' => ['turn it on under "Select PHP Version"', 'actívala en "Select PHP Version"'],
+    'inativa; o sistema usa uma substituta' => ['off; the system uses a replacement', 'inactiva; el sistema usa un reemplazo'],
     'inativa; ative para importar planilhas' => ['off; turn it on to import spreadsheets', 'inactiva; actívala para importar planillas'],
     'Conexão segura (HTTPS)' => ['Secure connection (HTTPS)', 'Conexión segura (HTTPS)'],
     'abra o endereço com https://' => ['open the address with https://', 'abre la dirección con https://'],

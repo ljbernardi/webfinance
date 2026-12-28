@@ -14,7 +14,7 @@
 
 Você precisa de PHP 8.4 ou mais novo, MariaDB 12.3.2 ou mais novo e HTTPS ativo no domínio. Nada aqui usa SSH ou linha de comando.
 
-**PHP.** No cPanel, abra "MultiPHP Manager" ou "Selecionar versão do PHP" e escolha 8.4 ou mais novo. Deixe ativas as extensões `pdo_mysql`, `openssl` e `mbstring`. Para importar planilhas, ative também `xmlreader` (em alguns servidores aparece só como `xml`).
+**PHP.** No cPanel, abra "MultiPHP Manager" ou "Selecionar versão do PHP" e escolha 8.4 ou mais novo. Deixe ativas as extensões `pdo_mysql` e `openssl`. A `mbstring` é recomendada; sem ela, o sistema usa uma substituta, que precisa da `iconv`. Para importar planilhas, ative também `xmlreader` (em alguns servidores aparece só como `xml`).
 
 **Banco.** Abra "Bancos de dados MySQL" (o nome é esse mesmo quando o servidor é MariaDB).
 
@@ -156,7 +156,7 @@ Não edite os arquivos do sistema no servidor, senão o Git pode recusar a atual
 
 - **Perdi o celular e os códigos de recuperação.** No Gerenciador de Arquivos, crie o arquivo `app/storage/redefinir-2fa.txt` contendo só o e-mail da conta. Entre com sua senha: o sistema apaga o arquivo e pede para ligar o autenticador de novo.
 - **"Arquivos incompletos".** Falta a pasta `app/vendor`. Se usa o Git do cPanel, clique em "Update from Remote" (a partir da versão 0.7.1 ela vem no repositório). Se usa o ZIP, envie e extraia o arquivo inteiro de novo.
-- **O sistema parou depois de trocar a versão do PHP, ou aparece "Faltam extensões do PHP".** Cada versão tem a sua própria lista de extensões. No cPanel, em "Selecionar versão do PHP", ative na versão nova `pdo_mysql`, `openssl` e `mbstring` (e `xmlreader`, para importar planilhas). Se a tela não existir, peça ao suporte da hospedagem.
+- **O sistema parou depois de trocar a versão do PHP, ou aparece "Faltam extensões do PHP".** Cada versão tem a sua própria lista de extensões. No cPanel, em "Selecionar versão do PHP", ative na versão nova `pdo_mysql` e `openssl` (e `xmlreader`, para importar planilhas). Se a tela não existir, ou se a extensão já aparece como ativa, peça ao suporte da hospedagem.
 - **O instalador apareceu em um sistema que já funcionava.** Falta o arquivo `app/config/config.php`. Copie-o da pasta antiga ou da sua cópia, e não instale de novo.
 - **Apareceu um código de erro.** Procure o código nos arquivos de `app/storage/logs`.
 - **O código do autenticador não funciona.** Confira se o relógio do celular está no horário automático.
