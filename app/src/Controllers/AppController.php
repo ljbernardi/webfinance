@@ -3,11 +3,27 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{Lang, Request};
+use Gf\{Lang, Request, View};
 
-/** Dados para instalar o sistema na tela inicial do celular ou do computador. */
 final class AppController
 {
+    /** Mesma lista de LICENCAS.txt: nome, uso, licença e endereço. */
+    private const array LIBRARIES = [
+        ['PHPMailer', 'Envio de e-mails', 'LGPL-2.1', 'https://github.com/PHPMailer/PHPMailer'],
+        ['chillerlan/php-qrcode', 'QR code da verificação em duas etapas', 'MIT, Apache-2.0', 'https://github.com/chillerlan/php-qrcode'],
+        ['chillerlan/php-settings-container', 'Configuração do gerador de QR code', 'MIT', 'https://github.com/chillerlan/php-settings-container'],
+        ['FPDF', 'Relatórios em PDF', 'MIT', 'https://github.com/Setasign/FPDF'],
+        ['symfony/polyfill-mbstring', 'Textos com acentos em servidores sem a extensão mbstring', 'MIT', 'https://github.com/symfony/polyfill-mbstring'],
+        ['Composer', 'Carregamento das bibliotecas', 'MIT', 'https://github.com/composer/composer'],
+        ['Archivo', 'Fonte dos textos', 'OFL-1.1', 'https://github.com/Omnibus-Type/Archivo'],
+    ];
+
+    public function about(): void
+    {
+        View::show('sobre', t('Sobre'), ['libraries' => self::LIBRARIES]);
+    }
+
+    /** Dados para instalar o sistema na tela inicial do celular ou do computador. */
     public function manifest(): void
     {
         $base = Request::basePath();

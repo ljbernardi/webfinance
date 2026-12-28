@@ -89,6 +89,8 @@ The system needs an internet connection. No screen and no financial data is stor
 
 **Language, currency and appearance.** Each person chooses the language (Portuguese, English or Spanish), the currency, the color and a light or dark background. Changing the language changes the currency too: Brazilian real for Portuguese, US dollar for English and, for Spanish, you choose from the list. After that, any currency works with any language. In every theme, income is blue, expenses are red and investments are turquoise.
 
+**About.** Your account menu has the About screen, with the installed version, the author, the license and the libraries used.
+
 - What you typed is not translated, and the amounts of each account stay in its currency.
 - In English, amounts use a decimal point (`1,234.56`) and the CSV is separated by commas.
 - Standard categories (the ones that come with the system and the ones the spreadsheet import creates by itself) show up in each person's language, on every screen and in exported files. Custom ones stay as they were typed. Renaming a standard category makes it custom, and going back to the standard name undoes that.
