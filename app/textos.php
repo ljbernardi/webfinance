@@ -29,6 +29,7 @@ return [
     'Pessoas' => ['People', 'Personas'],
     'Versão {versao}, {data}' => ['Version {versao}, {data}', 'Versión {versao}, {data}'],
     'Desenvolvido por {autor}' => ['Developed by {autor}', 'Desarrollado por {autor}'],
+    'Licença {licenca}' => ['License {licenca}', 'Licencia {licenca}'],
     'Aviso' => ['Notice', 'Aviso'],
     'Não foi possível continuar' => ['We couldn\'t continue', 'No fue posible continuar'],
     'Voltar ao início' => ['Back to start', 'Volver al inicio'],

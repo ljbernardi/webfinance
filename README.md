@@ -55,4 +55,4 @@ Bibliotecas de terceiros e suas licenças: [LICENCAS.txt](LICENCAS.txt).
 
 Licença: [GPL-3.0](LICENSE).
 
-Desenvolvido por [bernardi.inf.br](https://bernardi.inf.br).
+Desenvolvido por [Lucas José Bernardi](https://carreira.bernardi.inf.br/).

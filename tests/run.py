@@ -727,8 +727,8 @@ ana.get('index.php?r=mes&e=1&mes=2025-03'); ok('receita e despesa têm classes d
 ok('fonte carrega do próprio site',"font-src 'self'" in ana.h['Content-Security-Policy'] and C().req('GET','assets/archivo.woff2').st==200)
 # ---------- idiomas, celular e rodapé
 LG='index.php?r=aparencia'; tag=lambda c:re.search(r'<html lang="([^"]+)"',c.t).group(1); foot=lambda c:re.search(r'<footer.*?</footer>',c.t,re.S).group(0)
-c=C().get(); ok('sem escolha, a entrada abre em português',tag(c)=='pt-BR' and 'hreflang' not in c.t and all(x in foot(c) for x in('idioma=en','idioma=es','https://bernardi.inf.br')))
-ok('quem não entrou não vê a versão','0.' not in re.sub(r'<[^>]+>','',foot(c)),foot(c)); ana.get('index.php?r=inicio'); ok('quem entrou vê versão e autoria','Versão ' in foot(ana) and 'bernardi.inf.br' in foot(ana),foot(ana))
+c=C().get(); ok('sem escolha, a entrada abre em português',tag(c)=='pt-BR' and 'hreflang' not in c.t and all(x in foot(c) for x in('idioma=en','idioma=es','https://carreira.bernardi.inf.br/','Lucas José Bernardi','webfinance/blob/main/LICENSE')))
+ok('quem não entrou não vê a versão','0.' not in re.sub(r'<[^>]+>','',foot(c)),foot(c)); ana.get('index.php?r=inicio'); ok('quem entrou vê versão e autoria','Versão ' in foot(ana) and 'Lucas José Bernardi' in foot(ana) and 'Licença <a ' in foot(ana),foot(ana))
 c.get('index.php?r=entrar&idioma=en'); ok('endereço escolhe o idioma da entrada',tag(c)=='en' and 'Password' in c.t and c.ck.get('gf_idioma')=='en',c.set); c.get('index.php?r=esqueci'); ok('o navegador lembra o idioma',tag(c)=='en')
 c.get('index.php?r=entrar&idioma=<script>'); ok('idioma inválido é ignorado',tag(c)=='en' and '<script>' not in c.t)
 ana.post('idioma.salvar',{'idioma':'xx'},LG); ok('recusa idioma fora da lista','Escolha um dos idiomas' in ana.t and sql(f"select lang from gf_users where id={uid[A]}")=='pt')

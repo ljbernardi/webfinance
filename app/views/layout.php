@@ -58,7 +58,8 @@ $texts = array_map(t(...), ['ended' => 'Sessão encerrada', 'ending' => 'Sessão
 </main>
 <footer class="foot">
 <?php if ($user): ?><p><?= h('Versão {versao}, {data}', ['versao' => App::VERSION, 'data' => Lang::date(App::RELEASED)]) ?></p><?php endif ?>
-<p><?= h('Desenvolvido por {autor}', ['autor' => '<a href="https://bernardi.inf.br" target="_blank" rel="noopener noreferrer">bernardi.inf.br</a>']) ?></p>
+<p><?= h('Desenvolvido por {autor}', ['autor' => '<a href="https://carreira.bernardi.inf.br/" target="_blank" rel="noopener noreferrer" lang="pt-BR">' . e(App::AUTHOR) . '</a>']) ?></p>
+<p><?= h('Licença {licenca}', ['licenca' => '<a href="https://github.com/ljbernardi/webfinance/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">GPL-3.0</a>']) ?></p>
 <?php if (!$user && !$tab): $here = Request::method() === 'GET' ? ['r' => $route] + array_filter(['t' => Request::query('t')]) : ['r' => 'inicio']; ?>
 <nav aria-label="<?= h('Idioma') ?>"><?php foreach (Lang::NAMES as $k => $n): ?><a href="<?= e('index.php?' . http_build_query($here + ['idioma' => $k])) ?>" lang="<?= e(Lang::TAGS[$k]) ?>"<?= $k === Lang::now() ? ' aria-current="true"' : '' ?>><?= e($n) ?></a><?php endforeach ?></nav>
 <?php endif ?>

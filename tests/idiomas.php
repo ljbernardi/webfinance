@@ -13,7 +13,7 @@ $fail = static function (string $m) use (&$bad): void {
     echo "FALHA $m\n";
 };
 /** Textos em português que não aparecem na tela: comparações com a planilha, registro de erros e banco. */
-$ignore = ['Saldo Inicial', 'Sem categoria', 'Helvetica', 'Lax', 'Relationship', 'Target', 'Id', 'not all', '(prefers-color-scheme: dark)',
+$ignore = ['Lucas José Bernardi', 'Saldo Inicial', 'Sem categoria', 'Helvetica', 'Lax', 'Relationship', 'Target', 'Id', 'not all', '(prefers-color-scheme: dark)',
     'Bitcoin', 'Ethereum', 'Tether', 'USD Coin', 'Solana', 'Hyperliquid', 'Zcash'];
 $found = [];
 $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$root/app", FilesystemIterator::SKIP_DOTS));

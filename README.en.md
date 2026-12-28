@@ -55,4 +55,4 @@ Third-party libraries and their licenses: [LICENCAS.txt](LICENCAS.txt).
 
 License: [GPL-3.0](LICENSE).
 
-Developed by [bernardi.inf.br](https://bernardi.inf.br).
+Developed by [Lucas José Bernardi](https://carreira.bernardi.inf.br/).

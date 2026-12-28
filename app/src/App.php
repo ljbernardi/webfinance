@@ -7,6 +7,7 @@ use Gf\Controllers\{AccountController, AdminController, AppController, AssetsCon
 
 final class App
 {
+    public const string AUTHOR = 'Lucas José Bernardi';
     public const string VERSION = '0.10.2';
     /** Data desta versão, mostrada no rodapé. */
     public const string RELEASED = '2026-12-28';
