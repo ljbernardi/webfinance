@@ -41,7 +41,7 @@ $texts = array_map(t(...), ['ended' => 'Sessão encerrada', 'ending' => 'Sessão
   </nav>
   <?php endif ?>
   <nav class="me" aria-label="<?= h('Sua conta') ?>"><p><?= e($user['name']) ?></p><ul>
-    <?php foreach (['inicio' => 'Espaços', 'aparencia' => 'Idioma, moeda e aparência', 'seguranca' => 'Segurança'] + ($user['admin'] ? ['administracao' => 'Administração'] : []) + ['sobre' => 'Sobre'] as $r => $n): ?><li><a href="<?= u($r) ?>"<?= $r === $route ? ' aria-current="page"' : '' ?>><?= h($n) ?></a></li><?php endforeach ?>
+    <?php foreach (['inicio' => 'Espaços', 'aparencia' => 'Idioma, moeda e aparência', 'seguranca' => 'Segurança'] + ($user['admin'] ? ['administracao' => 'Administração'] : []) + ['manual' => 'Manual', 'sobre' => 'Sobre'] as $r => $n): ?><li><a href="<?= u($r) ?>"<?= $r === $route ? ' aria-current="page"' : '' ?>><?= h($n) ?></a></li><?php endforeach ?>
     <li><form method="post" action="<?= u('sair') ?>"><?= csrf() ?><button><?= h('Sair') ?></button></form></li></ul>
   </nav>
   </div>
@@ -54,6 +54,8 @@ $texts = array_map(t(...), ['ended' => 'Sessão encerrada', 'ending' => 'Sessão
 <?php foreach ($flash as [$type, $msg]): ?>
   <p class="note <?= $type === 'ok' ? 'ok' : 'bad' ?>" role="<?= $type === 'ok' ? 'status' : 'alert' ?>"><?= e($msg) ?></p>
 <?php endforeach ?>
+<?php if ($user && Gf\Manual::topic($route) !== null): ?><p class="help"><a href="<?= u('ajuda', ['de' => $route]) ?>" target="_blank" rel="noopener" title="<?= h('Abre o manual em outra aba') ?>"><?= h('Ajuda') ?></a></p><?php endif ?>
+
 <?= $content ?>
 </main>
 <footer class="foot">

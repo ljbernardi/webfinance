@@ -24,7 +24,7 @@ Entrada en dos pasos obligatoria, sesiones guardadas en el servidor, límite de 
 
 ## Instalar
 
-Requisitos: PHP 8.4+, MariaDB 12.3.2+ y HTTPS. El repositorio ya trae las bibliotecas. Instala con el Git de cPanel o con un ZIP (generado con `tools/build.sh`), siguiendo el [manual](MANUAL.es.md).
+Requisitos: PHP 8.4+, MariaDB 12.3.2+ y HTTPS. El repositorio ya trae las bibliotecas. Instala con el Git de cPanel o con un ZIP (generado con `tools/build.sh`), siguiendo el [manual](MANUAL.es.md#5-instalar).
 
 ## Desarrollar
 

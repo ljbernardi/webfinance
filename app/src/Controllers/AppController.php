@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{Lang, Request, View};
+use Gf\{App, HttpError, Lang, Manual, Request, View};
 
 final class AppController
 {
@@ -21,6 +21,19 @@ final class AppController
     public function about(): void
     {
         View::show('sobre', t('Sobre'), ['libraries' => self::LIBRARIES]);
+    }
+
+    public function manual(): void
+    {
+        $m = Manual::read(Lang::now());
+        View::show('manual', t('Manual'), $m['sections'] ? $m : throw HttpError::notFound());
+    }
+
+    /** Abre o manual no assunto da tela em que a pessoa clicou em Ajuda. */
+    public function help(): void
+    {
+        $id = Manual::anchor(Request::query('de'), Lang::now());
+        header('Location: ' . App::url('manual') . ($id === null ? '' : '#' . rawurlencode($id)), true, 303);
     }
 
     /** Dados para instalar o sistema na tela inicial do celular ou do computador. */

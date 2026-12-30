@@ -24,7 +24,7 @@ Mandatory two-step sign-in, sessions kept on the server, attempt limits, a stric
 
 ## Install
 
-Requirements: PHP 8.4+, MariaDB 12.3.2+ and HTTPS. The repository already includes the libraries. Install with cPanel Git or with a ZIP (built with `tools/build.sh`), following the [manual](MANUAL.en.md).
+Requirements: PHP 8.4+, MariaDB 12.3.2+ and HTTPS. The repository already includes the libraries. Install with cPanel Git or with a ZIP (built with `tools/build.sh`), following the [manual](MANUAL.en.md#5-install).
 
 ## Develop
 
