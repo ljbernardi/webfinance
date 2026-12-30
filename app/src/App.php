@@ -11,9 +11,9 @@ final class App
     public const string AUTHOR_URL = 'https://carreira.bernardi.inf.br/';
     public const string LICENSE = 'GPL-3.0';
     public const string LICENSE_URL = 'https://github.com/ljbernardi/webfinance/blob/main/LICENSE';
-    public const string VERSION = '0.10.3';
+    public const string VERSION = '0.11.0';
     /** Data desta versão, mostrada no rodapé. */
-    public const string RELEASED = '2026-12-28';
+    public const string RELEASED = '2026-12-30';
 
     /** Sem uma destas, o sistema não abre. A mbstring tem substituta em app/vendor/symfony, que usa a iconv. */
     public const array EXTENSIONS = ['pdo_mysql', 'openssl', 'mbstring', 'ctype', 'filter', 'json'];
@@ -41,6 +41,7 @@ final class App
         'pagina.fechar' => ['POST', TabController::class, 'close', 'user'],
         'sessao.tempo' => ['GET', TabController::class, 'time', 'user'],
         'sessao.renovar' => ['POST', TabController::class, 'extend', 'user'],
+        'manual' => ['GET', AppController::class, 'manual', 'user'],
         'sobre' => ['GET', AppController::class, 'about', 'user'],
         'manifesto' => ['GET', AppController::class, 'manifest', 'public'],
         'idioma.salvar' => ['POST', ThemeController::class, 'saveLanguage', 'user'],

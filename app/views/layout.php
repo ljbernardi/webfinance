@@ -41,7 +41,7 @@ $texts = array_map(t(...), ['ended' => 'Sessão encerrada', 'ending' => 'Sessão
   </nav>
   <?php endif ?>
   <nav class="me" aria-label="<?= h('Sua conta') ?>"><p><?= e($user['name']) ?></p><ul>
-    <?php foreach (['inicio' => 'Espaços', 'aparencia' => 'Idioma, moeda e aparência', 'seguranca' => 'Segurança'] + ($user['admin'] ? ['administracao' => 'Administração'] : []) + ['sobre' => 'Sobre'] as $r => $n): ?><li><a href="<?= u($r) ?>"<?= $r === $route ? ' aria-current="page"' : '' ?>><?= h($n) ?></a></li><?php endforeach ?>
+    <?php foreach (['inicio' => 'Espaços', 'aparencia' => 'Idioma, moeda e aparência', 'seguranca' => 'Segurança'] + ($user['admin'] ? ['administracao' => 'Administração'] : []) + ['manual' => 'Manual', 'sobre' => 'Sobre'] as $r => $n): ?><li><a href="<?= u($r) ?>"<?= $r === $route ? ' aria-current="page"' : '' ?>><?= h($n) ?></a></li><?php endforeach ?>
     <li><form method="post" action="<?= u('sair') ?>"><?= csrf() ?><button><?= h('Sair') ?></button></form></li></ul>
   </nav>
   </div>

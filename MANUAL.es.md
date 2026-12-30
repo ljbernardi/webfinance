@@ -2,40 +2,130 @@
 
 [Português](MANUAL.md) · [English](MANUAL.en.md)
 
-1. [Instalar](#1-instalar)
+El manual también está dentro del sistema, en "Manual", en el menú de tu cuenta.
+
+1. [Uso diario](#1-uso-diario)
 2. [Usar en el celular](#2-usar-en-el-celular)
-3. [Uso diario](#3-uso-diario)
-4. [Acceso y seguridad](#4-acceso-y-seguridad)
-5. [Copia de seguridad](#5-copia-de-seguridad)
+3. [Acceso y seguridad](#3-acceso-y-seguridad)
+4. [Copia de seguridad](#4-copia-de-seguridad)
+5. [Instalar](#5-instalar)
 6. [Actualizar](#6-actualizar)
 7. [Cuando algo sale mal](#7-cuando-algo-sale-mal)
 
-## 1. Instalar
+## 1. Uso diario
 
-Necesitas PHP 8.4 o más nuevo, MariaDB 12.3.2 o más nuevo y HTTPS activo en el dominio. Nada aquí usa SSH ni línea de comandos.
+### Espacios
 
-**PHP.** En cPanel, abre "MultiPHP Manager" o "Select PHP Version" y elige 8.4 o más nuevo. Deja activas las extensiones `pdo_mysql` y `openssl`. Se recomienda `mbstring`; sin ella, el sistema usa un reemplazo, que necesita `iconv`. Para importar planillas, activa también `xmlreader` (en algunos servidores aparece solo como `xml`).
+Cada espacio tiene sus cuentas, tarjetas y personas. Usa uno para el hogar y otro para el negocio, por ejemplo.
 
-**Base de datos.** Abre "Bases de datos MySQL" (se llama así aunque el servidor sea MariaDB).
+### Primeros pasos
 
-1. Crea una base vacía.
-2. Crea un usuario con una contraseña generada por cPanel.
-3. Agrega el usuario a la base con "Todos los privilegios".
-4. Anota los tres datos completos, con el prefijo de tu cuenta (por ejemplo, `cuenta_finanzas`).
+En Cuentas, registra cada cuenta con el saldo de hoy. En Tarjetas, informa el día de cierre y el de vencimiento (basta un apodo, no escribas el número de la tarjeta). Después, registra en Fijos lo que se repite todos los meses y agrega el resto a medida que ocurre.
 
-**Archivos.** Hay dos caminos. Elige uno.
+### Mes
 
-- **ZIP:** en el Administrador de archivos, entra en `public_html`, sube el ZIP y usa "Extraer". Eso crea la carpeta `public_html/financeiro`, que puedes renombrar antes de instalar. Borra el ZIP del servidor después de extraerlo.
-- **Git de cPanel:** abre "Git Version Control" y haz clic en "Create". Deja "Clone a Repository" activado, escribe `https://github.com/ljbernardi/webfinance.git` en "Clone URL" y `public_html/financeiro` en "Repository Path". La carpeta debe estar vacía o no existir. Por este camino el repositorio tiene que ser público, porque cPanel solo clona uno privado con una clave configurada por SSH.
+Muestra el saldo inicial, las entradas, las salidas y el saldo final (o el previsto, en el mes actual y los siguientes). Una compra con tarjeta cuenta como salida en el mes en que vence el estado de cuenta. Pagar la tarjeta y transferir entre cuentas no son entrada ni salida. Para ver solo una parte, filtra por cuenta, categoría o persona. Lo pendiente tiene el botón "Marcar pagado" (o "Marcar recibido"), y el mes actual avisa lo que quedó sin pagar en los meses anteriores.
 
-**Instalador.** Abre `https://tudominio/financeiro/?idioma=es`, copia la clave que está en `app/storage/chave-instalacao.php` y completa el formulario. Al terminar, el instalador se bloquea. En el primer acceso, activa la aplicación autenticadora y guarda los códigos de recuperación.
+### Agregar
 
-**Correo (opcional).** Sin él, la recuperación de contraseña queda desactivada y el sistema no entrega invitaciones: quien administra el sistema genera el enlace en Administración > Invitaciones sin correo y lo entrega. Para configurarlo después de instalar, edita `app/config/config.php` y cambia la parte `'smtp'` por:
+Elige gasto, ingreso o transferencia. El importe acepta sumas, como `70+138,50`. Las compras con tarjeta se pueden dividir en cuotas y entran en el estado de cuenta correcto según el día de cierre. Las fechas futuras quedan pendientes hasta que alguien las marque como pagadas. "Guardar y agregar otro" abre el siguiente enseguida.
 
-```php
-'smtp' => ['host' => 'mail.tudominio.com', 'port' => 465, 'security' => 'ssl',
-           'user' => 'cuenta@tudominio.com', 'pass' => 'contraseña', 'from' => 'cuenta@tudominio.com'],
-```
+### Corregir o eliminar
+
+Haz clic en el movimiento, en la pantalla del mes o en el estado de cuenta, cambia lo que necesites y guarda. En una compra en cuotas, elige si el cambio vale solo para esa cuota o también para las siguientes. La fecha, la tarjeta y el mes del estado de cuenta cambian solo en la cuota abierta.
+
+Para borrarlo, usa "Eliminar movimiento". Si fue sin querer, pulsa "Deshacer", que aparece enseguida. No aparece cuando eliminas también las cuotas siguientes.
+
+Si otra persona guarda el mismo movimiento mientras lo editas, el sistema avisa, muestra lo que está guardado y solo lo cambia por tus valores si guardas de nuevo.
+
+### Fijos
+
+Se repiten todos los meses. Al cambiar el importe o el vencimiento, el cambio vale desde la fecha informada y no toca lo ya pagado ni lo editado a mano. Los de cuenta bancaria quedan pendientes hasta que alguien los marque como pagados, y los de tarjeta entran directo en el estado de cuenta. "Terminar" detiene la repetición.
+
+### Tarjetas y estados de cuenta
+
+En Tarjetas, haz clic en el nombre de la tarjeta para abrir el estado de cuenta y usa la barra de meses para ver los otros. Las compras hechas desde el día de cierre van al estado de cuenta siguiente. Al cambiar los días de la tarjeta, las compras que ya existen siguen en el estado de cuenta en que están.
+
+Para pagar, abre el estado de cuenta, elige la cuenta, la fecha y el importe y pulsa "Pagar". La cuenta debe tener la misma moneda que la tarjeta. Puedes pagar solo una parte, y lo que falta sigue abierto. Si te equivocaste, elimina el pago en el mismo estado de cuenta y regístralo de nuevo.
+
+### Vale de alimentación
+
+En Tarjetas, elige "Vale de alimentación", indica el importe mensual y el día del depósito y, si la tarjeta ya tiene saldo, el saldo inicial. El depósito entra solo en el saldo cada mes (el último día, si el mes es más corto), sin necesidad de Cron. Para descontar una compra, registra un gasto y elige el vale: sale del saldo el día de la compra, sin estado de cuenta. Lo que sobra pasa al mes siguiente. Al cambiar el importe o el día, los depósitos ya recibidos quedan como están. Si un depósito llega diferente, corrige solo ese en la pantalla del mes. El vale no hace transferencias ni paga tarjetas, y en la pantalla del mes tiene una tabla propia, fuera de los totales. Los informes lo incluyen, con un aviso de cuánto es. En el resumen del impuesto de Brasil (IRPF) los depósitos no cuentan como ingreso. Para archivarlo, el saldo debe estar en cero, y los depósitos se detienen.
+
+### Categorías
+
+Cada espacio tiene las suyas, separadas en gastos e ingresos. En Categorías puedes crear, renombrar y archivar.
+
+Las categorías estándar (las que vienen con el sistema y las que la importación de planilla crea sola) aparecen en el idioma de cada persona, en todas las pantallas y en los archivos exportados. Las personalizadas se quedan como se escribieron. Renombrar una categoría estándar la vuelve personalizada, y volver al nombre estándar lo deshace.
+
+### Archivar
+
+Una cuenta, billetera, tarjeta, categoría, préstamo o inversión que ya no usas se puede archivar. Desaparece de las listas para elegir, y sus movimientos antiguos se quedan. Las cuentas y billeteras necesitan el saldo en cero, y los fijos activos que usan ese registro se deben terminar o cambiar antes. "Reactivar" lo deshace.
+
+### Préstamos e inversiones
+
+El capital no cuenta como entrada ni salida, solo los intereses. En las inversiones, informa el valor actual de vez en cuando para ver el resultado.
+
+En un préstamo, haz clic en el nombre y usa "Registrar movimiento" en cada pago, indicando cuánto son intereses. Para algo antiguo, elige "No tocar el saldo de las cuentas".
+
+### Informes
+
+Filtra por período, tipo, categoría, cuenta, persona o texto y descarga en CSV o PDF. El resumen para el impuesto de Brasil (IRPF) usa solo los ingresos y gastos en reales, muestra sin conversión los bienes en otra moneda y trae las criptomonedas por el costo en reales, con el código del grupo 08. Es solo una ayuda: valen los certificados de ingresos y los recibos.
+
+### Monedas
+
+La moneda elegida en Idioma, moneda y apariencia vale para las cuentas, billeteras, tarjetas, préstamos e inversiones que crees desde ese momento. Lo que ya existe sigue en la moneda en que se creó, que no cambia. Cada movimiento sigue la moneda de su cuenta o tarjeta. El sistema no convierte importes ni suma monedas diferentes: el mes destaca tu moneda y muestra las otras en una tabla, y el informe es de una moneda por vez.
+
+### Transferir entre monedas
+
+Indica el importe que sale y el que entra, ya convertido por ti. Por ejemplo, salen R$ 1.000,00 y entran BTC 0,002.
+
+### Billeteras
+
+Sirven para dinero en efectivo o criptomonedas y reciben movimientos y transferencias como las cuentas. Con la casilla "Es una billetera de criptomoneda" marcada, elige una de las diez de la lista. Sin marcar, la billetera usa tu moneda. El tipo y la moneda no cambian después: si te equivocas, crea otra y archiva la incorrecta (con el saldo en cero). Los importes en cripto aceptan hasta 8 decimales.
+
+### Costo de las criptomonedas
+
+Para el impuesto de Brasil, indica en reales el costo de lo que entra en las billeteras de cripto, con las comisiones de la compra. Una compra pagada con una cuenta en reales ya usa el importe que salió, y puedes cambiarlo. En compras con otra moneda, cambios por otra cripto o cobros, escribe cuánto valía en reales ese día. El campo puede quedar vacío y completarse después: en Billeteras, haz clic en el costo para ver cada movimiento y lo que falta. El sistema usa el costo medio de cada criptomoneda, reuniendo las billeteras del espacio. Las ventas, los gastos y las comisiones en cripto llevan la parte proporcional; pasar entre billeteras de la misma cripto no cambia nada. No calcula el impuesto sobre la ganancia al vender o cambiar.
+
+### Cotización de las criptomonedas
+
+En Billeteras, cada billetera de cripto muestra el valor actual en tu moneda. El sistema busca la cotización cuando alguien abre la página y la guardada tiene más de una hora, y muestra su fecha y hora. Si el servicio no responde, sigue valiendo la última. Los precios vienen de Kraken y el tipo de cambio, de Coinbase. El servidor solo pide la lista de precios: no se envía ningún dato tuyo. Seis monedas no tienen tipo de cambio en ese servicio (KPW, SLE, STN, VED, XCG y ZWG), y para ellas el valor aparece en dólares. La cotización no cambia costos ni movimientos.
+
+### Ventas de cripto en el mes
+
+En Billeteras > Ver ventas por mes, el sistema suma en reales lo que salió por venta, cambio o pago y lo compara con el límite de exención de Brasil, de R$ 35.000,00 por mes. La venta a una cuenta en reales usa el importe que entró, y el cambio usa el costo de la cripto que entró. En las otras salidas, escribe el valor en reales de ese día (cero para una comisión de red). El límite es por persona y no vale para plataformas en el exterior.
+
+### Personas
+
+El lector solo consulta. El editor también agrega y cambia movimientos. El administrador también invita personas, importa planillas y hace copias de seguridad. Invitar o ascender a un administrador pide tu contraseña. Para salir de un espacio, abre Personas y pulsa "Salir del espacio". Todo espacio necesita al menos un administrador.
+
+### Invitaciones
+
+El enlace va solo al correo invitado y vale 7 días, mientras quien invitó administre el espacio. Quien ya tiene cuenta también encuentra la invitación en Espacios, sin necesitar el enlace. Si el correo no sale, el administrador del sistema genera el enlace en Administración > Invitaciones sin correo.
+
+### Historial de cambios
+
+En Personas > Historial de cambios, quien administra el espacio ve qué hizo cada persona y cuándo. Los detalles quedan en el idioma de quien hizo la acción.
+
+### Importar planilla
+
+En el espacio, abre Personas > Importar planilla (solo administradores). El archivo va a una vista previa y no se guarda nada hasta que pulses Importar. En la misma página está "Deshacer importación", que borra todo lo que vino de la planilla, incluso lo que corregiste después.
+
+### Borrar un espacio
+
+Solo el administrador del sistema puede borrarlo, en Administración > Espacios del sistema. La pantalla muestra quién pierde el acceso y pide tu contraseña y la frase "confirmo que quiero borrar el espacio" seguida del nombre. Los movimientos, el historial de cambios y las copias automáticas de ese espacio desaparecen. Antes, el sistema guarda una última copia en `app/storage/backups` y, si falla, no se borra nada. El administrador del sistema encuentra esa copia en Espacios > "Restaurar una copia de seguridad", y se queda allí hasta que haga clic en "Eliminar". También pide la contraseña y una frase, y no se puede deshacer. Si el espacio se restaura, vuelve a las personas que participaban, con los mismos roles. Los espacios borrados antes de la versión 0.7.6 no tienen esa lista y quedan con quien los restauró.
+
+### Idioma, moneda y apariencia
+
+Cada persona elige el idioma (portugués, inglés o español), la moneda, el color y el fondo claro u oscuro. Al cambiar el idioma, la moneda cambia también: real en portugués, dólar estadounidense en inglés y, en español, la eliges en la lista. Después, cualquier moneda funciona con cualquier idioma. En todos los temas, los ingresos van en azul, los gastos en rojo y las inversiones en turquesa.
+
+- Lo que escribiste no se traduce, y los importes de cada cuenta siguen en su moneda.
+- En inglés, los importes usan punto decimal (`1,234.56`) y el CSV sale separado por comas.
+
+### Manual y Acerca de
+
+El menú de tu cuenta tiene este manual y la pantalla Acerca de, con la versión instalada, la autoría, la licencia y las bibliotecas utilizadas.
 
 ## 2. Usar en el celular
 
@@ -49,54 +139,19 @@ En el celular, los accesos Mes, Agregar, Tarjetas e Informes están abajo, y lo 
 
 El sistema necesita internet. Ninguna pantalla y ningún dato financiero quedan guardados en el dispositivo. Sin conexión, solo aparece un aviso.
 
-## 3. Uso diario
+## 3. Acceso y seguridad
 
-**Espacios.** Cada espacio tiene sus cuentas, tarjetas y personas. Usa uno para el hogar y otro para el negocio, por ejemplo.
+### Entrar
 
-**Primeros pasos.** En Cuentas, registra cada cuenta con el saldo de hoy. En Tarjetas, informa el día de cierre y el de vencimiento (basta un apodo, no escribas el número de la tarjeta).
+El acceso pide la contraseña y el código de seis números de la aplicación autenticadora. Sin el celular, escribe un código de recuperación en su lugar. Cada uno funciona una vez.
 
-**Monedas.** La moneda elegida en Idioma, moneda y apariencia vale para las cuentas, billeteras, tarjetas, préstamos e inversiones que crees desde ese momento. Lo que ya existe sigue en la moneda en que se creó, que no cambia. Cada movimiento sigue la moneda de su cuenta o tarjeta. El sistema no convierte importes ni suma monedas diferentes: el mes destaca tu moneda y muestra las otras en una tabla, y el informe es de una moneda por vez.
+Si olvidas la contraseña, pulsa "Olvidé mi contraseña" en la pantalla de entrada. El enlace llega por correo y vale 1 hora. Solo funciona si el envío de correo está configurado.
 
-**Billeteras.** Sirven para dinero en efectivo o criptomonedas y reciben movimientos y transferencias como las cuentas. Con la casilla "Es una billetera de criptomoneda" marcada, elige una de las diez de la lista. Sin marcar, la billetera usa tu moneda. El tipo y la moneda no cambian después: si te equivocas, crea otra y archiva la incorrecta (con el saldo en cero). Los importes en cripto aceptan hasta 8 decimales.
+### Contraseña y códigos de recuperación
 
-**Transferir entre monedas.** Indica el importe que sale y el que entra, ya convertido por ti. Por ejemplo, salen R$ 1.000,00 y entran BTC 0,002.
+En Seguridad cambias la contraseña (al menos 12 caracteres) y generas nuevos códigos de recuperación. Las dos acciones piden la contraseña actual y un código de la aplicación. Cambiar la contraseña cierra las otras sesiones, y generar códigos nuevos cancela los anteriores. La misma pantalla muestra las sesiones abiertas y la actividad reciente de tu cuenta.
 
-**Costo de las criptomonedas.** Para el impuesto de Brasil, indica en reales el costo de lo que entra en las billeteras de cripto, con las comisiones de la compra. Una compra pagada con una cuenta en reales ya usa el importe que salió, y puedes cambiarlo. En compras con otra moneda, cambios por otra cripto o cobros, escribe cuánto valía en reales ese día. El campo puede quedar vacío y completarse después: en Billeteras, haz clic en el costo para ver cada movimiento y lo que falta. El sistema usa el costo medio de cada criptomoneda, reuniendo las billeteras del espacio. Las ventas, los gastos y las comisiones en cripto llevan la parte proporcional; pasar entre billeteras de la misma cripto no cambia nada. No calcula el impuesto sobre la ganancia al vender o cambiar.
-
-**Cotización de las criptomonedas.** En Billeteras, cada billetera de cripto muestra el valor actual en tu moneda. El sistema busca la cotización cuando alguien abre la página y la guardada tiene más de una hora, y muestra su fecha y hora. Si el servicio no responde, sigue valiendo la última. Los precios vienen de Kraken y el tipo de cambio, de Coinbase. El servidor solo pide la lista de precios: no se envía ningún dato tuyo. Seis monedas no tienen tipo de cambio en ese servicio (KPW, SLE, STN, VED, XCG y ZWG), y para ellas el valor aparece en dólares. La cotización no cambia costos ni movimientos.
-
-**Ventas de cripto en el mes.** En Billeteras > Ver ventas por mes, el sistema suma en reales lo que salió por venta, cambio o pago y lo compara con el límite de exención de Brasil, de R$ 35.000,00 por mes. La venta a una cuenta en reales usa el importe que entró, y el cambio usa el costo de la cripto que entró. En las otras salidas, escribe el valor en reales de ese día (cero para una comisión de red). El límite es por persona y no vale para plataformas en el exterior.
-
-**Agregar.** Elige gasto, ingreso o transferencia. El importe acepta sumas, como `70+138,50`. Las compras con tarjeta se pueden dividir en cuotas y entran en el estado de cuenta correcto según el día de cierre. Las fechas futuras quedan pendientes hasta que alguien las marque como pagadas.
-
-**Vale de alimentación.** En Tarjetas, elige "Vale de alimentación", indica el importe mensual y el día del depósito y, si la tarjeta ya tiene saldo, el saldo inicial. El depósito entra solo en el saldo cada mes (el último día, si el mes es más corto), sin necesidad de Cron. Para descontar una compra, registra un gasto y elige el vale: sale del saldo el día de la compra, sin estado de cuenta. Lo que sobra pasa al mes siguiente. Al cambiar el importe o el día, los depósitos ya recibidos quedan como están. Si un depósito llega diferente, corrige solo ese en la pantalla del mes. El vale no hace transferencias ni paga tarjetas, y en la pantalla del mes tiene una tabla propia, fuera de los totales. Los informes lo incluyen, con un aviso de cuánto es. En el resumen del impuesto de Brasil (IRPF) los depósitos no cuentan como ingreso. Para archivarlo, el saldo debe estar en cero, y los depósitos se detienen.
-
-**Mes.** Muestra el saldo inicial, las entradas, las salidas y el saldo final (o el previsto, en el mes actual y los siguientes). Una compra con tarjeta cuenta como salida en el mes en que vence el estado de cuenta. Pagar la tarjeta y transferir entre cuentas no son entrada ni salida.
-
-**Fijos.** Se repiten todos los meses. Al cambiar el importe o el vencimiento, el cambio vale desde la fecha informada y no toca lo ya pagado ni lo editado a mano.
-
-**Préstamos e inversiones.** El capital no cuenta como entrada ni salida, solo los intereses. En las inversiones, informa el valor actual de vez en cuando para ver el resultado.
-
-**Informes.** Filtra por período, tipo, categoría, cuenta, persona o texto y descarga en CSV o PDF. El resumen para el impuesto de Brasil (IRPF) usa solo los ingresos y gastos en reales, muestra sin conversión los bienes en otra moneda y trae las criptomonedas por el costo en reales, con el código del grupo 08. Es solo una ayuda: valen los certificados de ingresos y los recibos.
-
-**Importar planilla.** En el espacio, abre Personas > Importar planilla (solo administradores). El archivo va a una vista previa y no se guarda nada hasta que pulses Importar. En la misma página está "Deshacer importación", que borra todo lo que vino de la planilla, incluso lo que corregiste después.
-
-**Borrar un espacio.** Solo el administrador del sistema puede borrarlo, en Administración > Espacios del sistema. La pantalla muestra quién pierde el acceso y pide tu contraseña y la frase "confirmo que quiero borrar el espacio" seguida del nombre. Los movimientos, el registro de cambios y las copias automáticas de ese espacio desaparecen. Antes, el sistema guarda una última copia en `app/storage/backups` y, si falla, no se borra nada. El administrador del sistema encuentra esa copia en Espacios > "Restaurar una copia de seguridad", y se queda allí hasta que haga clic en "Eliminar". También pide la contraseña y una frase, y no se puede deshacer. Si el espacio se restaura, vuelve a las personas que participaban, con los mismos roles. Los espacios borrados antes de la versión 0.7.6 no tienen esa lista y quedan con quien los restauró.
-
-**Personas.** El lector solo consulta. El editor también agrega y cambia movimientos. El administrador también invita personas, importa planillas y hace copias de seguridad. Invitar o ascender a un administrador pide tu contraseña.
-
-**Invitaciones.** El enlace va solo al correo invitado y vale 7 días, mientras quien invitó administre el espacio. Quien ya tiene cuenta también encuentra la invitación en Espacios, sin necesitar el enlace. Si el correo no sale, el administrador del sistema genera el enlace en Administración > Invitaciones sin correo.
-
-**Idioma, moneda y apariencia.** Cada persona elige el idioma (portugués, inglés o español), la moneda, el color y el fondo claro u oscuro. Al cambiar el idioma, la moneda cambia también: real en portugués, dólar estadounidense en inglés y, en español, la eliges en la lista. Después, cualquier moneda funciona con cualquier idioma. En todos los temas, los ingresos van en azul, los gastos en rojo y las inversiones en turquesa.
-
-**Acerca de.** El menú de tu cuenta tiene la pantalla Acerca de, con la versión instalada, la autoría, la licencia y las bibliotecas utilizadas.
-
-- Lo que escribiste no se traduce, y los importes de cada cuenta siguen en su moneda.
-- En inglés, los importes usan punto decimal (`1,234.56`) y el CSV sale separado por comas.
-- Las categorías estándar (las que vienen con el sistema y las que la importación de planilla crea sola) aparecen en el idioma de cada persona, en todas las pantallas y en los archivos exportados. Las personalizadas se quedan como se escribieron. Renombrar una categoría estándar la vuelve personalizada, y volver al nombre estándar lo deshace.
-- El historial de cambios guarda los detalles en el idioma de quien hizo la acción.
-
-## 4. Acceso y seguridad
+### Sesiones
 
 Hay dos tipos de sesión. El **administrador del sistema** es quien lo instaló. Los **usuarios** son todas las demás personas, incluso quien administra solo un espacio.
 
@@ -108,9 +163,11 @@ Hay dos tipos de sesión. El **administrador del sistema** es quien lo instaló.
 - El navegador necesita JavaScript activo.
 - `app/config/config.php` guarda la contraseña de la base y la clave que protege el autenticador. No publiques ni envíes ese archivo. Sin él, una copia de la base no restaura los accesos.
 
-## 5. Copia de seguridad
+## 4. Copia de seguridad
 
-**Automática.** El administrador del sistema abre Administración > Copia automática y elige la frecuencia de cada espacio: desactivada, todos los días, todas las semanas (por defecto) o todos los meses. El sistema guarda las 10 más recientes de cada espacio, y ese número se puede cambiar (de 1 a 60).
+### Automática
+
+El administrador del sistema abre Administración > Copia automática y elige la frecuencia de cada espacio: desactivada, todos los días, todas las semanas (por defecto) o todos los meses. El sistema guarda las 10 más recientes de cada espacio, y ese número se puede cambiar (de 1 a 60).
 
 La copia se hace en el primer acceso después del plazo. Si nadie entra, no pasa nada. Para hacerla aunque no haya accesos, prográmala en cPanel:
 
@@ -120,19 +177,64 @@ La copia se hace en el primer acceso después del plazo. Si nadie entra, no pasa
 
 Los archivos están en `app/storage/backups`, cerrada para la web. Quien administra el espacio los descarga o restaura en Personas > Hacer copia de seguridad. Descargar pide tu contraseña de acceso. Están en el mismo hosting del sistema, así que no protegen contra la pérdida de la cuenta: descarga uno de vez en cuando y guárdalo en otro lugar.
 
-**Contraseña de las automáticas (opcional).** En Personas > Hacer copia de seguridad, quien administra el espacio define una contraseña para sus copias automáticas. Vale también para la última copia, hecha si el espacio se borra. El sistema no guarda esa contraseña: **si la olvidas, nadie puede abrir las copias hechas con ella**. Anótala en un lugar seguro. Al definirla, eliges si las copias ya guardadas sin contraseña también pasan a tenerla. Cambiar la contraseña vale para las próximas, y cada archivo antiguo sigue abriéndose con la contraseña de su época.
+### Contraseña de las automáticas (opcional)
 
-**Manual.** En el espacio, abre Personas > Hacer copia de seguridad (solo administradores), escribe tu contraseña de acceso, elige una contraseña para el archivo (opcional, pero recomendada) y guarda el archivo fuera del hosting. Cada archivo es de un espacio: si usas varios, descarga uno de cada uno. El sistema avisa cuando pasan 30 días sin ninguna copia, ni automática.
+En Personas > Hacer copia de seguridad, quien administra el espacio define una contraseña para sus copias automáticas. Vale también para la última copia, hecha si el espacio se borra. El sistema no guarda esa contraseña: **si la olvidas, nadie puede abrir las copias hechas con ella**. Anótala en un lugar seguro. Al definirla, eliges si las copias ya guardadas sin contraseña también pasan a tenerla. Cambiar la contraseña vale para las próximas, y cada archivo antiguo sigue abriéndose con la contraseña de su época.
 
-Para restaurar, abre Espacios > "Restaurar una copia de seguridad". La pantalla muestra las copias guardadas en el servidor de los espacios que administras y también acepta un archivo del ordenador. Elige una, escribe tu contraseña de acceso y escribe "restaurar copia" para confirmar. Si la copia tiene contraseña, la pantalla también la pide. La copia se convierte en un espacio nuevo, con "_restaurado" al final del nombre, y nada de lo que existe cambia. Vuelve a invitar a las otras personas. El archivo también funciona en otra instalación.
+### Manual
+
+En el espacio, abre Personas > Hacer copia de seguridad (solo administradores), escribe tu contraseña de acceso, elige una contraseña para el archivo (opcional, pero recomendada) y guarda el archivo fuera del hosting. Cada archivo es de un espacio: si usas varios, descarga uno de cada uno. El sistema avisa cuando pasan 30 días sin ninguna copia, ni automática.
+
+### Restaurar
+
+Abre Espacios > "Restaurar una copia de seguridad". La pantalla muestra las copias guardadas en el servidor de los espacios que administras y también acepta un archivo del ordenador. Elige una, escribe tu contraseña de acceso y escribe "restaurar copia" para confirmar. Si la copia tiene contraseña, la pantalla también la pide. La copia se convierte en un espacio nuevo, con "_restaurado" al final del nombre, y nada de lo que existe cambia. Vuelve a invitar a las otras personas. El archivo también funciona en otra instalación.
+
+### Copiar el sistema entero
 
 Para guardar todo de una vez, con accesos e historial de cambios, copia la base en cPanel ("Copia de seguridad") junto con el archivo `app/config/config.php`.
+
+## 5. Instalar
+
+Necesitas PHP 8.4 o más nuevo, MariaDB 12.3.2 o más nuevo y HTTPS activo en el dominio. Nada aquí usa SSH ni línea de comandos.
+
+### PHP
+
+En cPanel, abre "MultiPHP Manager" o "Select PHP Version" y elige 8.4 o más nuevo. Deja activas las extensiones `pdo_mysql` y `openssl`. Se recomienda `mbstring`; sin ella, el sistema usa un reemplazo, que necesita `iconv`. Para importar planillas, activa también `xmlreader` (en algunos servidores aparece solo como `xml`).
+
+### Base de datos
+
+Abre "Bases de datos MySQL" (se llama así aunque el servidor sea MariaDB).
+
+1. Crea una base vacía.
+2. Crea un usuario con una contraseña generada por cPanel.
+3. Agrega el usuario a la base con "Todos los privilegios".
+4. Anota los tres datos completos, con el prefijo de tu cuenta (por ejemplo, `cuenta_finanzas`).
+
+### Archivos
+
+Hay dos caminos. Elige uno.
+
+- **ZIP:** en el Administrador de archivos, entra en `public_html`, sube el ZIP y usa "Extraer". Eso crea la carpeta `public_html/financeiro`, que puedes renombrar antes de instalar. Borra el ZIP del servidor después de extraerlo.
+- **Git de cPanel:** abre "Git Version Control" y haz clic en "Create". Deja "Clone a Repository" activado, escribe `https://github.com/ljbernardi/webfinance.git` en "Clone URL" y `public_html/financeiro` en "Repository Path". La carpeta debe estar vacía o no existir. Por este camino el repositorio tiene que ser público, porque cPanel solo clona uno privado con una clave configurada por SSH.
+
+### Instalador
+
+Abre `https://tudominio/financeiro/?idioma=es`, copia la clave que está en `app/storage/chave-instalacao.php` y completa el formulario. Al terminar, el instalador se bloquea. En el primer acceso, activa la aplicación autenticadora y guarda los códigos de recuperación.
+
+### Correo (opcional)
+
+Sin él, la recuperación de contraseña queda desactivada y el sistema no entrega invitaciones: quien administra el sistema genera el enlace en Administración > Invitaciones sin correo y lo entrega. Para configurarlo después de instalar, edita `app/config/config.php` y cambia la parte `'smtp'` por:
+
+```php
+'smtp' => ['host' => 'mail.tudominio.com', 'port' => 465, 'security' => 'ssl',
+           'user' => 'cuenta@tudominio.com', 'pass' => 'contraseña', 'from' => 'cuenta@tudominio.com'],
+```
 
 ## 6. Actualizar
 
 Antes de cualquier actualización, haz una copia de la base de datos (cPanel > "Backup") y de la carpeta `app/config`. Tu configuración, los registros y los backups automáticos se quedan donde están, porque ni el ZIP ni Git los tocan.
 
-**Con el Git de cPanel**
+### Con el Git de cPanel
 
 1. En "Git Version Control", haz clic en "Manage" en el repositorio.
 2. En la pestaña "Pull or Deploy", haz clic en "Update from Remote". No hace falta usar "Deploy HEAD Commit".
@@ -140,25 +242,42 @@ Antes de cualquier actualización, haz una copia de la base de datos (cPanel > "
 
 No edites los archivos del sistema en el servidor, o Git puede rechazar la actualización. `app/config/config.php` sí se puede editar.
 
-**Con el ZIP**
+### Con el ZIP
 
 1. Sube el ZIP nuevo a la carpeta que contiene `financeiro` (en general `public_html`) y extráelo encima, aceptando reemplazar los archivos. Si renombraste la carpeta, extráelo en otro lugar y copia el contenido.
 2. Abre el sistema. La base de datos se actualiza sola en el primer acceso.
 3. Borra el ZIP del servidor.
 
-**Pasar del ZIP a Git sin perder datos**
+### Pasar del ZIP a Git sin perder datos
 
 1. Haz la copia de la base de datos y de `app/config`, como arriba.
 2. En el Administrador de archivos, mueve la carpeta `financeiro` fuera de `public_html` y cámbiale el nombre a `financeiro-antigo`.
-3. Clona el repositorio en `public_html/financeiro`, la misma dirección de antes, como en [Instalar](#1-instalar). No rellenes el instalador.
+3. Clona el repositorio en `public_html/financeiro`, la misma dirección de antes, como en [Instalar](#5-instalar). No rellenes el instalador.
 4. Copia de `financeiro-antigo` a la carpeta nueva el archivo `app/config/config.php` y, si existen, las carpetas `app/storage/backups` y `app/storage/logs`.
 5. Abre el sistema y entra con el mismo usuario. Cuando todo esté bien, borra `financeiro-antigo`.
 
 ## 7. Cuando algo sale mal
 
-- **Perdí el celular y los códigos de recuperación.** En el Administrador de archivos, crea el archivo `app/storage/redefinir-2fa.txt` solo con el correo de la cuenta. Entra con tu contraseña: el sistema borra el archivo y pide activar el autenticador de nuevo.
-- **"Arquivos incompletos" (archivos incompletos).** Falta la carpeta `app/vendor`. Con el Git de cPanel, haz clic en "Update from Remote" (desde la versión 0.7.1 viene en el repositorio). Con el ZIP, sube y extrae el archivo completo otra vez.
-- **El sistema dejó de funcionar al cambiar la versión de PHP, o aparece "Faltam extensões do PHP" (faltan extensiones de PHP).** Cada versión tiene su propia lista de extensiones. En cPanel, en "Select PHP Version", activa en la versión nueva `pdo_mysql` y `openssl` (y `xmlreader`, para importar planillas). Si esa pantalla no existe, o si la extensión ya aparece activa, pídelo al soporte del hosting.
-- **El instalador aparece en un sistema que ya funcionaba.** Falta el archivo `app/config/config.php`. Cópialo de la carpeta antigua o de tu copia, y no instales de nuevo.
-- **Apareció un código de error.** Busca el código en los archivos de `app/storage/logs`.
-- **El código del autenticador no funciona.** Revisa que el reloj del celular esté en hora automática.
+### Perdí el celular y los códigos de recuperación
+
+En el Administrador de archivos, crea el archivo `app/storage/redefinir-2fa.txt` solo con el correo de la cuenta. Entra con tu contraseña: el sistema borra el archivo y pide activar el autenticador de nuevo.
+
+### "Arquivos incompletos" (archivos incompletos)
+
+Falta la carpeta `app/vendor`. Con el Git de cPanel, haz clic en "Update from Remote" (desde la versión 0.7.1 viene en el repositorio). Con el ZIP, sube y extrae el archivo completo otra vez.
+
+### El sistema dejó de funcionar al cambiar la versión de PHP, o aparece "Faltam extensões do PHP" (faltan extensiones de PHP)
+
+Cada versión tiene su propia lista de extensiones. En cPanel, en "Select PHP Version", activa en la versión nueva `pdo_mysql` y `openssl` (y `xmlreader`, para importar planillas). Si esa pantalla no existe, o si la extensión ya aparece activa, pídelo al soporte del hosting.
+
+### El instalador aparece en un sistema que ya funcionaba
+
+Falta el archivo `app/config/config.php`. Cópialo de la carpeta antigua o de tu copia, y no instales de nuevo.
+
+### Apareció un código de error
+
+Busca el código en los archivos de `app/storage/logs`.
+
+### El código del autenticador no funciona
+
+Revisa que el reloj del celular esté en hora automática.

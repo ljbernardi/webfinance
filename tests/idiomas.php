@@ -97,5 +97,36 @@ foreach ($texts as $pt => $pair) {
         }
     }
 }
+// O manual tem as mesmas seções, tópicos e blocos nos três idiomas, e todo link do sumário e do texto leva a algum lugar.
+$shapes = [];
+foreach (array_keys(Gf\Lang::NAMES) as $lang) {
+    ['title' => $title, 'sections' => $sections] = Gf\Manual::read($lang);
+    $html = implode('', array_column($sections, 'html'));
+    $ids = array_merge(array_column($sections, 'id'), ...array_map(static fn (array $s): array => array_column($s['topics'], 'id'), $sections));
+    preg_match_all('/<(\w+)/', $html, $m);
+    $shapes[$lang] = array_map(static fn (array $s): int => count($s['topics']), $sections) + ['tags' => array_count_values($m[1])];
+    if ($title === '' || count($sections) < 7 || count(array_unique($ids)) !== count($ids)) {
+        $fail("manual sem título, sem seção ou com título repetido em $lang");
+    }
+    preg_match_all('/href="#([^"]+)"/', $html, $m);
+    foreach (array_diff($m[1], $ids) as $id) {
+        $fail("manual em $lang tem link para seção que não existe: $id");
+    }
+    // O sumário do GitHub, no começo do arquivo, aponta para as mesmas seções.
+    preg_match_all('/^\d+\. \[[^\]]+\]\(#([^)]+)\)$/m', (string) file_get_contents("$root/MANUAL" . ($lang === 'pt' ? '' : ".$lang") . '.md'), $m);
+    if (array_map(static fn (string $s): string => "m-$s", $m[1]) !== array_column($sections, 'id')) {
+        $fail("sumário do manual em $lang não bate com as seções");
+    }
+    if (preg_match('/\*\*|`|\]\(/', $html)) {
+        $fail("sobrou marcação no manual em $lang");
+    }
+}
+if ($shapes['en'] !== $shapes['pt'] || $shapes['es'] !== $shapes['pt']) {
+    $fail('o manual não tem a mesma estrutura nos três idiomas');
+}
+$evil = Gf\Manual::parse("## A <script>\n### B\" onclick=\"x\n<img src=x onerror=y> **<b>** `<i>` [x](javascript:y) [y](#a\"b)\n- <u>\n```\n</code><script>\n```");
+if (preg_match('/<(script|img|b|i|u)\b|<h3 id="[^"]*" |href=/', $evil['sections'][0]['html'])) {
+    $fail('o manual deixa passar marcação do arquivo');
+}
 echo $bad ? "$bad problemas\n" : count($texts) . " textos em português, inglês e espanhol\n";
 exit($bad ? 1 : 0);
