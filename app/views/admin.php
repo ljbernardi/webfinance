@@ -42,6 +42,12 @@
 <form method="post" class="save" action="<?= u('administracao.backup-agora') ?>"><?= csrf() ?><button class="btn alt"><?= h('Fazer backup de todos agora') ?></button></form>
 <p class="hint"><?= h('Quando passa do limite, o mais antigo é apagado. Quem administra cada organização escolhe a frequência na página dela.') ?></p>
 
+<h2><?= h('Carimbo de tempo da auditoria') ?></h2>
+<p><?= h('Uma vez por dia, o sistema manda à DigiCert, um serviço externo, um código que resume cada auditoria que mudou. Ela devolve esse código assinado com a data. Nenhum nome, valor ou descrição é enviado.') ?></p>
+<?php if ($stamp && $stampError !== ''): ?><p class="note bad"><?= h('A última tentativa falhou.') ?> <?= e(t($stampError)) ?> <?= h('O sistema tenta de novo a cada hora. Se continuar, peça à hospedagem para liberar o acesso a timestamp.digicert.com.') ?></p><?php endif ?>
+<form method="post" action="<?= u('administracao.carimbo') ?>"><?= csrf() ?><?= $stamp ? '' : hidden('ligar', 1) ?>
+<p><?= $stamp ? h('O carimbo está ligado.') : h('O carimbo está desligado.') ?> <?= $stampAt ? h('Último: {data}.', ['data' => e(when($stampAt))]) : '' ?> <button class="link"><?= $stamp ? h('Desligar') : h('Ligar') ?></button></p></form>
+
 <h2><?= h('Agendamento no cPanel') ?></h2>
 <p><?= h('Sem agendamento, o backup é feito no primeiro acesso depois do prazo, então nada acontece enquanto ninguém entrar. Para fazer mesmo assim, abra "Cron Jobs" no cPanel, escolha "Once Per Day" e cole este comando:') ?></p>
 <div class="note"><p><code id="cron" class="break"><?= e($cron) ?></code></p><button class="btn alt" type="button" data-copy="cron"><?= h('Copiar comando') ?></button></div>

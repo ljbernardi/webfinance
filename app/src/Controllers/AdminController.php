@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Audit, Auth, AutoBackup, Crypto, Db, HttpError, Quotes, RateLimit, Request, SealMail, Session, Settings, UserError, View};
+use Gf\{App, Audit, Auth, AutoBackup, Crypto, Db, HttpError, Quotes, RateLimit, Request, SealMail, Session, Settings, Stamp, UserError, View};
 
 /** Painel de quem instalou o sistema. Ele não dá acesso aos espaços nem aos dados financeiros das organizações. */
 final class AdminController
@@ -23,6 +23,7 @@ final class AdminController
         }
         View::show('admin', t('Administração'), [
             'invites' => InviteController::undelivered(), 'link' => is_array($link) ? $link : null,
+            'stamp' => Stamp::enabled(), 'stampError' => (string) Settings::get('carimbo_falha'), 'stampAt' => Db::value('SELECT MAX(at) FROM gf_audit_stamps'),
             'hours' => Settings::sessionHours(), 'keep' => Settings::keep(),
             'orgs' => Db::all('SELECT o.id, o.name, o.suspended_at, (SELECT COUNT(*) FROM gf_org_members g WHERE g.org_id = o.id) AS people, (SELECT COUNT(*) FROM gf_org_members g WHERE g.org_id = o.id AND g.admin = 1) AS admins,
                 (SELECT COUNT(*) FROM gf_workspaces w WHERE w.org_id = o.id) AS spaces, (SELECT COUNT(*) FROM gf_workspaces w WHERE w.org_id = o.id AND w.backup_failed = 1) AS failed,
@@ -75,6 +76,21 @@ final class AdminController
                 AutoBackup::trim($b['workspace_id']);
             }
             return t('Backup automático salvo.');
+        });
+    }
+
+    /** Liga ou desliga o carimbo de tempo da auditoria. */
+    public function stamp(): void
+    {
+        $u = self::admin();
+        $on = Request::raw('ligar') === '1';
+        $this->act(static function () use ($u, $on): string {
+            if (Stamp::enabled() !== $on) {
+                Settings::set('carimbo', $on ? '1' : '0');
+                Settings::set('carimbo_falha', '');
+                Audit::log($on ? 'sistema.carimbo_ligado' : 'sistema.carimbo_desligado', $u);
+            }
+            return $on ? t('Carimbo de tempo ligado.') : t('Carimbo de tempo desligado.');
         });
     }
 
@@ -166,6 +182,7 @@ final class AdminController
         }
         Settings::set('agendamento_em', gmdate('Y-m-d H:i:s'));
         AutoBackup::runDue(100);
+        Stamp::run(100);
         SealMail::run(100);
         if (Db::value("SELECT 1 FROM gf_accounts WHERE kind = 'cripto' LIMIT 1")) {
             Quotes::refresh();

@@ -39,6 +39,7 @@ final class Manual
         'espaco.apagar' => 'apagar-um-espaço',
         'espaco.apagar-enviar' => 'apagar-um-espaço',
         'organizacao' => 'organizações',
+        'organizacao.carimbos' => 'auditoria-da-organização',
         'organizacao.auditoria' => 'auditoria-da-organização',
         'espaco.registro' => 'registro-de-alterações',
         'importar' => 'importar-planilha',

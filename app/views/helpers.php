@@ -240,6 +240,8 @@ const ROLE_NAMES = ['admin' => 'Administrador', 'editor' => 'Editor', 'leitor' =
 const ORG_ROLES = ['admin' => 'Administrador', 'membro' => 'Membro'];
 const KIND_NAMES = ['casa' => 'Casa', 'negocio' => 'Negócio'];
 const ACTION_NAMES = [
+    'sistema.carimbo_ligado' => 'Ligou o carimbo de tempo',
+    'sistema.carimbo_desligado' => 'Desligou o carimbo de tempo',
     'sistema.instalado' => 'Instalou o sistema',
     'login.ok' => 'Entrou',
     'login.saiu' => 'Saiu',

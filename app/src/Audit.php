@@ -58,7 +58,7 @@ final class Audit
         $sql = '/*M!110602 SET STATEMENT innodb_snapshot_isolation=OFF FOR */ SELECT seq, hash, UTC_TIMESTAMP() AS now FROM gf_audit_heads WHERE org_id = ? FOR UPDATE';
         $head = Db::one($sql, [$orgId]);
         if (!$head) {
-            Db::run("INSERT IGNORE INTO gf_audit_heads VALUES (?, 0, '')", [$orgId]);
+            Db::run("INSERT IGNORE INTO gf_audit_heads (org_id, seq, hash) VALUES (?, 0, '')", [$orgId]);
             $head = Db::one($sql, [$orgId]);
         }
         return $head;
@@ -197,6 +197,9 @@ final class Audit
             if (Db::value('SELECT 1 FROM gf_audit WHERE org_id = ? AND seq IS NULL LIMIT 1', [$orgId])) {
                 return $fail(null, 'Há um registro fora da corrente.');
             }
+            if (($bad = Stamp::mismatch($orgId)) !== null) {
+                return $fail($bad, 'O registro não confere com o carimbo de tempo.');
+            }
             return ['ok' => true] + $out;
         });
     }
@@ -220,12 +223,42 @@ final class Audit
         return $r && hash_equals((string) $r['hash'], $m[3]) ? ['seq' => $r['seq'], 'at' => $r['created_at']] : null;
     }
 
-    /** @return list<array<string,mixed>> do mais novo para o mais antigo, com o nome do espaço quando ele ainda existe */
-    public static function page(int $orgId, int $before, int $limit, bool $full): array
+    /**
+     * Do mais novo para o mais antigo, com o nome do espaço quando ele ainda existe.
+     *
+     * @param array{pessoa:int,espaco:int,de:string,ate:string} $f datas no horário de Brasília, ou vazias
+     * @return list<array<string,mixed>>
+     */
+    public static function page(int $orgId, int $before, int $limit, bool $full, array $f = ['pessoa' => 0, 'espaco' => 0, 'de' => '', 'ate' => '']): array
     {
-        $rows = Db::all('SELECT a.id, a.seq, a.workspace_id, w.name AS workspace, a.user_name, a.action, a.details, a.ip, a.created_at FROM gf_audit a
-            LEFT JOIN gf_workspaces w ON w.id = a.workspace_id WHERE a.org_id = ? AND a.seq < ? ORDER BY a.seq DESC LIMIT ' . $limit, [$orgId, $before]);
+        $where = '';
+        $args = [$orgId, $before];
+        $utc = static fn (string $day): string => new \DateTimeImmutable($day, new \DateTimeZone('America/Sao_Paulo'))->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+        foreach ([' AND a.user_id = ?' => $f['pessoa'], ' AND a.workspace_id = ?' => $f['espaco'],
+            ' AND a.created_at >= ?' => $f['de'] === '' ? '' : $utc($f['de']), ' AND a.created_at < ?' => $f['ate'] === '' ? '' : $utc($f['ate'] . ' +1 day')] as $sql => $v) {
+            if ($v) {
+                $where .= $sql;
+                $args[] = $v;
+            }
+        }
+        $rows = Db::all('SELECT a.id, a.seq, a.workspace_id, w.name AS workspace, a.user_name, a.action, a.details, a.ip, a.created_at, a.hash FROM gf_audit a
+            LEFT JOIN gf_workspaces w ON w.id = a.workspace_id WHERE a.org_id = ? AND a.seq < ?' . $where . ' ORDER BY a.seq DESC LIMIT ' . $limit, $args);
         return array_map(static fn (array $r): array => ['hidden' => !$full && !self::plain($r['action'])] + ($full || self::plain($r['action']) ? $r : ['details' => null] + $r), $rows);
+    }
+
+    /**
+     * Quem e quais espaços aparecem nos registros, para os filtros. Espaço apagado vem com o nome que tinha.
+     *
+     * @return array{people:array<int,string>,spaces:array<int,string>}
+     */
+    public static function choices(int $orgId): array
+    {
+        return [
+            'people' => array_column(Db::all('SELECT x.user_id AS id, COALESCE(u.name, x.name) AS name FROM (SELECT user_id, MAX(user_name) AS name FROM gf_audit WHERE org_id = ? AND user_id IS NOT NULL GROUP BY user_id) x
+                LEFT JOIN gf_users u ON u.id = x.user_id ORDER BY name, id', [$orgId]), 'name', 'id'),
+            'spaces' => array_column(Db::all("SELECT x.id, COALESCE(w.name, (SELECT d.details FROM gf_audit d WHERE d.org_id = ? AND d.workspace_id = x.id AND d.action IN ('espaco.apagado', 'espaco.criado') ORDER BY d.seq DESC LIMIT 1), CONCAT('nº ', x.id)) AS name
+                FROM (SELECT DISTINCT workspace_id AS id FROM gf_audit WHERE org_id = ? AND workspace_id IS NOT NULL) x LEFT JOIN gf_workspaces w ON w.id = x.id ORDER BY name, id", [$orgId, $orgId]), 'name', 'id'),
+        ];
     }
 
     private static function sealPath(int $orgId): string

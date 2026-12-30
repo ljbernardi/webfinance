@@ -131,6 +131,8 @@ Cada registro lleva un código calculado con su contenido, el código del regist
 
 - **Lo que la cadena no impide:** quien tiene acceso a la base y también a los archivos del servidor puede rehacer la cadena entera. Para notarlo, guarda el sello fuera del servidor.
 - **Sello:** es el código del último registro. Cópialo en la página de auditoría o recíbelo por correo todas las semanas (solo lo recibe quien administra la organización, y se puede desactivar en su página). Para comprobarlo, pega el sello en "Comprobar un sello". Si algo anterior a él cambió, no coincide.
+- **Sello de tiempo:** una vez al día, el sistema envía a DigiCert, un servicio externo, un resumen del sello de cada auditoría que cambió, y lo recibe firmado con la fecha. No se envía ningún nombre, importe ni descripción. Así, quien rehaga la cadena no consigue un sello de tiempo con fecha antigua. La página muestra el más nuevo y el más antiguo, y en "Ver los sellos de tiempo" compruebas y descargas cada uno. Quien controla el servidor puede borrarlos, así que descarga algunos y guárdalos fuera. El administrador del sistema lo activa y desactiva en Administración > Sello de tiempo de la auditoría.
+- **Filtros y CSV:** filtra por persona, espacio y período, y descarga el resultado en CSV. El archivo trae el código de cada registro y sigue la misma regla de la pantalla: quien no ve los datos financieros tampoco los recibe en el archivo.
 - **Registros antiguos:** los que ya existían al instalar la versión 0.12.0 entraron en la cadena como estaban. La página muestra cuántos son y desde cuándo vale la garantía.
 
 ### Importar planilla

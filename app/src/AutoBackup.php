@@ -263,7 +263,8 @@ final class AutoBackup
     public static function afterPage(): void
     {
         $mail = SealMail::due();
-        if (!$mail && self::next() === null) {
+        $stamp = Stamp::due() !== null;
+        if (!$mail && !$stamp && self::next() === null) {
             return;
         }
         ignore_user_abort(true);
@@ -276,6 +277,9 @@ final class AutoBackup
             @set_time_limit(120);
         }
         self::runDue(1);
+        if ($stamp) {
+            Stamp::run(3);
+        }
         if ($mail) {
             SealMail::run(1);
         }

@@ -131,6 +131,8 @@ Cada registro leva um código calculado com o conteúdo dele, o código do regis
 
 - **O que a corrente não impede:** quem tem acesso ao banco e também aos arquivos do servidor consegue refazer a corrente inteira. Para perceber isso, guarde o selo fora do servidor.
 - **Selo:** é o código do último registro. Copie na página de auditoria ou receba por e-mail toda semana (só quem administra a organização recebe, e dá para desligar na página dela). Para conferir, cole o selo em "Conferir um selo". Se algo anterior a ele tiver mudado, ele não bate.
+- **Carimbo de tempo:** uma vez por dia, o sistema manda à DigiCert, um serviço externo, um resumo do selo de cada auditoria que mudou, e ela o devolve assinado com a data. Nenhum nome, valor ou descrição é enviado. Assim, quem refizer a corrente não consegue um carimbo com data antiga. A página mostra o mais novo e o mais antigo, e em "Ver os carimbos" você confere e baixa cada um. Quem controla o servidor pode apagar os carimbos, então baixe alguns e guarde fora. O administrador do sistema liga e desliga em Administração > Carimbo de tempo da auditoria.
+- **Filtros e CSV:** filtre por pessoa, espaço e período, e baixe o resultado em CSV. O arquivo traz o código de cada registro e segue a mesma regra da tela: quem não vê os dados financeiros também não os recebe no arquivo.
 - **Registros antigos:** os que já existiam ao instalar a versão 0.12.0 entraram na corrente como estavam. A página mostra quantos são e desde quando a garantia vale.
 
 ### Importar planilha

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Audit, Auth, AutoBackup, Confirm, Db, HttpError, Lang, Log, OrgBackup, Orgs, RateLimit, Request, Session, UserError, View};
+use Gf\{App, Audit, Auth, AutoBackup, Confirm, Db, Download, HttpError, Lang, Log, Memory, OrgBackup, Orgs, RateLimit, Request, Session, Stamp, UserError, View};
 
 /**
  * Página da organização. Quem a administra cuida das pessoas, do nome e dos backups; quem administra o sistema cuida
@@ -262,10 +262,61 @@ final class OrgController
     {
         [$id, $o, $full] = self::auditOf();
         $before = Request::int('antes') ?: PHP_INT_MAX;
-        $rows = Audit::page($id, $before, 51, $full);
-        $v = $before === PHP_INT_MAX ? Audit::verify($id) : null;
+        $f = self::filters();
+        $q = array_filter($f);
+        $rows = Audit::page($id, $before, 51, $full, $f);
+        $v = $before === PHP_INT_MAX && !$q ? Audit::verify($id) : null;
         View::show('auditoria', t('Auditoria'), ['id' => $id, 'o' => $o, 'full' => $full, 'v' => $v, 'seal' => $v && $v['ok'] && $v['seq'] ? Audit::seal($id, $v) : null,
+            'f' => $f, 'q' => $q, 'choices' => Audit::choices($id), 'stamps' => $v ? Stamp::ends($id) : null, 'stamping' => Stamp::enabled(),
             'rows' => array_slice($rows, 0, 50), 'more' => count($rows) > 50 ? $rows[49]['seq'] : null]);
+    }
+
+    /** Filtros da auditoria. Data inválida é ignorada. @return array{pessoa:int,espaco:int,de:string,ate:string} */
+    private static function filters(): array
+    {
+        $day = static fn (string $k): string => preg_match('/^(20\d\d)-(\d\d)-(\d\d)$/D', Request::query($k), $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? $m[0] : '';
+        return ['pessoa' => Request::int('pessoa'), 'espaco' => Request::int('espaco'), 'de' => $day('de'), 'ate' => $day('ate')];
+    }
+
+    /** Os registros filtrados, com o que a pessoa pode ver na tela. O código de cada um vai junto, para comparar depois. */
+    public function auditCsv(): void
+    {
+        [$id, $o, $full] = self::auditOf();
+        $max = 50_000;
+        self::moreTime();
+        Memory::raise();
+        $out = [array_map(t(...), ['Nº', 'Quando', 'Quem', 'Espaço', 'O que fez', 'Detalhe', 'Endereço IP', 'Código'])];
+        $before = PHP_INT_MAX;
+        do {
+            $rows = Audit::page($id, $before, 2000, $full, self::filters());
+            foreach ($rows as $r) {
+                $out[] = [(string) $r['seq'], self::when($r['created_at']), $r['user_name'] === '' ? t('Sistema') : Download::text($r['user_name']),
+                    $r['workspace_id'] === null ? '' : ($r['workspace'] === null ? t('Espaço apagado') : Download::text($r['workspace'])), t(ACTION_NAMES[$r['action']] ?? $r['action']),
+                    $r['hidden'] ? t('dado financeiro') : ($r['details'] === null ? t('apagado com o espaço') : Download::text($r['details'])), $r['ip'], $r['hash']];
+                $before = $r['seq'];
+            }
+            if (count($out) > $max + 1) {
+                Session::flash('erro', t('São mais de {n} registros. Escolha um período menor.', ['n' => Lang::number($max)]));
+                App::redirect('organizacao.auditoria', ['o' => $id] + array_filter(self::filters()));
+                return;
+            }
+        } while (count($rows) === 2000);
+        Download::send(t('auditoria') . "-$id-" . date('Y-m-d') . '.csv', 'text/csv; charset=utf-8', Download::csv($out));
+    }
+
+    public function stamps(): void
+    {
+        [$id, $o] = self::auditOf();
+        $rows = Stamp::page($id, Request::int('antes') ?: PHP_INT_MAX, 31);
+        View::show('carimbos', t('Carimbos de tempo'), ['id' => $id, 'o' => $o, 'rows' => array_slice($rows, 0, 30), 'more' => count($rows) > 30 ? $rows[29]['seq'] : null, 'stamping' => Stamp::enabled()]);
+    }
+
+    /** O carimbo como o serviço o devolveu, para guardar ou conferir em outro programa. */
+    public function stampFile(): void
+    {
+        [$id] = self::auditOf();
+        $seq = Request::int('n');
+        Download::send("carimbo-$id-$seq.tst", 'application/timestamp-reply', Stamp::token($id, $seq) ?? throw HttpError::notFound());
     }
 
     public function checkSeal(): void

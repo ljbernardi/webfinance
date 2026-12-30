@@ -131,6 +131,8 @@ Each record carries a code calculated from its content, the code of the previous
 
 - **What the chain doesn't prevent:** someone with access to both the database and the server's files can rebuild the whole chain. To notice that, keep the seal outside the server.
 - **Seal:** it is the code of the last record. Copy it from the audit page or get it by email every week (only the organization's administrators receive it, and you can turn it off on its page). To check one, paste it under "Check a seal". If anything before it changed, it doesn't match.
+- **Timestamp:** once a day, the system sends DigiCert, an external service, a summary of the seal of each audit log that changed, and gets it back signed with the date. No name, amount or description is sent. So whoever rebuilds the chain can't get a timestamp with an old date. The page shows the newest and the oldest, and in "See the timestamps" you check and download each one. Whoever controls the server can delete the timestamps, so download some and keep them elsewhere. The system administrator turns this on and off in Administration > Audit log timestamp.
+- **Filters and CSV:** filter by person, space and period, and download the result as CSV. The file has each record's code and follows the same rule as the screen: people who don't see the financial data don't get it in the file either.
 - **Older records:** those that already existed when version 0.12.0 was installed joined the chain as they were. The page shows how many there are and since when the guarantee applies.
 
 ### Import a spreadsheet
