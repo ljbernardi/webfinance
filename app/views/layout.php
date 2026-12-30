@@ -5,6 +5,15 @@ use Gf\{App, Lang, Request, Session};
 [$theme, $mode] = Gf\Theme::current($user);
 $place = $user ? Gf\View::$place : null;
 $route = Request::query('r') ?: 'inicio';
+// A organização em que a pessoa está. O nome só aparece para quem participa de mais de uma.
+$orgs = $user ? Gf\Orgs::mine() : [];
+$many = count($orgs) > 1;
+$orgId = $place ? $place[0]['org_id'] : ($many ? Request::int('o') : $orgs[0]['id'] ?? 0);
+$here = array_find($orgs, static fn (array $o): bool => $o['id'] === $orgId);
+$menu = [...($many ? [['Organizações', 'inicio', [], $route === 'inicio' && !$here]] : []), ...($here || !$many ? [['Espaços', 'inicio', $many ? ['o' => $orgId] : [], $route === 'inicio']] : []),
+    ...($here && $here['admin'] && !$here['suspended_at'] ? [['Organização', 'organizacao', ['o' => $orgId], str_starts_with($route, 'organizacao')]] : []),
+    ['Idioma, moeda e aparência', 'aparencia', [], $route === 'aparencia'], ['Segurança', 'seguranca', [], $route === 'seguranca'],
+    ...($user['admin'] ?? 0 ? [['Administração', 'administracao', [], $route === 'administracao']] : []), ['Manual', 'manual', [], $route === 'manual'], ['Sobre', 'sobre', [], $route === 'sobre']];
 // Textos usados pelo app.js.
 $texts = array_map(t(...), ['ended' => 'Sessão encerrada', 'ending' => 'Sessão acabando', 'over' => 'Sua sessão terminou. O que está nesta tela não será salvo. Copie o que precisar antes de entrar de novo.',
     'endsAt' => 'Sua sessão termina às {hora}. Renove para continuar sem entrar de novo.', 'failed' => 'Não foi possível renovar agora. Confira a internet e tente de novo.',
@@ -32,7 +41,7 @@ $texts = array_map(t(...), ['ended' => 'Sessão encerrada', 'ending' => 'Sessão
 <?php if ($user): ?>
 <header class="side">
   <a class="brand" href="index.php"><?= h('Financeiro') ?></a>
-  <?php if ($place): ?><p class="space"><?= e($place[0]['name']) ?></p><?php endif ?>
+  <?php if ($place): ?><p class="space"><?php if ($many): ?><small><?= e($place[0]['org_name']) ?></small> <?php endif ?><?= e($place[0]['name']) ?></p><?php endif ?>
   <input type="checkbox" id="menu" class="sr"><label for="menu" class="menu"><?= h('Menu') ?></label>
   <div class="navs">
   <?php if ($place): ?>
@@ -41,7 +50,7 @@ $texts = array_map(t(...), ['ended' => 'Sessão encerrada', 'ending' => 'Sessão
   </nav>
   <?php endif ?>
   <nav class="me" aria-label="<?= h('Sua conta') ?>"><p><?= e($user['name']) ?></p><ul>
-    <?php foreach (['inicio' => 'Espaços', 'aparencia' => 'Idioma, moeda e aparência', 'seguranca' => 'Segurança'] + ($user['admin'] ? ['administracao' => 'Administração'] : []) + ['manual' => 'Manual', 'sobre' => 'Sobre'] as $r => $n): ?><li><a href="<?= u($r) ?>"<?= $r === $route ? ' aria-current="page"' : '' ?>><?= h($n) ?></a></li><?php endforeach ?>
+    <?php foreach ($menu as [$n, $r, $q, $on]): ?><li><a href="<?= u($r, $q) ?>"<?= $on ? ' aria-current="page"' : '' ?>><?= h($n) ?></a></li><?php endforeach ?>
     <li><form method="post" action="<?= u('sair') ?>"><?= csrf() ?><button><?= h('Sair') ?></button></form></li></ul>
   </nav>
   </div>

@@ -3,14 +3,16 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Audit, Auth, AutoBackup, Backup, Confirm, Db, Download, HttpError, RateLimit, Request, Session, UserError, View, Workspaces};
+use Gf\{App, Audit, Auth, AutoBackup, Backup, Confirm, Download, HttpError, Orgs, RateLimit, Request, Session, UserError, View, Workspaces};
 
 final class BackupController
 {
+    use Acts;
+
     public function show(): void
     {
         $w = Workspaces::access(Request::int('e'), 'admin');
-        View::show('backup', t('Backup'), ['w' => $w, 'last' => Backup::last($w['id']), 'stored' => AutoBackup::list($w['id']), 'admin' => (bool) Auth::user()['admin']]);
+        View::show('backup', t('Backup'), ['w' => $w, 'last' => Backup::last($w['id']), 'stored' => AutoBackup::list($w['id'])]);
     }
 
     /** Senha nova para um backup, digitada duas vezes. Vazia, se a pessoa não quer uma. */
@@ -79,43 +81,58 @@ final class BackupController
         Download::send('backup-' . $w['id'] . '-' . date('Y-m-d-Hi') . '.gfbackup', 'application/octet-stream', $file);
     }
 
+    /** Um dos que a pessoa pode restaurar. Backup de espaço apagado vem sem o número do espaço. @return array<string,mixed>|null */
+    private static function chosen(array $list): ?array
+    {
+        $id = Request::int('id');
+        return $id ? array_find($list, static fn (array $b): bool => $b['id'] === $id && (int) $b['workspace_id'] === Request::int('e')) ?? throw HttpError::notFound() : null;
+    }
+
+    /** Organizações que podem receber um espaço restaurado de um arquivo. @return list<array<string,mixed>> */
+    private static function targets(): array
+    {
+        return array_values(array_filter(Orgs::mine(), static fn (array $o): bool => $o['admin'] && $o['suspended_at'] === null));
+    }
+
     /** Lista dos guardados no servidor ou, já com um escolhido, a confirmação. */
     public function choose(): void
     {
         $list = AutoBackup::forAdmin(Auth::user());
-        $id = Request::int('id');
-        // Backup de espaço apagado vem sem o número do espaço.
-        $chosen = $id ? array_find($list, static fn (array $b): bool => $b['id'] === $id && (int) $b['workspace_id'] === Request::int('e')) ?? throw HttpError::notFound() : null;
-        View::show('restaurar', t('Restaurar um backup'), ['list' => $list, 'chosen' => $chosen, 'file' => Request::query('arquivo') === '1',
-            'returns' => $chosen && !$chosen['workspace_id'] && AutoBackup::deletedMembers($id)]);
-    }
-
-    /** Um backup do servidor, quando vem o número dele, ou um arquivo enviado. */
-    public function restore(): void
-    {
-        $id = Request::int('id');
-        $e = Request::int('e');
-        if ($id && !$e && !Auth::user()['admin']) {
+        $orgs = self::targets();
+        if (!$orgs && !Auth::user()['admin']) {
             throw HttpError::notFound();
         }
-        $w = $id && $e ? Workspaces::access($e, 'admin') : null;
+        $chosen = self::chosen($list);
+        View::show('restaurar', t('Restaurar um backup'), ['list' => $list, 'chosen' => $chosen, 'file' => Request::query('arquivo') === '1' && $orgs, 'orgs' => $orgs, 'system' => (bool) Auth::user()['admin'],
+            'returns' => $chosen && !$chosen['workspace_id'] && AutoBackup::deletedMembers($chosen['id'])]);
+    }
+
+    /** Um backup do servidor, quando vem o número dele, ou um arquivo enviado. O espaço novo fica na mesma organização. */
+    public function restore(): void
+    {
+        $user = Auth::user();
+        $b = self::chosen(AutoBackup::forAdmin($user));
+        $org = $b ? $b['org_id'] : Orgs::access(Request::int('o') ?: (self::targets()[0]['id'] ?? 0))['id'];
         try {
             Auth::confirm(t('restaurar backup'));
-            RateLimit::hit('restaurar:' . Session::userId(), 10, 3600);
-            if (function_exists('set_time_limit')) {
-                @set_time_limit(180);
-            }
-            $new = Backup::restore($w ? AutoBackup::read($w['id'], $id) : ($id ? AutoBackup::readDeleted($id) : $this->upload()), Request::raw('secret'), Auth::user(), $id && !$w ? AutoBackup::deletedMembers($id) : []);
+            RateLimit::hit('restaurar:' . $user['id'], 10, 3600);
+            self::moreTime();
+            $raw = match (true) {
+                $b === null => $this->upload(),
+                $b['workspace_id'] === null => AutoBackup::readDeleted($b['id']),
+                default => AutoBackup::read($b['workspace_id'], $b['id']),
+            };
+            $new = Backup::restore($raw, Request::raw('secret'), $user, $org, $b && $b['workspace_id'] === null ? AutoBackup::deletedMembers($b['id']) : [], $b !== null);
             Session::flash('ok', t('Backup restaurado e conferido em um espaço novo.'));
-            if (!Db::value('SELECT 1 FROM gf_members WHERE workspace_id = ? AND user_id = ?', [$new, Session::userId()])) {
-                Session::flash('ok', t('Ele voltou para as pessoas que participavam. Como você não era uma delas, ele não aparece nos seus espaços.'));
+            if (!Workspaces::visible($new)) {
+                Session::flash('ok', t('Ele voltou para a organização {nome}. Como você não participa dele, ele não aparece nos seus espaços.', ['nome' => $b['org']]));
                 App::redirect('restaurar');
                 return;
             }
             App::redirect('mes', ['e' => $new]);
         } catch (UserError $x) {
             Session::flash('erro', $x->getMessage());
-            App::redirect('restaurar', $id ? ['e' => $e, 'id' => $id] : ['arquivo' => 1]);
+            App::redirect('restaurar', $b ? ['e' => (int) $b['workspace_id'], 'id' => $b['id']] : ['arquivo' => 1]);
         }
     }
 

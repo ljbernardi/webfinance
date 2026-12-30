@@ -16,6 +16,7 @@ a:hover{text-decoration-color:currentColor}
 .side :focus-visible{outline-color:currentColor;outline-offset:-2px}
 .brand{padding:0 1.25rem;font-size:.875rem;font-stretch:112%;align-self:start}
 .space{margin:1.25rem 1.25rem .9rem;font-size:1.375rem;line-height:1.15;font-weight:650;font-stretch:88%;overflow-wrap:anywhere}
+.space small{display:block;font-size:.875rem;font-weight:500;font-stretch:100%;margin-bottom:.2rem}
 .menu{display:none}
 .navs{display:flex;flex-direction:column;flex:1}
 .side ul{list-style:none;margin:0 0 .9rem;padding:0}
@@ -91,6 +92,7 @@ td form{margin:0}
 .entries:not(.first) td:nth-child(2),.entries.first td:first-child{white-space:normal;min-width:11rem;width:32%}
 .acts{white-space:nowrap;text-align:right}
 .acts form{display:inline;margin-left:.9rem}
+.acts a+a{margin-left:.9rem}
 .hint+.scroll,.figures+.scroll,.hint+.form,.form+.form{margin-top:1.25rem}
 .tag{font-size:.8125rem;color:var(--soft);white-space:nowrap}
 .tag::before{content:"· "}

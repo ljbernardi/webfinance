@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Audit, Auth, Config, Db, Log, Migrator, Request, UserError, View, Workspaces};
+use Gf\{App, Audit, Auth, Config, Db, Log, Migrator, Orgs, Request, UserError, View, Workspaces};
 
 /** Só existe enquanto não houver app/config/config.php. */
 final class InstallController
@@ -115,6 +115,8 @@ final class InstallController
         }
         Db::use($pdo);
         $this->checkDatabase();
+        $config = ['base_url' => $this->baseUrl(), 'app_key' => base64_encode(random_bytes(32)), 'db' => $db, 'smtp' => $smtp];
+        Config::use($config);
         try {
             Migrator::migrate();
             Db::tx(static function () use ($name, $email, $space, $kind): void {
@@ -122,9 +124,11 @@ final class InstallController
                 Db::run('UPDATE gf_users SET admin = 1 WHERE id = ?', [$id]);
                 $user = Auth::find($id);
                 Audit::log('sistema.instalado', $user);
-                Workspaces::create($space, $kind, $user);
+                $org = Orgs::create(t('Principal'), $user);
+                Orgs::join($org, $id, true);
+                Workspaces::create($org, $space, $kind, $user);
             });
-            Config::write(['base_url' => $this->baseUrl(), 'app_key' => base64_encode(random_bytes(32)), 'db' => $db, 'smtp' => $smtp]);
+            Config::write($config);
         } catch (\Throwable $e) {
             // O banco estava sem tabelas gf_, então tudo o que existe agora foi criado aqui.
             Db::run('SET FOREIGN_KEY_CHECKS = 0');

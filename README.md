@@ -14,13 +14,14 @@ Controle de finanças de casa ou de um pequeno negócio, para duas ou mais pesso
 - Importação de planilha mensal do Excel, com prévia e opção de desfazer.
 - Backup automático por espaço (diário, semanal ou mensal), backup manual com senha e restauração.
 - Painel de administração com a duração da sessão dos usuários, até 42 dias.
+- Organizações, cada uma com seus espaços, pessoas e auditoria.
 - Espaços separados, com papéis de administrador, editor e leitor.
 - Funciona no celular e pode ser instalado na tela inicial (Android e iPhone).
 - Português, inglês e espanhol, e oito temas de cor em claro ou escuro, escolhidos por cada pessoa.
 
 ## Segurança
 
-Login em duas etapas obrigatório, sessões guardadas no servidor, limite de tentativas, política de conteúdo restrita (CSP) e registro de alterações. Nenhum dado financeiro fica guardado no aparelho.
+Login em duas etapas obrigatório, sessões guardadas no servidor, limite de tentativas, política de conteúdo restrita (CSP) e auditoria encadeada, que mostra se algum registro foi alterado ou apagado. Nenhum dado financeiro fica guardado no aparelho.
 
 ## Instalar
 

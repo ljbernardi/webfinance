@@ -24,6 +24,12 @@ final class Config
         return self::$data[$key] ?? $default;
     }
 
+    /** Vale só neste pedido, para o instalador usar a chave antes de gravar o arquivo. @param array<string,mixed> $data */
+    public static function use(array $data): void
+    {
+        self::$data = $data;
+    }
+
     /** @param array<string,mixed> $data */
     public static function write(array $data): void
     {

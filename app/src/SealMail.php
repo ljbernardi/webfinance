@@ -1,0 +1,38 @@
+<?php
+declare(strict_types=1);
+
+namespace Gf;
+
+/** Manda toda semana o selo da auditoria a quem administra cada organização, para haver uma cópia fora do servidor. */
+final class SealMail
+{
+    private const string DUE = 'o.seal_mail = 1 AND o.suspended_at IS NULL AND o.deleted_at IS NULL AND (o.seal_at IS NULL OR o.seal_at < UTC_TIMESTAMP() - INTERVAL 7 DAY)';
+
+    public static function due(): ?int
+    {
+        return Mailer::enabled() ? Db::value('SELECT o.id FROM gf_orgs o WHERE ' . self::DUE . ' ORDER BY o.id LIMIT 1') : null;
+    }
+
+    public static function run(int $max): void
+    {
+        $lang = Lang::now();
+        for ($n = 0; $n < $max && ($id = self::due()) !== null; $n++) {
+            // Dois pedidos ao mesmo tempo não mandam em dobro.
+            if (Db::run('UPDATE gf_orgs o SET o.seal_at = UTC_TIMESTAMP() WHERE o.id = ? AND ' . self::DUE, [$id])->rowCount() !== 1) {
+                continue;
+            }
+            $v = Audit::verify($id);
+            $name = Db::value('SELECT name FROM gf_orgs WHERE id = ?', [$id]);
+            foreach (Db::all('SELECT u.email, u.lang FROM gf_users u JOIN gf_org_members g ON g.user_id = u.id WHERE g.org_id = ? AND g.admin = 1', [$id]) as $u) {
+                Lang::use($u['lang']);
+                $text = $v['ok']
+                    ? [t('Este é o selo da auditoria de "{nome}", com {n} registros. Guarde esta mensagem.', ['nome' => $name, 'n' => Lang::number($v['seq'])]), Audit::seal($id, $v),
+                        t('Para conferir no futuro, abra Organização > Auditoria e cole o código em "Conferir um selo". Se algum registro até aqui for alterado ou apagado, ele deixa de bater.')]
+                    : [t('A verificação da auditoria de "{nome}" encontrou um problema no registro nº {n}: {motivo}', ['nome' => $name, 'n' => $v['broken'] ?? '?', 'motivo' => t($v['reason'])]),
+                        t('Abra Organização > Auditoria para ver os detalhes e compare com os selos que você já recebeu.')];
+                Mailer::send($u['email'], $v['ok'] ? t('Selo da auditoria') : t('Problema na auditoria'), implode("\n\n", [...$text, t('Para não receber mais, desligue o envio na página da organização.')]));
+            }
+        }
+        Lang::use($lang);
+    }
+}

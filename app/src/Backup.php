@@ -108,7 +108,8 @@ final class Backup
         foreach (array_reverse($own) as $t) {
             Db::run("DELETE FROM $t WHERE workspace_id = ?", [$w['id']]);
         }
-        Db::run('DELETE FROM gf_audit WHERE workspace_id = ?', [$w['id']]);
+        // O registro de alterações é encadeado, então fica, sem os detalhes financeiros.
+        Audit::erase($w['id']);
         Db::run('DELETE FROM gf_workspaces WHERE id = ?', [$w['id']]);
         return self::lock($raw, $w);
     }
@@ -170,13 +171,12 @@ final class Backup
         }
     }
 
-    /** Nome original com "_restaurado", no idioma de quem restaura, e um número se essa pessoa já vê um igual. */
-    private static function restoredName(string $name, array $user): string
+    /** Nome original com "_restaurado", no idioma de quem restaura, e um número se a organização já tem um igual. */
+    private static function restoredName(string $name, int $orgId): string
     {
         // Restaurar o backup de um espaço já restaurado não repete o sufixo.
         $name = preg_replace('/(_(restaurado|restored)(_\d+)?| \((restaurado|restored)\))+$/u', '', $name) ?: $name;
-        $used = array_map(mb_strtolower(...), array_column(Db::all('SELECT w.name FROM gf_workspaces w WHERE ? = 1 OR EXISTS
-            (SELECT 1 FROM gf_members m WHERE m.workspace_id = w.id AND m.user_id = ?)', [(int) $user['admin'], $user['id']]), 'name'));
+        $used = array_map(mb_strtolower(...), array_column(Db::all('SELECT name FROM gf_workspaces WHERE org_id = ?', [$orgId]), 'name'));
         for ($i = 1; ; $i++) {
             $end = t('_restaurado') . ($i > 1 ? "_$i" : '');
             $new = mb_substr($name, 0, 80 - mb_strlen($end)) . $end;
@@ -187,77 +187,105 @@ final class Backup
     }
 
     /**
-     * Cria um espaço novo a partir do arquivo. Sem $members, ele é de quem restaura.
+     * Cria um espaço novo na organização a partir do arquivo. Quem administra a organização já entra nele.
      *
-     * @param array<int,string> $members pessoa => papel
+     * @param array<int,string> $members pessoa => papel, só de quem está na organização
+     * @param bool $ours o arquivo saiu do próprio servidor, e não de um envio
      * @return int id do espaço
      */
-    public static function restore(string $raw, #[\SensitiveParameter] string $secret, array $user, array $members = []): int
+    public static function restore(string $raw, #[\SensitiveParameter] string $secret, array $user, int $orgId, array $members = [], bool $ours = false): int
     {
         $d = self::open($raw, $secret);
-        $bad = new UserError('O backup tem dados inválidos, então nada foi restaurado.');
+        return self::guard(static fn (): int => Db::tx(static fn (): int => self::fill($d, $user, $orgId, $members, $ours)));
+    }
+
+    /**
+     * Devolve um espaço ao lugar dele, com o mesmo número e nome, na volta de uma organização excluída. Só para backup
+     * aberto. Chame dentro de guard() e de Db::tx.
+     *
+     * @param array<int,string> $members pessoa => papel
+     */
+    public static function putBack(string $raw, array $user, int $orgId, array $members, int $id): void
+    {
+        self::fill(self::open($raw, ''), $user, $orgId, $members, true, $id);
+    }
+
+    private static function invalid(): UserError
+    {
+        return new UserError('O backup tem dados inválidos, então nada foi restaurado.');
+    }
+
+    /** @param array<int,string> $members */
+    private static function fill(array $d, array $user, int $orgId, array $members, bool $ours, ?int $id = null): int
+    {
+        $bad = self::invalid();
+        $name = trim((string) preg_replace('/[\p{Cc}\x{202A}-\x{202E}\x{2066}-\x{2069}]+/u', ' ', $d['name']));
+        $name = $name === '' ? t('Espaço') : $name;
+        Db::run('INSERT INTO gf_workspaces (id, org_id, name, kind, created_at) VALUES (?, ?, ?, ?, UTC_TIMESTAMP())', [$id, $orgId, $id === null ? self::restoredName($name, $orgId) : $name, $d['kind']]);
+        $ws = $id ?? Db::id();
+        foreach ($members as $person => $role) {
+            Db::run('INSERT INTO gf_members VALUES (?, ?, ?, UTC_TIMESTAMP())', [$ws, $person, $role]);
+        }
+        $map = ['people' => []];
+        foreach ($d['people'] as $old => $email) {
+            // Em arquivo enviado, só reconhece quem já está na organização, para não revelar outros usuários.
+            $map['people'][$old] = is_string($email) ? Db::value('SELECT u.id FROM gf_users u WHERE u.email = ? AND (? = 1 OR EXISTS (SELECT 1 FROM gf_org_members g WHERE g.user_id = u.id AND g.org_id = ?))', [$email, (int) $ours, $orgId]) : null;
+        }
+        foreach (self::TABLES as $t => [$cols, $refs]) {
+            $own = $t !== 'gf_investment_values';
+            $all = [...$cols, ...array_keys($refs), ...($own ? ['workspace_id', 'updated_by'] : [])];
+            $sql = "INSERT INTO $t (" . implode(', ', $all) . ($own ? ', updated_at' : '') . ($t === 'gf_entries' ? ', created_at' : '') . ') VALUES (' . implode(', ', array_fill(0, count($all), '?')) . ($own ? ', UTC_TIMESTAMP()' : '') . ($t === 'gf_entries' ? ', UTC_TIMESTAMP()' : '') . ')';
+            $st = Db::pdo()->prepare($sql);
+            foreach ($d['tables'][$t] as $row) {
+                $v = [];
+                foreach ($cols as $c) {
+                    $row = is_array($row) ? $row + self::ABSENT : throw $bad;
+                    $x = array_key_exists($c, $row) ? $row[$c] : throw $bad;
+                    if ($c === 'currency' && (!is_string($x) || !Currency::exists($x) || ($t === 'gf_accounts' && Currency::isCrypto($x) !== ($row['kind'] === 'cripto')))) {
+                        throw $bad;
+                    }
+                    $date = in_array($c, ['date', 'opening_date', 'invoice_month', 'generated_until', 'recurring_month'], true);
+                    if (!($x === null || is_int($x) || is_string($x)) || ($date && $x !== null && !preg_match('/^20\d\d-\d\d-\d\d$/D', (string) $x)) || (in_array($c, ['invoice_month', 'recurring_month'], true) && $x !== null && !str_ends_with((string) $x, '-01'))) {
+                        throw $bad;
+                    }
+                    $v[] = $x;
+                }
+                foreach ($refs as $c => $to) {
+                    $old = $row[$c] ?? null;
+                    if ($old !== null && (!is_int($old) || !array_key_exists($old, $map[$to]))) {
+                        throw $bad;
+                    }
+                    $v[] = $old === null ? null : $map[$to][$old];
+                }
+                $st->execute($own ? [...$v, $ws, $user['id']] : $v);
+                if ($own) {
+                    if (!is_int($row['id'] ?? null) || isset($map[$t][$row['id']])) {
+                        throw $bad;
+                    }
+                    $map[$t][$row['id']] = Db::id();
+                }
+            }
+            $map[$t] ??= [];
+            if ($t === 'gf_categories') {
+                self::markStandard($ws);
+            }
+        }
+        if (self::sums($ws) != $d['sums'] || !Ledger::currenciesMatch($ws)) {
+            throw $bad;
+        }
+        Audit::log('backup.restaurado', $user, $ws, t('{n} lançamentos', ['n' => count($d['tables']['gf_entries'])]));
+        return $ws;
+    }
+
+    /** Troca a recusa do banco por um aviso de backup inválido. */
+    public static function guard(callable $fn): mixed
+    {
         try {
-            return Db::tx(static function () use ($d, $user, $bad, $members): int {
-                $name = trim((string) preg_replace('/[\p{Cc}\x{202A}-\x{202E}\x{2066}-\x{2069}]+/u', ' ', $d['name']));
-                Db::run('INSERT INTO gf_workspaces (name, kind, created_at) VALUES (?, ?, UTC_TIMESTAMP())', [self::restoredName($name === '' ? t('Espaço') : $name, $user), $d['kind']]);
-                $ws = Db::id();
-                foreach ($members ?: [$user['id'] => 'admin'] as $id => $role) {
-                    Db::run('INSERT INTO gf_members VALUES (?, ?, ?, UTC_TIMESTAMP())', [$ws, $id, $role]);
-                }
-                $map = ['people' => []];
-                foreach ($d['people'] as $old => $email) {
-                    // Só reconhece quem já divide algum espaço com quem restaura, para não revelar outros usuários. O administrador do sistema já vê todos.
-                    $map['people'][$old] = is_string($email) ? Db::value('SELECT u.id FROM gf_users u WHERE u.email = ? AND (u.id = ? OR ? = 1 OR EXISTS (SELECT 1 FROM gf_members a JOIN gf_members b ON b.workspace_id = a.workspace_id WHERE a.user_id = u.id AND b.user_id = ?))', [$email, $user['id'], (int) $user['admin'], $user['id']]) : null;
-                }
-                foreach (self::TABLES as $t => [$cols, $refs]) {
-                    $own = $t !== 'gf_investment_values';
-                    $all = [...$cols, ...array_keys($refs), ...($own ? ['workspace_id', 'updated_by'] : [])];
-                    $sql = "INSERT INTO $t (" . implode(', ', $all) . ($own ? ', updated_at' : '') . ($t === 'gf_entries' ? ', created_at' : '') . ') VALUES (' . implode(', ', array_fill(0, count($all), '?')) . ($own ? ', UTC_TIMESTAMP()' : '') . ($t === 'gf_entries' ? ', UTC_TIMESTAMP()' : '') . ')';
-                    $st = Db::pdo()->prepare($sql);
-                    foreach ($d['tables'][$t] as $row) {
-                        $v = [];
-                        foreach ($cols as $c) {
-                            $row = is_array($row) ? $row + self::ABSENT : throw $bad;
-                            $x = array_key_exists($c, $row) ? $row[$c] : throw $bad;
-                            if ($c === 'currency' && (!is_string($x) || !Currency::exists($x) || ($t === 'gf_accounts' && Currency::isCrypto($x) !== ($row['kind'] === 'cripto')))) {
-                                throw $bad;
-                            }
-                            $date = in_array($c, ['date', 'opening_date', 'invoice_month', 'generated_until', 'recurring_month'], true);
-                            if (!($x === null || is_int($x) || is_string($x)) || ($date && $x !== null && !preg_match('/^20\d\d-\d\d-\d\d$/D', (string) $x)) || (in_array($c, ['invoice_month', 'recurring_month'], true) && $x !== null && !str_ends_with((string) $x, '-01'))) {
-                                throw $bad;
-                            }
-                            $v[] = $x;
-                        }
-                        foreach ($refs as $c => $to) {
-                            $old = $row[$c] ?? null;
-                            if ($old !== null && (!is_int($old) || !array_key_exists($old, $map[$to]))) {
-                                throw $bad;
-                            }
-                            $v[] = $old === null ? null : $map[$to][$old];
-                        }
-                        $st->execute($own ? [...$v, $ws, $user['id']] : $v);
-                        if ($own) {
-                            if (!is_int($row['id'] ?? null) || isset($map[$t][$row['id']])) {
-                                throw $bad;
-                            }
-                            $map[$t][$row['id']] = Db::id();
-                        }
-                    }
-                    $map[$t] ??= [];
-                    if ($t === 'gf_categories') {
-                        self::markStandard($ws);
-                    }
-                }
-                if (self::sums($ws) != $d['sums'] || !Ledger::currenciesMatch($ws)) {
-                    throw $bad;
-                }
-                Audit::log('backup.restaurado', $user, $ws, t('{n} lançamentos', ['n' => count($d['tables']['gf_entries'])]));
-                return $ws;
-            });
+            return $fn();
         } catch (\PDOException $e) {
             // Deadlock e queda de conexão são problemas do servidor; o resto é o banco recusando os dados.
             if (in_array(substr((string) $e->getCode(), 0, 2), ['22', '23', '42'], true) || in_array($e->errorInfo[1] ?? 0, [4025, 1265, 1366, 1406, 1264, 1292, 1048], true)) {
-                throw $bad;
+                throw self::invalid();
             }
             throw $e;
         }

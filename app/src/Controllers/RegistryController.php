@@ -258,7 +258,7 @@ final class RegistryController
         $this->page('fixa', 'fixas', t('Contas fixas'), [
             'list' => $list, 'names' => $names, 'currencies' => $currencies,
             'accounts' => $used === 'receita' ? Ledger::accountsIn($w['id']) : Ledger::items('conta', $w['id'], false), 'cards' => Ledger::items('cartao', $w['id'], false), 'categories' => Ledger::items('categoria', $w['id'], false),
-            'people' => Db::all('SELECT u.id, u.name FROM gf_members m JOIN gf_users u ON u.id = m.user_id WHERE m.workspace_id = ? ORDER BY u.name', [$w['id']]),
+            'people' => Workspaces::people($w['id']),
             'type' => $type,
         ]);
     }

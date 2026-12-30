@@ -14,9 +14,18 @@ El manual también está dentro del sistema, en "Manual", en el menú de tu cuen
 
 ## 1. Uso diario
 
+### Organizaciones
+
+La organización está por encima de los espacios y funciona como un sistema aparte, con sus personas, espacios, copias y auditoría. Solo el administrador del sistema crea organizaciones, en Administración, y define quién administra cada una. Quien actualizó desde una versión anterior encuentra todo en la organización "Principal", que se puede renombrar.
+
+- **Administrador de la organización:** entra en todos los espacios, crea, cambia y borra espacios, y se ocupa de las personas y las copias. Puede haber más de uno, y tiene que haber al menos uno. No puede eliminar la organización.
+- **Miembro:** solo entra en los espacios a los que le dieron acceso.
+
+La misma persona puede estar en varias organizaciones con un solo usuario. En ese caso, elige la organización y después el espacio. La página de la organización está en el menú de la cuenta. Invitar a otras personas es opcional.
+
 ### Espacios
 
-Cada espacio tiene sus cuentas, tarjetas y personas. Usa uno para el hogar y otro para el negocio, por ejemplo.
+Cada espacio tiene sus cuentas, tarjetas y personas. Usa uno para el hogar y otro para el negocio, por ejemplo. Solo quien administra la organización crea espacios, en Espacios > "Crear espacio".
 
 ### Primeros pasos
 
@@ -102,15 +111,27 @@ En Billeteras > Ver ventas por mes, el sistema suma en reales lo que salió por 
 
 ### Personas
 
-El lector solo consulta. El editor también agrega y cambia movimientos. El administrador también invita personas, importa planillas y hace copias de seguridad. Invitar o ascender a un administrador pide tu contraseña. Para salir de un espacio, abre Personas y pulsa "Salir del espacio". Todo espacio necesita al menos un administrador.
+El lector solo consulta. El editor también agrega y cambia movimientos. El administrador del espacio también invita personas, importa planillas y hace copias de seguridad. Invitar o ascender a un administrador pide tu contraseña. Para salir de un espacio, abre Personas y pulsa "Salir del espacio".
+
+Quien administra la organización entra en todos sus espacios, y su rol solo cambia en la página de la organización. Para las demás personas, en Personas, elige a alguien de la organización en "Dar acceso" o invita por correo.
 
 ### Invitaciones
 
-El enlace va solo al correo invitado y vale 7 días, mientras quien invitó administre el espacio. Quien ya tiene cuenta también encuentra la invitación en Espacios, sin necesitar el enlace. Si el correo no sale, el administrador del sistema genera el enlace en Administración > Invitaciones sin correo.
+El enlace va solo al correo invitado y vale 7 días, mientras quien invitó administre el espacio o la organización. Quien ya tiene cuenta también encuentra la invitación en Espacios, sin necesitar el enlace. La invitación a un espacio también pone a la persona en su organización. Si el correo no sale, el administrador del sistema genera el enlace en Administración > Invitaciones sin correo.
 
 ### Historial de cambios
 
-En Personas > Historial de cambios, quien administra el espacio ve qué hizo cada persona y cuándo. Los detalles quedan en el idioma de quien hizo la acción.
+En Personas > Historial de cambios, quien administra el espacio ve qué hizo cada persona en él y cuándo. Los detalles quedan en el idioma de quien hizo la acción.
+
+### Auditoría de la organización
+
+En la página de la organización, pulsa "Auditoría". Reúne los registros de todos los espacios, de las personas y de las copias. Quien administra la organización ve todo. El administrador del sistema ve la auditoría de todas las organizaciones, pero en lugar de importes y descripciones de movimientos aparece "dato financiero". Los accesos, las contraseñas y los ajustes generales están en la auditoría del sistema, en Administración.
+
+Cada registro lleva un código calculado con su contenido, el código del registro anterior y una clave que solo existe en `app/config/config.php`. La página rehace las cuentas cada vez que se abre. Si alguien cambia, borra, agrega o reordena un registro en la base, muestra en qué punto ocurrió. El sistema guarda una copia del último código en `app/storage/auditoria`, para notar también si se borran los registros más nuevos.
+
+- **Lo que la cadena no impide:** quien tiene acceso a la base y también a los archivos del servidor puede rehacer la cadena entera. Para notarlo, guarda el sello fuera del servidor.
+- **Sello:** es el código del último registro. Cópialo en la página de auditoría o recíbelo por correo todas las semanas (solo lo recibe quien administra la organización, y se puede desactivar en su página). Para comprobarlo, pega el sello en "Comprobar un sello". Si algo anterior a él cambió, no coincide.
+- **Registros antiguos:** los que ya existían al instalar la versión 0.12.0 entraron en la cadena como estaban. La página muestra cuántos son y desde cuándo vale la garantía.
 
 ### Importar planilla
 
@@ -118,7 +139,18 @@ En el espacio, abre Personas > Importar planilla (solo administradores). El arch
 
 ### Borrar un espacio
 
-Solo el administrador del sistema puede borrarlo, en Administración > Espacios del sistema. La pantalla muestra quién pierde el acceso y pide tu contraseña y la frase "confirmo que quiero borrar el espacio" seguida del nombre. Los movimientos, el historial de cambios y las copias automáticas de ese espacio desaparecen. Antes, el sistema guarda una última copia en `app/storage/backups` y, si falla, no se borra nada. El administrador del sistema encuentra esa copia en Espacios > "Restaurar una copia de seguridad", y se queda allí hasta que haga clic en "Eliminar". También pide la contraseña y una frase, y no se puede deshacer. Si el espacio se restaura, vuelve a las personas que participaban, con los mismos roles. Los espacios borrados antes de la versión 0.7.6 no tienen esa lista y quedan con quien los restauró.
+Quien administra la organización puede borrarlo, en la página Personas del espacio, en "Borrar este espacio". La pantalla muestra quién pierde el acceso y pide tu contraseña y la frase "confirmo que quiero borrar el espacio" seguida del nombre. Los movimientos y las copias automáticas de ese espacio desaparecen. La auditoría de la organización sigue, sin sus detalles financieros, que no vuelven ni con la restauración.
+
+Antes, el sistema guarda una última copia en `app/storage/backups` y, si falla, no se borra nada. Esa copia aparece en Espacios > "Restaurar una copia de seguridad", para quien administra la organización y para el administrador del sistema. Solo el administrador del sistema puede eliminarla, con la contraseña y una frase, y no se puede deshacer. Si el espacio se restaura, vuelve a las personas que participaban y siguen en la organización, con los mismos roles.
+
+### Suspender o eliminar una organización
+
+Solo lo hace el administrador del sistema, en la página de la organización. Las dos acciones piden la contraseña.
+
+- **Suspender:** nadie abre los espacios, las copias automáticas se detienen y las invitaciones no valen. Los datos se conservan, y "Reactivar organización" devuelve todo como estaba.
+- **Eliminar:** pide también una frase y borra todos los espacios. Antes, el sistema guarda en `app/storage/backups` una copia de toda la organización y, si falla, no se borra nada.
+
+En Administración > Organizaciones eliminadas restauras la organización, con los mismos espacios, personas y roles, o eliminas su copia para siempre. Restaurar no da acceso a quien no lo tenía. Si un espacio tiene contraseña en las copias, vuelve como espacio borrado, y quien administra la organización lo restaura con la contraseña. La auditoría de la organización eliminada sigue en Administración. La copia de la organización solo se puede restaurar en esta instalación.
 
 ### Idioma, moneda y apariencia
 
@@ -157,7 +189,7 @@ En Seguridad cambias la contraseña (al menos 12 caracteres) y generas nuevos c�
 
 ### Sesiones
 
-Hay dos tipos de sesión. El **administrador del sistema** es quien lo instaló. Los **usuarios** son todas las demás personas, incluso quien administra solo un espacio.
+Hay dos tipos de sesión. El **administrador del sistema** es quien lo instaló. Los **usuarios** son todas las demás personas, incluso quien administra una organización o un espacio.
 
 - **Usuarios:** la sesión dura el plazo definido en Administración > Sesión de los usuarios (8 horas por defecto, 42 días como máximo) y continúa después de cerrar el sistema o la app del celular. En una computadora que usan otras personas, pulsa "Cerrar sesión" al terminar.
 - **Administrador del sistema:** la sesión dura 8 horas, con o sin uso, y termina al cerrar la última pestaña. Con dos pestañas abiertas, cerrar una mantiene la otra. Ir a otro sitio en la misma pestaña también la termina, después de unos 30 segundos. En el celular, cambiar de aplicación no la cierra, pero cerrar la app en la lista de recientes sí. El iPhone también puede cerrar por su cuenta una app que quedó en segundo plano.
@@ -169,13 +201,15 @@ Hay dos tipos de sesión. El **administrador del sistema** es quien lo instaló.
 
 ### Administración del sistema
 
-La pantalla Administración solo aparece para quien instaló el sistema y vale para todos los espacios. Allí están la [duración de la sesión](#sesiones) de los usuarios, la [copia automática](#automática) y su programación, los espacios del sistema (donde se [borra un espacio](#borrar-un-espacio)), las [invitaciones](#invitaciones) sin correo y los usuarios del sistema.
+La pantalla Administración solo aparece para quien instaló el sistema. Allí están las [organizaciones](#organizaciones) y la auditoría del sistema, la [duración de la sesión](#sesiones) de los usuarios, cuántas [copias automáticas](#automática) guardar y su programación, las [invitaciones](#invitaciones) sin correo y los usuarios del sistema.
+
+Administrar el sistema no da acceso a los datos financieros. Para entrar en una organización, el administrador del sistema tiene que ser agregado a ella. Puede agregarse él mismo, con su contraseña, y eso queda en la auditoría de la organización, a la vista de quien la administra.
 
 ## 4. Copia de seguridad
 
 ### Automática
 
-El administrador del sistema abre Administración > Copia automática y elige la frecuencia de cada espacio: desactivada, todos los días, todas las semanas (por defecto) o todos los meses. El sistema guarda las 10 más recientes de cada espacio, y ese número se puede cambiar (de 1 a 60).
+Quien administra la organización elige la frecuencia de cada espacio en su página: desactivada, todos los días, todas las semanas (por defecto) o todos los meses. El sistema guarda las 10 más recientes de cada espacio, y el administrador del sistema puede cambiar ese número (de 1 a 60) en Administración > Copia automática.
 
 La copia se hace en el primer acceso después del plazo. Si nadie entra, no pasa nada. Para hacerla aunque no haya accesos, prográmala en cPanel:
 
@@ -183,7 +217,7 @@ La copia se hace en el primer acceso después del plazo. Si nadie entra, no pasa
 2. En cPanel, abre "Cron Jobs" y elige "Once Per Day".
 3. Pega el comando y guarda. Al día siguiente, el panel muestra cuándo se ejecutó.
 
-Los archivos están en `app/storage/backups`, cerrada para la web. Quien administra el espacio los descarga o restaura en Personas > Hacer copia de seguridad. Descargar pide tu contraseña de acceso. Están en el mismo hosting del sistema, así que no protegen contra la pérdida de la cuenta: descarga uno de vez en cuando y guárdalo en otro lugar.
+Los archivos están en `app/storage/backups`, cerrada para la web. Quien administra el espacio los descarga en Personas > Hacer copia de seguridad. Descargar pide tu contraseña de acceso. Están en el mismo hosting del sistema, así que no protegen contra la pérdida de la cuenta: descarga uno de vez en cuando y guárdalo en otro lugar.
 
 ### Contraseña de las automáticas (opcional)
 
@@ -195,11 +229,11 @@ En el espacio, abre Personas > Hacer copia de seguridad (solo administradores), 
 
 ### Restaurar
 
-Abre Espacios > "Restaurar una copia de seguridad". La pantalla muestra las copias guardadas en el servidor de los espacios que administras y también acepta un archivo del ordenador. Elige una, escribe tu contraseña de acceso y escribe "restaurar copia" para confirmar. Si la copia tiene contraseña, la pantalla también la pide. La copia se convierte en un espacio nuevo, con "_restaurado" al final del nombre, y nada de lo que existe cambia. Vuelve a invitar a las otras personas. El archivo también funciona en otra instalación.
+Abre Espacios > "Restaurar una copia de seguridad" (solo quien administra la organización). La pantalla muestra las copias guardadas en el servidor de los espacios de la organización y también acepta un archivo del ordenador. Elige una, escribe tu contraseña de acceso y escribe "restaurar copia" para confirmar. Si la copia tiene contraseña, la pantalla también la pide. La copia se convierte en un espacio nuevo, con "_restaurado" al final del nombre, y nada de lo que existe cambia. Vuelve a dar acceso a las otras personas. El archivo también funciona en otra instalación.
 
 ### Copiar el sistema entero
 
-Para guardar todo de una vez, con accesos e historial de cambios, copia la base en cPanel ("Copia de seguridad") junto con el archivo `app/config/config.php`.
+Para guardar todo de una vez, con accesos y auditoría, copia la base en cPanel ("Copia de seguridad") junto con el archivo `app/config/config.php`. Sin ese archivo, los accesos no vuelven y la auditoría no coincide. Si algún día restauras esa copia de la base, mira [La auditoría no coincide](#la-auditoría-no-coincide).
 
 ## 5. Instalar
 
@@ -261,7 +295,7 @@ No edites los archivos del sistema en el servidor, o Git puede rechazar la actua
 1. Haz la copia de la base de datos y de `app/config`, como arriba.
 2. En el Administrador de archivos, mueve la carpeta `financeiro` fuera de `public_html` y cámbiale el nombre a `financeiro-antigo`.
 3. Clona el repositorio en `public_html/financeiro`, la misma dirección de antes, como en [Instalar](#5-instalar). No rellenes el instalador.
-4. Copia de `financeiro-antigo` a la carpeta nueva el archivo `app/config/config.php` y, si existen, las carpetas `app/storage/backups` y `app/storage/logs`.
+4. Copia de `financeiro-antigo` a la carpeta nueva el archivo `app/config/config.php` y, si existen, las carpetas `app/storage/backups`, `app/storage/auditoria` y `app/storage/logs`.
 5. Abre el sistema y entra con el mismo usuario. Cuando todo esté bien, borra `financeiro-antigo`.
 
 ## 7. Cuando algo sale mal
@@ -281,6 +315,14 @@ Cada versión tiene su propia lista de extensiones. En cPanel, en "Select PHP Ve
 ### El instalador aparece en un sistema que ya funcionaba
 
 Falta el archivo `app/config/config.php`. Cópialo de la carpeta antigua o de tu copia, y no instales de nuevo.
+
+### La auditoría no coincide
+
+La página muestra el número del registro en el que la cadena deja de coincidir. Compáralo con los sellos guardados: uno que coincide garantiza los registros hasta su número.
+
+- **Si la base se restauró de una copia antigua:** el aviso es esperado, porque los registros hechos después de la copia desaparecieron. En el Administrador de archivos, borra la carpeta `app/storage/auditoria`. El sistema la crea de nuevo en el próximo registro.
+- **Si se cambió el archivo de configuración (config.php):** la clave es otra, y nada más coincide. Vuelve a poner el archivo original.
+- **Si no ocurrió ninguna de las dos cosas:** alguien tocó la base. Cambia su contraseña y la del hosting, y mira quién tiene acceso.
 
 ### Apareció un código de error
 

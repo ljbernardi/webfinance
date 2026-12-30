@@ -14,12 +14,13 @@
 <?php foreach ($members as $m): ?>
 <tr><td><?= e($m['name']) ?><?= $m['id'] === $me ? ' ' . h('(você)') : '' ?></td>
 <?php if ($admin): ?><td><?= e($m['email']) ?></td><?php endif ?>
-<td><?php if ($admin): ?>
+<td><?php if ($m['org_admin']): ?><?= h('Administrador') ?> <span class="tag"><?= h('da organização') ?></span>
+<?php elseif ($admin): ?>
   <form method="post" action="<?= u('espaco.papel') ?>" class="mini"><?= csrf() ?><?= hidden('id', $w['id']) ?><?= hidden('user', $m['id']) ?>
   <select name="role" aria-label="<?= h('Papel de {pessoa}', ['pessoa' => e($m['name'])]) ?>"><?php foreach (ROLE_NAMES as $k => $v): ?><option value="<?= e($k) ?>"<?= $k === $m['role'] ? ' selected' : '' ?>><?= h($v) ?></option><?php endforeach ?></select>
   <button class="btn alt"><?= h('Salvar') ?></button></form>
 <?php else: ?><?= h(ROLE_NAMES[$m['role']]) ?><?php endif ?></td>
-<td><?php if ($admin || $m['id'] === $me): ?>
+<td><?php if (!$m['org_admin'] && ($admin || $m['id'] === $me)): ?>
   <form method="post" action="<?= u('espaco.remover') ?>" data-confirm="<?= $m['id'] === $me ? h('Sair deste espaço?') : h('Remover {pessoa} deste espaço?', ['pessoa' => e($m['name'])]) ?>"><?= csrf() ?><?= hidden('id', $w['id']) ?><?= hidden('user', $m['id']) ?><button class="link danger"><?= h($m['id'] === $me ? 'Sair do espaço' : 'Remover') ?></button></form>
 <?php endif ?></td></tr>
 <?php endforeach ?>
@@ -34,6 +35,15 @@
 <td><form method="post" action="<?= u('espaco.cancelar-convite') ?>"><?= csrf() ?><?= hidden('id', $w['id']) ?><?= hidden('invite', $i['id']) ?><button class="link danger"><?= h('Cancelar') ?></button></form></td></tr>
 <?php endforeach ?>
 </tbody></table></div>
+<?php endif ?>
+<?php if ($others): ?>
+<h2><?= h('Dar acesso a quem já está na organização') ?></h2>
+<form method="post" action="<?= u('espaco.incluir') ?>" class="form inline">
+  <?= csrf() ?><?= hidden('id', $w['id']) ?>
+  <?= select('user', 'Pessoa', array_column($others, 'name', 'id')) ?>
+  <?= str_replace('s-role', 's-papel', select('role', 'Papel', array_map(t(...), ROLE_NAMES), 'editor')) ?>
+  <button class="btn"><?= h('Dar acesso') ?></button>
+</form>
 <?php endif ?>
 <h2><?= h('Convidar pessoa') ?></h2>
 <form method="post" action="<?= u('espaco.convidar') ?>" class="form inline">
@@ -56,7 +66,7 @@
 <p><?= h('Baixe uma cópia de tudo o que está neste espaço.') ?></p>
 <p><a class="btn alt" href="<?= u('backup', ['e' => $w['id']]) ?>"><?= h('Fazer backup') ?></a></p>
 <?php endif ?>
-<?php if (Gf\Auth::user()['admin']): ?>
+<?php if ($w['org_admin']): ?>
 <h2><?= h('Apagar espaço') ?></h2>
-<p><a class="btn bad" href="<?= u('administracao.espaco', ['id' => $w['id']]) ?>"><?= h('Apagar este espaço') ?></a></p>
+<p><a class="btn bad" href="<?= u('espaco.apagar', ['id' => $w['id']]) ?>"><?= h('Apagar este espaço') ?></a></p>
 <?php endif ?>

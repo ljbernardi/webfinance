@@ -14,13 +14,14 @@ Money management for a home or a small business, for two or more people at the s
 - Import from a monthly Excel spreadsheet, with preview and undo.
 - Automatic backup for each space (daily, weekly or monthly), manual backup with a password, and restore.
 - Administration panel with the length of the users' session, up to 42 days.
+- Organizations, each with its own spaces, people and audit log.
 - Separate spaces, with administrator, editor and viewer roles.
 - Works on phones and can be installed on the home screen (Android and iPhone).
 - Portuguese, English and Spanish, and eight color themes in light or dark, chosen by each person.
 
 ## Security
 
-Mandatory two-step sign-in, sessions kept on the server, attempt limits, a strict content security policy (CSP) and a change log. No financial data is stored on the device.
+Mandatory two-step sign-in, sessions kept on the server, attempt limits, a strict content security policy (CSP) and a chained audit log, which shows if any record was changed or deleted. No financial data is stored on the device.
 
 ## Install
 

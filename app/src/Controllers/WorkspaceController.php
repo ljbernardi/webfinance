@@ -3,41 +3,29 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Audit, Auth, Confirm, Crypto, Db, HttpError, Mailer, RateLimit, Request, Session, UserError, View, Workspaces};
+use Gf\{App, Audit, Auth, AutoBackup, Confirm, Db, HttpError, Log, Orgs, RateLimit, Request, Session, UserError, View, Workspaces};
 
 final class WorkspaceController
 {
-    /** Executa a ação e volta à página, mostrando a mensagem de sucesso ou o motivo da recusa. */
-    private function act(callable $fn, string $ok, string $route, array $q = []): void
-    {
-        try {
-            $r = $fn();
-            Session::flash('ok', $ok);
-            if (is_int($r)) {
-                [$route, $q] = ['espaco', ['id' => $r]];
-            }
-        } catch (UserError $e) {
-            Session::flash('erro', $e->getMessage());
-        }
-        App::redirect($route, $q);
-    }
+    use Acts;
 
+    /** Os espaços de uma organização. Quem participa de mais de uma escolhe antes. */
     public function index(): void
     {
-        $list = Db::all(
-            'SELECT w.id, w.name, w.kind, m.role, (SELECT COUNT(*) FROM gf_members x WHERE x.workspace_id = w.id) AS people
-             FROM gf_workspaces w JOIN gf_members m ON m.workspace_id = w.id WHERE m.user_id = ? ORDER BY w.name',
-            [Session::userId()]
-        );
-        View::show('home', t('Meus espaços'), ['list' => $list, 'invites' => InviteController::forEmail(Auth::user()['email'])]);
+        $org = Orgs::pick(Request::int('o'));
+        $list = $org ? Workspaces::mine($org['id']) : [];
+        View::show('home', $org ? t('Meus espaços') : t('Organizações'), ['org' => $org, 'orgs' => $org ? [] : Orgs::mine(), 'list' => $list, 'invites' => InviteController::forEmail(Auth::user()['email'])]);
     }
 
     public function create(): void
     {
+        $org = Orgs::access(Orgs::pick(Request::int('o'))['id'] ?? 0)['id'];
         RateLimit::hit('espaco:' . Session::userId(), 20, 3600);
-        $this->act(fn (): int => Db::tx(fn (): int => Workspaces::create(
-            Request::name('name', 'o nome do espaço', 80), Request::text('kind'), Auth::user()
-        )), t('Espaço criado.'), 'inicio');
+        $this->act(static fn (): int => Db::tx(static function () use ($org): int {
+            Orgs::lock($org);
+            Orgs::access($org);
+            return Workspaces::create($org, Request::name('name', 'o nome do espaço', 80), Request::text('kind'), Auth::user());
+        }), t('Espaço criado.'), 'inicio', ['o' => $org]);
     }
 
     public function show(): void
@@ -48,20 +36,12 @@ final class WorkspaceController
             'w' => $w,
             'admin' => $admin,
             'me' => Session::userId(),
-            'members' => Db::all('SELECT u.id, u.name, u.email, m.role FROM gf_members m JOIN gf_users u ON u.id = m.user_id WHERE m.workspace_id = ? ORDER BY u.name', [$w['id']]),
+            'members' => $members = Workspaces::people($w['id']),
+            // Quem administra a organização escolhe entre as pessoas dela, sem precisar de convite.
+            'others' => $w['org_admin'] ? array_filter(Orgs::people($w['org_id']), static fn (array $p): bool => !in_array($p['id'], array_column($members, 'id'), true)) : [],
             'invites' => $admin ? Db::all('SELECT id, email, role, expires_at FROM gf_invites WHERE workspace_id = ? AND expires_at > UTC_TIMESTAMP() ORDER BY email', [$w['id']]) : [],
-            'link' => $admin ? $this->takeLink($w['id']) : null,
+            'link' => $admin ? $this->takeLink('invite_link', $w['id']) : null,
         ]);
-    }
-
-    private function takeLink(int $id): ?string
-    {
-        $l = Session::get('invite_link');
-        if (!is_array($l) || $l[0] !== $id) {
-            return null;
-        }
-        Session::set('invite_link', null);
-        return $l[1];
     }
 
     public function save(): void
@@ -92,36 +72,52 @@ final class WorkspaceController
                 t('Convidar'), 'espaco.convidar', ['id' => $id, 'email' => $email, 'role' => $role], App::url('espaco', ['id' => $id]))) {
                 return;
             }
-            $t = Crypto::token();
-            Db::tx(static function () use ($id, $email, $role, $t): void {
+            $t = Db::tx(static function () use ($id, $w, $email, $role): string {
                 Workspaces::lockAccess($id, 'admin');
-                if (Db::value('SELECT 1 FROM gf_members m JOIN gf_users u ON u.id = m.user_id WHERE m.workspace_id = ? AND u.email = ?', [$id, $email])) {
+                if (in_array($email, array_column(Workspaces::people($id), 'email'), true)) {
                     throw new UserError('Esta pessoa já faz parte do espaço.');
                 }
-                Db::run('DELETE FROM gf_invites WHERE workspace_id = ? AND email = ?', [$id, $email]);
-                Db::run('INSERT INTO gf_invites (workspace_id, email, role, token_hash, invited_by, delivered, created_at, expires_at)
-                         VALUES (?, ?, ?, ?, ?, 0, UTC_TIMESTAMP(), UTC_TIMESTAMP() + INTERVAL 7 DAY)',
-                    [$id, $email, $role, Crypto::mac($t, 'invite'), Session::userId()]);
-                Audit::log('convite.enviado', Auth::user(), $id, "$email, $role");
+                return InviteController::issue($w['org_id'], $id, $email, $role);
             });
-            $url = App::fullUrl('convite', ['t' => $t]);
-            $sent = Mailer::send($email, t('Convite para um espaço financeiro'), implode("\n\n", [t('{pessoa} convidou você para o espaço "{espaco}".', ['pessoa' => Auth::user()['name'], 'espaco' => $w['name']]),
-                t('Para aceitar, abra em até 7 dias:'), $url, t('Se não conhece esta pessoa, ignore a mensagem.')]));
-            // Receber o link prova que o e-mail é da pessoa. Por isso ele não aparece para quem convida: sem envio de
-            // e-mail, quem administra o sistema responde pela entrega.
-            if ($sent) {
-                Db::run('UPDATE gf_invites SET delivered = 1 WHERE token_hash = ?', [Crypto::mac($t, 'invite')]);
-                Session::flash('ok', t('Convite enviado para {email}.', ['email' => $email]));
-            } elseif (Auth::user()['admin']) {
-                Session::set('invite_link', [$id, $url]);
-                Session::flash('ok', t('Convite criado. Copie o link abaixo e envie para a pessoa.'));
-            } else {
-                Session::flash('ok', t('Convite criado, mas o e-mail não foi enviado. Quem já tem conta aceita em "Meus espaços". Para os demais, peça o link a quem administra o sistema.'));
+            $link = InviteController::deliver($t, $email, t('Convite para um espaço financeiro'), t('{pessoa} convidou você para o espaço "{espaco}".', ['pessoa' => Auth::user()['name'], 'espaco' => $w['name']]));
+            if ($link !== null) {
+                Session::set('invite_link', [$id, $link]);
             }
         } catch (UserError $e) {
             Session::flash('erro', $e->getMessage());
         }
         App::redirect('espaco', ['id' => $id]);
+    }
+
+    /** Dá acesso a quem já está na organização. */
+    public function add(): void
+    {
+        $id = Request::int('id');
+        $org = Workspaces::owned($id)['org_id'];
+        $role = Request::text('role');
+        $p = array_find(Orgs::people($org), static fn (array $p): bool => $p['id'] === Request::int('user')) ?? throw HttpError::notFound();
+        if ($role === 'admin' && !$this->confirmAdmin($id, $p['name'], t('Dar acesso'), 'espaco.incluir', ['id' => $id, 'user' => $p['id'], 'role' => $role])) {
+            return;
+        }
+        $this->act(static fn () => Db::tx(static function () use ($id, $org, $role, $p): void {
+            Workspaces::lockAccess($id, 'admin');
+            Workspaces::owned($id);
+            $role = Workspaces::role($role);
+            if (!Db::value('SELECT 1 FROM gf_org_members WHERE org_id = ? AND user_id = ?', [$org, $p['id']])) {
+                throw HttpError::notFound();
+            }
+            if (in_array($p['id'], array_column(Workspaces::people($id), 'id'), true)) {
+                throw new UserError('Esta pessoa já faz parte do espaço.');
+            }
+            Db::run('INSERT INTO gf_members VALUES (?, ?, ?, UTC_TIMESTAMP())', [$id, $p['id'], $role]);
+            Audit::log('membro.incluido', Auth::user(), $id, "{$p['name']}: $role");
+        }), t('Acesso liberado.'), 'espaco', ['id' => $id]);
+    }
+
+    private function confirmAdmin(int $id, string $name, string $title, string $route, array $fields): bool
+    {
+        return Confirm::password($title, t('{pessoa} vai poder ver tudo, convidar e remover pessoas e baixar backups. Para confirmar, digite a sua senha.', ['pessoa' => $name]),
+            $title, $route, $fields, App::url('espaco', ['id' => $id]));
     }
 
     public function cancelInvite(): void
@@ -135,11 +131,11 @@ final class WorkspaceController
         }, t('Convite cancelado.'), 'espaco', ['id' => $id]);
     }
 
-    /** @return array<string,mixed> */
+    /** Papel dado no próprio espaço. O de quem administra a organização só muda nela. @return array<string,mixed> */
     private function member(int $workspaceId, int $userId): array
     {
-        return Db::one('SELECT u.id, u.name, m.role FROM gf_members m JOIN gf_users u ON u.id = m.user_id WHERE m.workspace_id = ? AND m.user_id = ?', [$workspaceId, $userId])
-            ?? throw HttpError::notFound();
+        $m = array_find(Workspaces::people($workspaceId), static fn (array $m): bool => $m['id'] === $userId) ?? throw HttpError::notFound();
+        return $m['org_admin'] ? throw new UserError('Esta pessoa administra a organização e entra em todos os espaços. Mude o papel dela na página da organização.') : $m;
     }
 
     /** Os convites de quem deixa de administrar o espaço perdem o valor. */
@@ -156,9 +152,8 @@ final class WorkspaceController
         $id = Request::int('id');
         Workspaces::access($id, 'admin');
         if (Request::text('role') === 'admin') {
-            $m = $this->member($id, Request::int('user'));
-            if ($m['role'] !== 'admin' && !Confirm::password(t('Tornar administrador'), t('{pessoa} vai poder ver tudo, convidar e remover pessoas e baixar backups. Para confirmar, digite a sua senha.', ['pessoa' => $m['name']]),
-                t('Tornar administrador'), 'espaco.papel', ['id' => $id, 'user' => $m['id'], 'role' => 'admin'], App::url('espaco', ['id' => $id]))) {
+            $m = array_find(Workspaces::people($id), static fn (array $m): bool => $m['id'] === Request::int('user')) ?? throw HttpError::notFound();
+            if ($m['role'] !== 'admin' && !$this->confirmAdmin($id, $m['name'], t('Tornar administrador'), 'espaco.papel', ['id' => $id, 'user' => $m['id'], 'role' => 'admin'])) {
                 return;
             }
         }
@@ -167,7 +162,6 @@ final class WorkspaceController
             $role = Workspaces::role(Request::text('role'));
             $m = $this->member($id, Request::int('user'));
             if ($role !== 'admin') {
-                Workspaces::ensureOtherAdmin($id, $m['id']);
                 self::dropInvites($id, $m['id']);
             }
             Db::run('UPDATE gf_members SET role = ? WHERE workspace_id = ? AND user_id = ?', [$role, $id, $m['id']]);
@@ -185,7 +179,6 @@ final class WorkspaceController
         $this->act(fn () => Db::tx(function () use ($id, $target, $self): void {
             Workspaces::lockAccess($id, $self ? 'leitor' : 'admin');
             $m = $this->member($id, $target);
-            Workspaces::ensureOtherAdmin($id, $target);
             Db::run('DELETE FROM gf_members WHERE workspace_id = ? AND user_id = ?', [$id, $target]);
             self::dropInvites($id, $target);
             Audit::log($self ? 'membro.saiu' : 'membro.removido', Auth::user(), $id, $m['name']);
@@ -196,7 +189,41 @@ final class WorkspaceController
     {
         $w = Workspaces::access(Request::int('id'), 'admin');
         $before = Request::int('antes') ?: PHP_INT_MAX;
-        $rows = Db::all('SELECT id, user_name, action, details, ip, created_at FROM gf_audit WHERE workspace_id = ? AND id < ? ORDER BY id DESC LIMIT 51', [$w['id'], $before]);
+        $rows = Db::all('SELECT id, user_name, action, details, ip, created_at FROM gf_audit WHERE org_id = ? AND workspace_id = ? AND id < ? ORDER BY id DESC LIMIT 51', [$w['org_id'], $w['id'], $before]);
         View::show('audit', t('Registro de alterações'), ['w' => $w, 'rows' => array_slice($rows, 0, 50), 'more' => count($rows) > 50 ? $rows[49]['id'] : null]);
+    }
+
+    private static function deletePhrase(array $w): string
+    {
+        return t('confirmo que quero apagar o espaço {nome}', ['nome' => $w['name']]);
+    }
+
+    /** Confirmação para apagar o espaço. Só para quem administra a organização. */
+    public function deleteForm(): void
+    {
+        $w = Workspaces::owned(Request::int('id'));
+        View::show('apagar', t('Apagar espaço'), ['w' => $w, 'me' => Session::userId(), 'phrase' => self::deletePhrase($w),
+            'entries' => (int) Db::value('SELECT COUNT(*) FROM gf_entries WHERE workspace_id = ? AND deleted_at IS NULL', [$w['id']]), 'people' => Workspaces::people($w['id'])]);
+    }
+
+    public function delete(): void
+    {
+        $w = Workspaces::owned(Request::int('id'));
+        self::moreTime();
+        try {
+            Auth::confirm(self::deletePhrase($w));
+            AutoBackup::deleteWorkspace($w['id'], Auth::user());
+            Session::flash('ok', t('Espaço {nome} apagado. O último backup está em Espaços > "Restaurar um backup".', ['nome' => $w['name']]));
+            App::redirect('inicio', ['o' => $w['org_id']]);
+        } catch (UserError | \RuntimeException $e) {
+            if ($e instanceof HttpError) {
+                throw $e;
+            }
+            if (!$e instanceof UserError) {
+                Log::error($e);
+            }
+            Session::flash('erro', $e instanceof UserError ? $e->getMessage() : t('Não foi possível fazer o último backup, então nada foi apagado. Veja se há espaço livre na hospedagem e o motivo em app/storage/logs.'));
+            App::redirect('espaco.apagar', ['id' => $w['id']]);
+        }
     }
 }

@@ -348,7 +348,7 @@ final class Ledger
         }
         $d['person_id'] = Request::int('person') ?: null;
         if ($d['person_id'] !== null && $d['person_id'] !== ($old['person_id'] ?? null)
-            && !Db::value('SELECT 1 FROM gf_members WHERE workspace_id = ? AND user_id = ?', [$ws, $d['person_id']])) {
+            && !in_array($d['person_id'], array_column(Workspaces::people($ws), 'id'), true)) {
             throw new UserError('Escolha uma pessoa do espaço.');
         }
         // Só conta no saldo atual o que já aconteceu.

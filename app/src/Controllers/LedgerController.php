@@ -92,17 +92,11 @@ final class LedgerController
             'lateInvoices' => $m === $now ? array_filter($all, static fn (array $i): bool => $i['month'] < $m && $i['open'] > 0) : [],
             'late' => $m === $now ? Ledger::overdue($w['id']) : [],
             'rows' => Ledger::month($w['id'], $m, $f['conta'], $f['categoria'], $f['pessoa']),
-            'accounts' => $accounts, 'categories' => Ledger::items('categoria', $w['id']), 'people' => $this->people($w['id']), 'f' => $f,
+            'accounts' => $accounts, 'categories' => Ledger::items('categoria', $w['id']), 'people' => Workspaces::people($w['id']), 'f' => $f,
             'undo' => is_array($undo) && $undo[0] === $w['id'] ? $undo[1] : null,
             'oldBackup' => $w['role'] === 'admin' && $m === $now && Backup::overdue($w['id']),
             'empty' => !array_filter($accounts, static fn (array $a): bool => !$a['archived']),
         ]);
-    }
-
-    /** @return list<array<string,mixed>> */
-    private function people(int $ws): array
-    {
-        return Db::all('SELECT u.id, u.name FROM gf_members m JOIN gf_users u ON u.id = m.user_id WHERE m.workspace_id = ? ORDER BY u.name', [$ws]);
     }
 
     /** @param array<string,mixed> $v @param array<string,mixed> $x */
@@ -115,7 +109,7 @@ final class LedgerController
             'accounts' => array_values(array_filter(Ledger::items('conta', $w['id']), static fn (array $i): bool => ($type !== 'transferencia' || !Voucher::is($i)) && (!$i['archived'] || $old && in_array($i['id'], [$old['account_id'], $old['to_account_id']], true)))),
             'cards' => $keep(Ledger::items('cartao', $w['id']), $old['card_id'] ?? null),
             'categories' => array_values(array_filter($keep(Ledger::items('categoria', $w['id']), $old['category_id'] ?? null), static fn (array $c): bool => $c['type'] === $type)),
-            'people' => $this->people($w['id']),
+            'people' => Workspaces::people($w['id']),
             'suggestions' => $type === 'transferencia' ? [] : Ledger::suggestions($w['id'], $type),
         ], $status);
     }

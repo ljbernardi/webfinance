@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf;
 
-use Gf\Controllers\{AccountController, AdminController, AppController, AssetsController, AuthController, BackupController, ImportController, InstallController, InviteController, LedgerController, RegistryController, ReportController, TabController, ThemeController, WorkspaceController};
+use Gf\Controllers\{AccountController, AdminController, AppController, AssetsController, AuthController, BackupController, ImportController, InstallController, InviteController, LedgerController, OrgController, RegistryController, ReportController, TabController, ThemeController, WorkspaceController};
 
 final class App
 {
@@ -11,7 +11,7 @@ final class App
     public const string AUTHOR_URL = 'https://carreira.bernardi.inf.br/';
     public const string LICENSE = 'GPL-3.0';
     public const string LICENSE_URL = 'https://github.com/ljbernardi/webfinance/blob/main/LICENSE';
-    public const string VERSION = '0.11.0';
+    public const string VERSION = '0.12.0';
     /** Data desta versão, mostrada no rodapé. */
     public const string RELEASED = '2026-12-30';
 
@@ -52,19 +52,38 @@ final class App
         'administracao.sessao' => ['POST', AdminController::class, 'session', 'user'],
         'administracao.backups' => ['POST', AdminController::class, 'backups', 'user'],
         'administracao.backup-agora' => ['POST', AdminController::class, 'backupNow', 'user'],
-        'administracao.espaco' => ['GET', AdminController::class, 'space', 'user'],
-        'administracao.espaco-apagar' => ['POST', AdminController::class, 'deleteSpace', 'user'],
         'administracao.backup' => ['GET', AdminController::class, 'deletedBackup', 'user'],
         'administracao.backup-excluir' => ['POST', AdminController::class, 'dropBackup', 'user'],
+        'administracao.suspender' => ['POST', OrgController::class, 'suspend', 'user'],
+        'administracao.excluir' => ['GET', OrgController::class, 'deleteForm', 'user'],
+        'administracao.excluir-enviar' => ['POST', OrgController::class, 'delete', 'user'],
+        'administracao.restaurar' => ['GET', OrgController::class, 'restoreForm', 'user'],
+        'administracao.restaurar-enviar' => ['POST', OrgController::class, 'restore', 'user'],
+        'administracao.descartar' => ['GET', OrgController::class, 'dropForm', 'user'],
+        'administracao.descartar-enviar' => ['POST', OrgController::class, 'drop', 'user'],
         'administracao.convite' => ['POST', AdminController::class, 'inviteLink', 'user'],
         'administracao.encerrar' => ['POST', AdminController::class, 'endSessions', 'user'],
         'tarefas' => ['GET', AdminController::class, 'cron', 'public'],
+        'organizacao' => ['GET', OrgController::class, 'show', 'user'],
+        'organizacao.criar' => ['POST', OrgController::class, 'create', 'user'],
+        'organizacao.salvar' => ['POST', OrgController::class, 'save', 'user'],
+        'organizacao.pessoa' => ['POST', OrgController::class, 'add', 'user'],
+        'organizacao.cancelar-convite' => ['POST', OrgController::class, 'cancelInvite', 'user'],
+        'organizacao.papel' => ['POST', OrgController::class, 'changeRole', 'user'],
+        'organizacao.remover' => ['POST', OrgController::class, 'remove', 'user'],
+        'organizacao.backups' => ['POST', OrgController::class, 'backups', 'user'],
+        'organizacao.selo' => ['POST', OrgController::class, 'sealMail', 'user'],
+        'organizacao.auditoria' => ['GET', OrgController::class, 'audit', 'user'],
+        'organizacao.conferir' => ['POST', OrgController::class, 'checkSeal', 'user'],
         'inicio' => ['GET', WorkspaceController::class, 'index', 'user'],
         'espaco.criar' => ['POST', WorkspaceController::class, 'create', 'user'],
         'espaco' => ['GET', WorkspaceController::class, 'show', 'user'],
         'espaco.salvar' => ['POST', WorkspaceController::class, 'save', 'user'],
         'espaco.convidar' => ['POST', WorkspaceController::class, 'invite', 'user'],
         'espaco.cancelar-convite' => ['POST', WorkspaceController::class, 'cancelInvite', 'user'],
+        'espaco.incluir' => ['POST', WorkspaceController::class, 'add', 'user'],
+        'espaco.apagar' => ['GET', WorkspaceController::class, 'deleteForm', 'user'],
+        'espaco.apagar-enviar' => ['POST', WorkspaceController::class, 'delete', 'user'],
         'espaco.papel' => ['POST', WorkspaceController::class, 'role', 'user'],
         'espaco.remover' => ['POST', WorkspaceController::class, 'remove', 'user'],
         'espaco.registro' => ['GET', WorkspaceController::class, 'audit', 'user'],

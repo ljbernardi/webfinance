@@ -14,13 +14,14 @@ Control de las finanzas del hogar o de un pequeño negocio, para dos o más pers
 - Importación de una planilla mensual de Excel, con vista previa y opción de deshacer.
 - Copia automática por espacio (diaria, semanal o mensual), copia manual con contraseña y restauración.
 - Panel de administración con la duración de la sesión de los usuarios, hasta 42 días.
+- Organizaciones, cada una con sus espacios, personas y auditoría.
 - Espacios separados, con roles de administrador, editor y lector.
 - Funciona en el celular y se puede instalar en la pantalla de inicio (Android y iPhone).
 - Portugués, inglés y español, y ocho temas de color en claro u oscuro, elegidos por cada persona.
 
 ## Seguridad
 
-Entrada en dos pasos obligatoria, sesiones guardadas en el servidor, límite de intentos, política de contenido estricta (CSP) e historial de cambios. Ningún dato financiero queda guardado en el dispositivo.
+Entrada en dos pasos obligatoria, sesiones guardadas en el servidor, límite de intentos, política de contenido estricta (CSP) y auditoría encadenada, que muestra si algún registro fue modificado o borrado. Ningún dato financiero queda guardado en el dispositivo.
 
 ## Instalar
 
