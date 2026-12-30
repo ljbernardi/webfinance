@@ -42,6 +42,7 @@ final class App
         'sessao.tempo' => ['GET', TabController::class, 'time', 'user'],
         'sessao.renovar' => ['POST', TabController::class, 'extend', 'user'],
         'manual' => ['GET', AppController::class, 'manual', 'user'],
+        'ajuda' => ['GET', AppController::class, 'help', 'user'],
         'sobre' => ['GET', AppController::class, 'about', 'user'],
         'manifesto' => ['GET', AppController::class, 'manifest', 'public'],
         'idioma.salvar' => ['POST', ThemeController::class, 'saveLanguage', 'user'],

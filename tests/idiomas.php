@@ -42,7 +42,7 @@ foreach ($files as $f) {
             $s = $v[0] === "'" ? strtr(substr($v, 1, -1), ["\\'" => "'", '\\\\' => '\\']) : stripcslashes(substr($v, 1, -1));
             $found[$s] ??= "$p:$line";
             $near = implode('', array_slice($prev, -4));
-            $internal = in_array($s, $ignore, true) || str_contains($near, 'RuntimeException(') || $p === 'src/Lang.php' || mb_strlen($s) < 2 || $p === 'src/Import.php' && preg_match('/[|]|^[a-z ]+$/', $s);
+            $internal = in_array($s, $ignore, true) || str_contains($near, 'RuntimeException(') || in_array($p, ['src/Lang.php', 'src/Manual.php'], true) || mb_strlen($s) < 2 || $p === 'src/Import.php' && preg_match('/[|]|^[a-z ]+$/', $s);
             $last = end($prev);
             $called = array_intersect(['t', 'h', 'UserError', 'OldDatabase'], $calls) && !in_array($last, ['===', '!==', '[', ',', '=>', '.'], true) && !in_array(end($calls), ['e', 'u', 'extension_loaded'], true) && !str_starts_with($s, '<') && $s !== '{nb}'
                 || preg_match("/^(field|select|name)\('[^']*',$/", $near);
@@ -123,6 +123,11 @@ foreach (array_keys(Gf\Lang::NAMES) as $lang) {
 }
 if ($shapes['en'] !== $shapes['pt'] || $shapes['es'] !== $shapes['pt']) {
     $fail('o manual não tem a mesma estrutura nos três idiomas');
+}
+foreach (Gf\Manual::HELP as $route => $topic) {
+    if (!in_array("m-$topic", Gf\Manual::ids('pt'), true)) {
+        $fail("a ajuda da tela $route aponta para um assunto que não existe no manual: $topic");
+    }
 }
 $evil = Gf\Manual::parse("## A <script>\n### B\" onclick=\"x\n<img src=x onerror=y> **<b>** `<i>` [x](javascript:y) [y](#a\"b)\n- <u>\n```\n</code><script>\n```");
 if (preg_match('/<(script|img|b|i|u)\b|<h3 id="[^"]*" |href=/', $evil['sections'][0]['html'])) {

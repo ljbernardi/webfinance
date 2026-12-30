@@ -13,6 +13,66 @@ final class Manual
 {
     private const array FILES = ['pt' => 'MANUAL.md', 'en' => 'MANUAL.en.md', 'es' => 'MANUAL.es.md'];
 
+    /** Assunto do manual em cada tela, pelo título em português. Sem a rota exata, vale a parte antes do ponto. */
+    public const array HELP = [
+        'inicio' => 'espaços',
+        'convite' => 'convites',
+        'mes' => 'mês',
+        'lancamento.novo' => 'lançar',
+        'lancamento.criar' => 'lançar',
+        'lancamento' => 'corrigir-ou-excluir',
+        'cartoes' => 'cartões-e-faturas',
+        'fatura' => 'cartões-e-faturas',
+        'fixas' => 'contas-fixas',
+        'relatorios' => 'relatórios',
+        'irpf' => 'relatórios',
+        'contas' => 'contas',
+        'carteiras' => 'carteiras',
+        'cripto' => 'custo-das-criptomoedas',
+        'vendas' => 'vendas-de-cripto-no-mês',
+        'investimentos' => 'empréstimos-e-investimentos',
+        'investimento' => 'empréstimos-e-investimentos',
+        'emprestimos' => 'empréstimos-e-investimentos',
+        'emprestimo' => 'empréstimos-e-investimentos',
+        'categorias' => 'categorias',
+        'espaco' => 'pessoas',
+        'espaco.registro' => 'registro-de-alterações',
+        'importar' => 'importar-planilha',
+        'backup' => '4-backup',
+        'backup.restaurar' => 'restaurar',
+        'restaurar' => 'restaurar',
+        'aparencia' => 'idioma-moeda-e-aparência',
+        'seguranca' => 'senha-e-códigos-de-recuperação',
+        'administracao' => 'administração-do-sistema',
+        'administracao.espaco' => 'apagar-um-espaço',
+        'administracao.espaco-apagar' => 'apagar-um-espaço',
+        'administracao.backup' => 'apagar-um-espaço',
+        'administracao.backup-excluir' => 'apagar-um-espaço',
+        'sobre' => 'manual-e-sobre',
+    ];
+
+    public static function topic(string $route): ?string
+    {
+        return self::HELP[$route] ?? self::HELP[explode('.', $route)[0]] ?? null;
+    }
+
+    /** Id do assunto da tela no idioma pedido. Os três manuais têm os mesmos títulos na mesma ordem. */
+    public static function anchor(string $route, string $lang): ?string
+    {
+        $i = array_search('m-' . self::topic($route), self::ids('pt'), true);
+        return $i === false ? null : self::ids($lang)[$i] ?? null;
+    }
+
+    /** @return list<string> ids das seções e dos assuntos, na ordem do texto */
+    public static function ids(string $lang): array
+    {
+        $ids = [];
+        foreach (self::read($lang)['sections'] as $s) {
+            array_push($ids, $s['id'], ...array_column($s['topics'], 'id'));
+        }
+        return $ids;
+    }
+
     /** @return array{title:string,sections:list<array{id:string,title:string,html:string,topics:list<array{id:string,title:string}>}>} */
     public static function read(string $lang): array
     {

@@ -22,6 +22,10 @@ Each space has its own accounts, cards and people. Use one for your home and ano
 
 Under Accounts, add each account with today's balance. Under Cards, enter the closing day and the due day (a nickname is enough, don't type the card number). Then add under Recurring what repeats every month, and add the rest as it happens.
 
+### Accounts
+
+Enter the name, the type, the opening balance and its date. Only entries from that date on count toward the balance. If the account is overdrawn, use a minus sign.
+
 ### Month
 
 Shows the opening balance, money in, money out and the closing balance (or the expected one, for the current and future months). A card purchase counts as money out in the month the statement is due. Paying a statement and transferring between accounts are neither money in nor money out. To see just a part, filter by account, category or person. Pending items have a "Mark paid" (or "Mark received") button, and the current month warns you about anything left unpaid in earlier months.
@@ -125,7 +129,7 @@ Each person chooses the language (Portuguese, English or Spanish), the currency,
 
 ### Manual and About
 
-Your account menu has this manual and the About screen, with the installed version, the author, the license and the libraries used.
+The "Help" link, at the top of the screens, opens the manual in another tab, at the topic of that screen. Your account menu has this manual and the About screen, with the installed version, the author, the license and the libraries used.
 
 ## 2. Use it on your phone
 
@@ -162,6 +166,10 @@ There are two kinds of session. The **system administrator** is whoever installe
 - If the browser crashes or the device suddenly turns off, use Security > "End the other sessions".
 - The browser needs JavaScript turned on.
 - `app/config/config.php` holds the database password and the key that protects the authenticator. Don't publish or send that file. Without it, a copy of the database can't restore the sign-ins.
+
+### System administration
+
+The Administration screen only appears for whoever installed the system and applies to every space. It has the [length of the users' session](#sessions), the [automatic backup](#automatic) and its schedule, the spaces in the system (where you [delete a space](#deleting-a-space)), the [invitations](#invitations) without email and the system users.
 
 ## 4. Backup
 

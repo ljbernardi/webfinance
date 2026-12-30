@@ -34,6 +34,7 @@ h2{font-size:1.0625rem;line-height:1.3;font-weight:650;margin:2.25rem 0 .5rem}
 p{max-width:44rem}
 .head{display:flex;flex-wrap:wrap;gap:.75rem 1.5rem;align-items:center;justify-content:space-between;margin-bottom:1rem}
 .head h1,.head p{margin:0}
+.help{float:right;margin:.35rem 0 .5rem 1.5rem;font-size:.875rem}
 .crumb{margin:0 0 .5rem}
 .hint{margin:.4rem 0 0;color:var(--soft);font-size:.8438rem}
 .row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
@@ -271,6 +272,11 @@ section.form h2{margin:0}
   .head .row,.head .row .btn{flex:1 1 auto}
   .tabs a,.year .turn{display:flex;align-items:center;min-height:2.75rem}
   .link{padding-block:.5rem}
+  /* Sem altura, o link não aperta os botões que vêm abaixo do título. */
+  .help{height:0;margin:-.35rem 0 0;position:relative;z-index:1}
+  .help+h1,.help+.head h1{padding-right:4rem}
+  .help+.tabs,.help+.note{margin-top:2.75rem}
+  .help a{display:flex;align-items:center;min-height:2.75rem;padding-left:.5rem}
   .contents a,.manual .up a{display:block;padding-block:.65rem}
   .form>.btn,.form>.row>.btn{flex:1 1 auto}
   .extra,.wide-bar{display:none}
@@ -320,7 +326,7 @@ section.form h2{margin:0}
   .sample-side{padding-inline:.3rem}
 }
 @media print{
-  .side,.year,.filters,.btn,.session-end,.quickbar,.foot nav,.manual .up{display:none}
+  .side,.year,.filters,.btn,.session-end,.quickbar,.foot nav,.help,.manual .up{display:none}
   body,.manual{display:block}
   .contents{position:static;max-height:none}
 }

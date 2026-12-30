@@ -22,6 +22,10 @@ Cada espacio tiene sus cuentas, tarjetas y personas. Usa uno para el hogar y otr
 
 En Cuentas, registra cada cuenta con el saldo de hoy. En Tarjetas, informa el día de cierre y el de vencimiento (basta un apodo, no escribas el número de la tarjeta). Después, registra en Fijos lo que se repite todos los meses y agrega el resto a medida que ocurre.
 
+### Cuentas
+
+Indica el nombre, el tipo, el saldo inicial y su fecha. Solo cuentan en el saldo los movimientos desde esa fecha. Si la cuenta está en negativo, usa el signo menos.
+
 ### Mes
 
 Muestra el saldo inicial, las entradas, las salidas y el saldo final (o el previsto, en el mes actual y los siguientes). Una compra con tarjeta cuenta como salida en el mes en que vence el estado de cuenta. Pagar la tarjeta y transferir entre cuentas no son entrada ni salida. Para ver solo una parte, filtra por cuenta, categoría o persona. Lo pendiente tiene el botón "Marcar pagado" (o "Marcar recibido"), y el mes actual avisa lo que quedó sin pagar en los meses anteriores.
@@ -125,7 +129,7 @@ Cada persona elige el idioma (portugués, inglés o español), la moneda, el col
 
 ### Manual y Acerca de
 
-El menú de tu cuenta tiene este manual y la pantalla Acerca de, con la versión instalada, la autoría, la licencia y las bibliotecas utilizadas.
+El enlace "Ayuda", arriba en las pantallas, abre el manual en otra pestaña, en el tema de esa pantalla. El menú de tu cuenta tiene este manual y la pantalla Acerca de, con la versión instalada, la autoría, la licencia y las bibliotecas utilizadas.
 
 ## 2. Usar en el celular
 
@@ -162,6 +166,10 @@ Hay dos tipos de sesión. El **administrador del sistema** es quien lo instaló.
 - Si el navegador falla o el dispositivo se apaga de repente, usa Seguridad > "Cerrar las otras sesiones".
 - El navegador necesita JavaScript activo.
 - `app/config/config.php` guarda la contraseña de la base y la clave que protege el autenticador. No publiques ni envíes ese archivo. Sin él, una copia de la base no restaura los accesos.
+
+### Administración del sistema
+
+La pantalla Administración solo aparece para quien instaló el sistema y vale para todos los espacios. Allí están la [duración de la sesión](#sesiones) de los usuarios, la [copia automática](#automática) y su programación, los espacios del sistema (donde se [borra un espacio](#borrar-un-espacio)), las [invitaciones](#invitaciones) sin correo y los usuarios del sistema.
 
 ## 4. Copia de seguridad
 

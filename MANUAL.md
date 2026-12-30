@@ -22,6 +22,10 @@ Cada espaço tem suas contas, cartões e pessoas. Use um para a casa e outro par
 
 Em Contas, cadastre cada conta com o saldo de hoje. Em Cartões, informe o dia de fechamento e o de vencimento (um apelido basta, não digite o número do cartão). Depois, cadastre em Contas fixas o que se repete todo mês e lance o resto conforme acontece.
 
+### Contas
+
+Informe o nome, o tipo, o saldo inicial e a data dele. Só entram no saldo os lançamentos dessa data em diante. Se a conta estiver no negativo, use o sinal de menos.
+
 ### Mês
 
 Mostra o saldo no início, as entradas, as saídas e o saldo no fim (ou o previsto, no mês atual e nos próximos). Compra no cartão conta como saída no mês em que a fatura vence. Pagar a fatura e transferir entre contas não são entrada nem saída. Para ver só uma parte, filtre por conta, categoria ou pessoa. O que está pendente tem o botão "Marcar pago" (ou "Marcar recebido"), e o mês atual avisa o que ficou sem pagamento nos meses anteriores.
@@ -125,7 +129,7 @@ Cada pessoa escolhe o idioma (português, inglês ou espanhol), a moeda, a cor e
 
 ### Manual e Sobre
 
-O menu da sua conta tem este manual e a tela Sobre, com a versão instalada, a autoria, a licença e as bibliotecas usadas.
+O link "Ajuda", no alto das telas, abre o manual em outra aba, já no assunto da tela. O menu da sua conta tem este manual e a tela Sobre, com a versão instalada, a autoria, a licença e as bibliotecas usadas.
 
 ## 2. Usar no celular
 
@@ -162,6 +166,10 @@ Há dois tipos de sessão. **Administrador do sistema** é quem instalou. **Usu�
 - Se o navegador travar ou o aparelho desligar de repente, use Segurança > "Encerrar os outros acessos".
 - O navegador precisa estar com JavaScript ligado.
 - `app/config/config.php` guarda a senha do banco e a chave que protege o autenticador. Não publique nem envie esse arquivo. Sem ele, uma cópia do banco não restaura os logins.
+
+### Administração do sistema
+
+A tela Administração só aparece para quem instalou o sistema e vale para todos os espaços. Nela ficam a [duração da sessão](#sessões) dos usuários, o [backup automático](#automático) e o agendamento dele, os espaços do sistema (onde se [apaga um espaço](#apagar-um-espaço)), os [convites](#convites) sem e-mail e os usuários do sistema.
 
 ## 4. Backup
 
