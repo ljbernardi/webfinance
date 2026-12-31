@@ -10,6 +10,7 @@ $card = static fn (array $i): string => u('fatura', ['e' => $w['id'], 'cartao' =
 <div class="head"><h1><?= e(ucfirst(Month::label($m))) ?></h1>
 <?php if ($canEdit && !$empty): ?><p class="row"><?php foreach (['despesa' => 'Nova despesa', 'receita' => 'Nova receita', 'transferencia' => 'Transferir'] as $k => $n): ?><a class="btn<?= $k === 'despesa' ? '' : ' alt' ?>" href="<?= u('lancamento.novo', ['e' => $w['id'], 'tipo' => $k, 'mes' => substr($m, 0, 7)]) ?>"><?= h($n) ?></a><?php endforeach ?></p><?php endif ?>
 </div>
+<?php require __DIR__ . '/alertas.php' ?>
 <?= yearbar($m, $q, 'Mês', Month::add(Month::current(), 12)) ?>
 <?php if ($empty && $canEdit): ?>
 <p class="note ok"><?= h('Comece cadastrando uma conta com o saldo de hoje.') ?> <a href="<?= u('contas', ['e' => $w['id']]) ?>"><?= h('Cadastrar conta') ?></a></p>
@@ -46,7 +47,6 @@ $part = $f['categoria'] || $f['pessoa']; ['start' => $start, 'end' => $end, 'in'
 <p class="hint"><?= h('O vale só paga alimentação, então o saldo, os depósitos e as compras dele não entram nos totais acima.') ?></p>
 <?php endif ?>
 
-<?php require __DIR__ . '/alertas.php' ?>
 <?php if ($oldBackup): ?><p class="note ok"><?= h('Faz mais de 30 dias que este espaço não tem backup.') ?> <a href="<?= u('backup', ['e' => $w['id']]) ?>"><?= h('Fazer backup agora') ?></a></p><?php endif ?>
 <?php if ($late || $lateInvoices): ?>
 <div class="note bad"><p><?= h('De meses anteriores e ainda sem pagamento:') ?></p><ul>
