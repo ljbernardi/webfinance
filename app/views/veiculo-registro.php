@@ -3,14 +3,14 @@
 <p class="crumb"><a href="<?= u('veiculos', ['e' => $w['id'], 'v' => $v['id']]) ?>"><?= e($v['name']) ?></a></p>
 <h1><?= h($old ? 'Editar registro' : ['abastecimento' => 'Novo abastecimento', 'manutencao' => 'Nova manutenção', 'despesa' => 'Nova despesa do veículo', 'odometro' => 'Anotar odômetro'][$kind]) ?></h1>
 <?php if ($error): ?><p class="note bad" role="alert"><?= e($error) ?></p><?php endif ?>
-<form method="post" action="<?= u('veiculo.registrar') ?>" class="form" id="registro" data-casas="<?= e(Gf\Currency::digits($v['currency'])) ?>" data-ponto="<?= e(Gf\Lang::point()) ?>"><?= csrf() ?><?= hidden('e', $w['id']) ?><?= hidden('v', $v['id']) ?><?= hidden('id', $old['id'] ?? 0) ?><?= hidden('version', $g('version')) ?><?= hidden('kind', $kind) ?><?= hidden('reminder', $g('reminder')) ?>
+<form method="post" action="<?= u('veiculo.registrar') ?>" class="form" id="registro" data-casas="<?= e(Gf\Currency::digits($v['currency'])) ?>" data-ponto="<?= e(Gf\Lang::point()) ?>"<?= $prices ? ' data-precos="' . e(json_encode($prices, JSON_THROW_ON_ERROR)) . '"' : '' ?>><?= csrf() ?><?= hidden('e', $w['id']) ?><?= hidden('v', $v['id']) ?><?= hidden('id', $old['id'] ?? 0) ?><?= hidden('version', $g('version')) ?><?= hidden('kind', $kind) ?><?= hidden('reminder', $g('reminder')) ?>
 <div class="pair"><?= field('date', 'Data', 'date', 'required min="2000-01-01" max="' . Gf\Month::today() . '"', '', $g('date')) ?>
 <?= field('odometer', ($free = in_array($kind, ['manutencao', 'despesa'], true)) ? 'Odômetro, em km (opcional)' : 'Odômetro, em km', 'text', ($free ? '' : 'required ') . 'inputmode="numeric" maxlength="12" autocomplete="off"', $last ? t('Maior registrado: {km} km, em {data}.', ['km' => Gf\Lang::number($last['odometer']), 'data' => day($last['date'])]) : '', $g('odometer')) ?></div>
 <?php if ($fueling): $fuels = ['' => t('Escolha')] + array_map(t(...), Gf\Vehicles::FUELS); ?>
 <?php for ($i = 1; $i <= Gf\Vehicles::MAX_FUELS; $i++): ?>
 <?php if ($i > 1): ?><details class="wide"<?= $g("fuel$i") . $g("liters$i") . $g("unit$i") . $g("value$i") !== '' ? ' open' : '' ?>><summary><?= h($i === 2 ? 'Outro combustível na mesma abastecida' : 'Mais um combustível') ?></summary><?php endif ?>
 <?= select("fuel$i", 'Combustível', $fuels, $g("fuel$i"), $i === 1 ? 'required' : '') ?><div class="pair"><?= field("liters$i", 'Litros', 'text', 'inputmode="decimal" maxlength="9" autocomplete="off"', '', $g("liters$i")) ?><?= field("unit$i", 'Preço por litro', 'text', 'inputmode="decimal" maxlength="14" autocomplete="off"', '', $g("unit$i")) ?><?= field("value$i", 'Valor total', 'text', $num, '', $g("value$i")) ?></div>
-<?php if ($i === 1): ?><p class="hint"><?= h('Preencha dois destes campos: litros, preço por litro e valor total. O outro é calculado.') ?></p><?php endif ?>
+<?php if ($i === 1): ?><p class="hint"><?= h('Preencha dois destes campos: litros, preço por litro e valor total. O outro é calculado.') ?><?= $prices && !$old ? ' ' . h('O preço vem do último abastecimento com o mesmo combustível, e você pode mudar.') : '' ?></p><?php endif ?>
 <?php if ($i > 1): ?></details><?php endif ?>
 <?php endfor ?>
 <label class="check"><input type="checkbox" name="full" value="1"<?= $on('full') ?>> <?= h('Completei o tanque') ?></label>

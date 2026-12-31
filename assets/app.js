@@ -288,6 +288,7 @@ function autoValues(f) {
     return a.replace(/\B(?=(\d{3})+$)/g, group) + (b ? point + b : '');
   };
 
+  const last = JSON.parse(f.dataset.precos ?? '{}');
   for (let i = 1; f.elements[`unit${i}`]; i++) {
     const [liters, unit, value] = ['liters', 'unit', 'value'].map((n) => f.elements[n + i]);
     const all = [liters, unit, value];
@@ -324,6 +325,18 @@ function autoValues(f) {
         fill();
       });
     }
+    // O último preço do combustível vale como digitado, mas acompanha a troca de combustível até a pessoa mexer nele.
+    const fuel = f.elements[`fuel${i}`];
+    let suggested = unit.value !== '' && unit.value === last[fuel.value];
+    const suggest = () => {
+      if (result === unit || (unit.value && !suggested)) return;
+      unit.value = last[fuel.value] ?? '';
+      unit.dispatchEvent(new Event('input'));
+      suggested = true;
+    };
+    unit.addEventListener('input', () => { suggested = false; });
+    fuel.addEventListener('change', suggest);
+    suggest();
   }
 
   const { total } = f.elements;
