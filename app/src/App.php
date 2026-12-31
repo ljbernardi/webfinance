@@ -11,7 +11,7 @@ final class App
     public const string AUTHOR_URL = 'https://carreira.bernardi.inf.br/';
     public const string LICENSE = 'GPL-3.0';
     public const string LICENSE_URL = 'https://github.com/ljbernardi/webfinance/blob/main/LICENSE';
-    public const string VERSION = '0.12.0';
+    public const string VERSION = '0.12.1';
     /** Data desta versão, mostrada no rodapé. */
     public const string RELEASED = '2026-12-30';
 
@@ -74,6 +74,7 @@ final class App
         'organizacao.remover' => ['POST', OrgController::class, 'remove', 'user'],
         'organizacao.backups' => ['POST', OrgController::class, 'backups', 'user'],
         'organizacao.selo' => ['POST', OrgController::class, 'sealMail', 'user'],
+        'organizacao.selo-enviar' => ['POST', OrgController::class, 'sealNow', 'user'],
         'organizacao.auditoria' => ['GET', OrgController::class, 'audit', 'user'],
         'organizacao.csv' => ['GET', OrgController::class, 'auditCsv', 'user'],
         'organizacao.carimbos' => ['GET', OrgController::class, 'stamps', 'user'],

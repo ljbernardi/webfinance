@@ -45,7 +45,7 @@ def totp(sec,step=None):
     d=hmac.new(k,struct.pack('>Q',step),hashlib.sha1).digest();o=d[19]&15
     return str((struct.unpack('>I',d[o:o+4])[0]&0x7fffffff)%10**6).zfill(6)
 # servidor SMTP mínimo
-MAIL=[]
+MAIL=[]; RECUSA=[]
 class S(socketserver.StreamRequestHandler):
     def handle(s):
         w=lambda x:s.wfile.write((x+'\r\n').encode()); w('220 teste');d=False;buf=[]
@@ -54,6 +54,7 @@ class S(socketserver.StreamRequestHandler):
             if d:
                 if l=='.': MAIL.append('\n'.join(buf));d=False;buf=[];w('250 ok')
                 else: buf.append(l)
+            elif l.upper().startswith('DATA') and RECUSA: w('554 recusado')
             elif l.upper().startswith('DATA'): d=True;w('354 ok')
             elif l.upper().startswith('QUIT'): w('221 ok');return
             else: w('250 ok')
@@ -1008,7 +1009,7 @@ ok('auditoria de outra organização ou do sistema não abre',[(edu.req('GET',AU
 # estranhos e membros comuns
 for cl,who,cd in((xav,'administrador de outra organização',404),(lia,'quem não está na organização',404)):
     ok(f'{who} não abre a página dela',cl.req('GET',OG(oe)).st==cd and cl.req('GET',f'index.php?r=inicio&o={oe}').st==cd)
-    for r_,f_ in(('organizacao.salvar',{'name':'invadida','version':1}),('organizacao.pessoa',{'email':L,'role':'membro'}),('organizacao.papel',{'user':uid[E],'role':'membro'}),('organizacao.remover',{'user':uid[E]}),('organizacao.backups',{f'cada[{se}]':'nao'}),('organizacao.selo',{'ligar':1}),('espaco.criar',{'name':'z','kind':'casa'}),
+    for r_,f_ in(('organizacao.salvar',{'name':'invadida','version':1}),('organizacao.pessoa',{'email':L,'role':'membro'}),('organizacao.papel',{'user':uid[E],'role':'membro'}),('organizacao.remover',{'user':uid[E]}),('organizacao.backups',{f'cada[{se}]':'nao'}),('organizacao.selo',{'ligar':1}),('organizacao.selo-enviar',{}),('espaco.criar',{'name':'z','kind':'casa'}),
         ('organizacao.criar',{'name':'z','email':E,'current':'x'}),('administracao.suspender',{}),('administracao.excluir-enviar',{}),('administracao.restaurar-enviar',{}),('administracao.descartar-enviar',{})): deny(cl,who,r_,{'o':oe,**f_},[404])
 for r_,f_ in(('organizacao.criar',{'name':'z','email':E,'current':PW[E]}),('administracao.suspender',{'current':PW[E]}),('administracao.excluir-enviar',{'current':PW[E],'phrase':'confirmo que quero excluir a organização Serra & Cia'})): deny(edu,'administrador da organização',r_,{'o':oe,**f_},[404])
 deny(edu,'único administrador se rebaixando','organizacao.papel',{'o':oe,'user':uid[E],'role':'membro'},[303]); deny(edu,'único administrador saindo','organizacao.remover',{'o':oe,'user':uid[E]},[303])
@@ -1066,7 +1067,7 @@ edu.post('espaco.criar',{'o':oe,'name':'Passageiro','kind':'casa'},f'index.php?r
 edu.post('espaco.apagar-enviar',{'id':sp,'current':PW[E],'phrase':'confirmo que quero apagar o espaço Passageiro'},f'index.php?r=espaco.apagar&id={sp}'); edu.get(AU(oe)); ok('apagar o espaço tira o detalhe financeiro e a corrente continua','Corrente verificada' in edu.t and 'apagado com o espaço' in edu.t and 'Telha' not in edu.t and 'Telha' not in sql('select details from gf_audit where details is not null') and 'Passageiro' in edu.t,c1(edu.t)[:500])
 edu.get('index.php?r=restaurar'); ok('administrador da organização vê o último backup do espaço apagado, e o de outra não','Passageiro' in edu.t and 'Obra' not in xav.get('index.php?r=restaurar').t and 'Passageiro' not in xav.t); edu.csrf(OG(oe)); ok('mas não o exclui',edu.req('POST','index.php?r=administracao.backup-excluir',{'_csrf':edu.csrf(),'id':sql(f'select id from gf_deleted_workspaces where org_id={oe}')}).st==404)
 # ---------- selo por e-mail
-sql(f'update gf_orgs set seal_mail=1,seal_at=null where id={oe}'); MAIL.clear(); C().req('GET',CR); time.sleep(.6); hd=sql(f'select seq,hash from gf_audit_heads where org_id={oe}').split('\t'); ok('selo semanal vai para quem administra a organização',len(MAIL)==1 and E in MAIL[0] and f'{oe}.{hd[0]}.{hd[1]}' in mailtext().replace('=\n',''),(len(MAIL),MAIL[-1:]))
+sql(f'update gf_orgs set seal_mail=1,seal_at=null where id={oe}'); MAIL.clear(); C().req('GET',CR); time.sleep(.6); hd=sql(f'select seq,hash from gf_audit_heads where org_id={oe}').split('\t'); ok('selo semanal vai para quem administra a organização',len(MAIL)==1 and E in MAIL[0] and f'{oe}.{hd[0]}.{hd[1]}' in mailtext().replace('=\n','') and '.tst' not in MAIL[0],(len(MAIL),MAIL[-1:]))
 C().req('GET',CR); time.sleep(.4); ok('e não se repete na mesma semana',len(MAIL)==1); sql(f'update gf_orgs set seal_at=utc_timestamp()-interval 8 day where id={oe}; create table t_a as select id,user_name from gf_audit where org_id={oe} and seq=2; update gf_audit set user_name=\'Falso\' where org_id={oe} and seq=2'); C().req('GET',CR); time.sleep(.6); ok('com a corrente quebrada, o e-mail avisa',len(MAIL)==2 and 'encontrou um problema' in mailtext() and hd[1] not in mailtext(),MAIL[-1:]); sql(f'update gf_audit a join t_a t on t.id=a.id set a.user_name=t.user_name; drop table t_a')
 edu.post('organizacao.selo',{'o':oe},OG(oe)); ok('administrador desliga o selo por e-mail','Envio do selo desligado' in edu.t and sql(f'select seal_mail from gf_orgs where id={oe}')=='0')
 # ---------- filtros e CSV da auditoria
@@ -1086,6 +1087,16 @@ ok('recusa do serviço é entendida',tenta(lambda q:bytes.fromhex('3005300302010
 q_,hh=TSQ[-1]; hd=sql(f'select s.seq,a.hash,s.at from gf_audit_stamps s join gf_audit a on a.org_id=s.org_id and a.seq=s.seq where s.org_id={oe}').split('\t'); selo=f'{oe}.{hd[0]}.{hd[1]}'; ok('o serviço recebe só o resumo do selo',hashlib.sha256(selo.encode()).digest() in q_ and len(q_)<90 and selo.encode() not in q_ and hh.get('User-Agent')=='gerenciador-financeiro' and 'exemplo' not in str(hh.get('Referer','')),(len(q_),hh))
 edu.get(AU(oe)); ok('auditoria mostra o carimbo e continua conferindo','Corrente verificada' in edu.t and 'O carimbo mais novo é de' in edu.t); CB_=f'index.php?r=organizacao.carimbos&o={oe}'; edu.get(CB_); ok('página de carimbos confere a assinatura e mostra o selo','<td>Confere</td>' in edu.t and selo in edu.t,c1(edu.t)[:500])
 cr=http.client.HTTPConnection('127.0.0.1',PORT); cr.request('GET',B+f'index.php?r=organizacao.carimbo&o={oe}&n={hd[0]}',headers={'Host':'exemplo.test','X-Forwarded-Proto':'https','User-Agent':'teste','Cookie':'; '.join(f'{k}={v}' for k,v in edu.ck.items())}); open(TD+'/b.tst','wb').write(cr.getresponse().read()); open(TD+'/b.txt','w').write(selo); ok('o arquivo baixado confere em outro programa',b'OK' in subprocess.run(['openssl','ts','-verify','-data','b.txt','-in','b.tst','-token_in','-CAfile','certar.pem'],cwd=TD,capture_output=True).stdout)
+# o e-mail semanal leva o carimbo mais novo e o código que ele assinou, também quando já há registros depois dele
+import email,email.policy
+def semanal(): sql(f'update gf_orgs set seal_mail=1,seal_at=null where id={oe}'); MAIL.clear(); C().req('GET',CR); time.sleep(.6); sql(f'update gf_orgs set seal_mail=0 where id={oe}'); return [email.message_from_bytes(m.encode(),policy=email.policy.default) for m in MAIL]
+ren('Serra com carimbo'); m_=semanal(); h2=sql(f'select seq,hash from gf_audit_heads where org_id={oe}').split('\t'); tx=m_[0].get_body().get_content() if m_ else ''; an=list(m_[0].iter_attachments()) if m_ else []
+ok('selo semanal leva o carimbo mais novo, com o código que ele assinou',len(m_)==1 and [a.get_filename() for a in an]==[f'carimbo-{oe}-{hd[0]}.tst'] and an[0].get_content()==open(TD+'/b.tst','rb').read() and h2[0]!=hd[0] and f'{oe}.{h2[0]}.{h2[1]}' in tx and selo in tx and 'carimbo de tempo de' in tx,(tx,an,h2,hd))
+# enviar agora: só para quem pediu, com o semanal desligado, sem mudar a data dele
+q1=sql(f'select seal_mail,seal_at,(select count(*) from gf_audit where org_id={oe}) from gf_orgs where id={oe}'); MAIL.clear(); edu.post('organizacao.selo-enviar',{'o':oe},OG(oe)); m_=[email.message_from_bytes(m.encode(),policy=email.policy.default) for m in MAIL]
+ok('enviar agora manda só para quem pediu e não mexe no semanal',f'E-mail enviado para {E}' in edu.t and len(m_)==1 and m_[0]['To']==E and f'{oe}.{h2[0]}.{h2[1]}' in m_[0].get_body().get_content() and 'Você pediu este envio' in m_[0].get_body().get_content() and len(list(m_[0].iter_attachments()))==1 and sql(f'select seal_mail,seal_at,(select count(*) from gf_audit where org_id={oe}) from gf_orgs where id={oe}')==q1,(c1(edu.t)[:300],MAIL))
+RECUSA.append(1); edu.post('organizacao.selo-enviar',{'o':oe},OG(oe)); RECUSA.clear(); ok('enviar agora avisa quando o e-mail não sai','O e-mail não foi enviado' in edu.t and len(MAIL)==1,c1(edu.t)[:300]); ok('botão de enviar agora não aparece para quem só administra o sistema','selo-enviar' not in ana.get(OG(oe)).t and 'selo-enviar' in edu.get(OG(oe)).t); deny(ana,'administrador do sistema fora da organização','organizacao.selo-enviar',{'o':oe},[404])
+sql(f'update gf_audit_stamps set at=at-interval 2 day where org_id={oe}'); m_=semanal(); ok('com carimbo que não confere, o e-mail avisa e vai sem anexo',len(m_)==1 and 'encontrou um problema' in m_[0].get_body().get_content() and not list(m_[0].iter_attachments()),MAIL); sql(f'update gf_audit_stamps set at=at+interval 2 day where org_id={oe}')
 C().req('GET',CR); time.sleep(.3); n1=len(TSQ); C().req('GET',CR); time.sleep(.3); ok('no mesmo dia não repete',nst(oe)=='1' and len(TSQ)==n1); sql(f"update gf_audit_stamps set at=at - interval 2 day where org_id={oe}"); ok('mudar a data do carimbo no banco aparece','carimbo de tempo' in why(oe) and 'Não confere' in ana.get(CB_).t,why(oe)); sql(f"update gf_audit_stamps set at=at + interval 2 day where org_id={oe}"); ok('desfeito, confere',chain(oe))
 # quem refaz a corrente com a chave é pego pelo carimbo, mesmo sem o arquivo do servidor
 sql(BK); sh(PHP,'cp','-p',sf,'/tmp/selo'); php(f"$a=new ReflectionClass('Gf\\Audit');$h='';foreach(Gf\\Db::all('SELECT * FROM gf_audit WHERE org_id={oe} ORDER BY seq') as $r){{$l=$a->getMethod('link')->invoke(null,['details'=>$r['details']??'x']+$r,$h);$h=$l['hash'];Gf\\Db::run('UPDATE gf_audit SET details=?,salt=?,details_hash=?,hash=? WHERE id=?',[$r['details']??'x',$l['salt'],$l['details_hash'],$h,$r['id']]);}}Gf\\Db::run('UPDATE gf_audit_heads SET hash=? WHERE org_id={oe}',[$h]);"); sh(PHP,'rm',sf); w_=why(oe); sql(f"delete from gf_audit where org_id={oe}; delete from gf_audit_heads where org_id={oe}; insert into gf_audit select * from t_a; insert into gf_audit_heads select * from t_h; drop table t_a; drop table t_h"); sh(PHP,'cp','-p','/tmp/selo',sf); ok('corrente refeita com a chave não passa pelo carimbo','carimbo de tempo' in w_ and chain(oe),(w_,why(oe)))
@@ -1163,6 +1174,6 @@ ok('função obsoleta não derruba o sistema, mas aviso de falha para',r.stdout.
 dep=[l for l in subprocess.run(['docker','logs',PHP],capture_output=True,text=True).stderr.splitlines() if 'Deprecated' in l]; ok('o código não usa nada obsoleto nesta versão do PHP',not dep,dep[:3])
 if KIND=='apache':
     sh(PHP,'sh','-c',f'echo segredo > {ROOT}error_log'); c=C().req('GET','error_log'); ok('error_log do PHP não abre pela web',c.st==403 and 'segredo' not in c.t,c.st); sh(PHP,'rm',ROOT+'error_log')
-log=sh(PHP,'sh','-c',f'cat {ROOT}app/storage/logs/*.php').stdout; errs=[l for l in log.splitlines() if l.startswith('[') and '1045' not in l]
+log=sh(PHP,'sh','-c',f'cat {ROOT}app/storage/logs/*.php').stdout; errs=[l for l in log.splitlines() if l.startswith('[') and '1045' not in l and 'data not accepted' not in l]; ok('recusa do servidor de e-mail fica no log uma vez',log.count('data not accepted')==1)
 ok('nenhum erro inesperado no log',not errs,errs); ok('senhas não aparecem no log',not any(p in log for p in PW.values()) and 'senha-teste' not in log)
 print(f'\n{n-len(fails)} de {n} passaram'); sys.exit(bool(fails))

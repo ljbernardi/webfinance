@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Audit, Auth, AutoBackup, Confirm, Db, Download, HttpError, Lang, Log, Memory, OrgBackup, Orgs, RateLimit, Request, Session, Stamp, UserError, View};
+use Gf\{App, Audit, Auth, AutoBackup, Confirm, Db, Download, HttpError, Lang, Log, Memory, OrgBackup, Orgs, RateLimit, Request, SealMail, Session, Stamp, UserError, View};
 
 /**
  * Página da organização. Quem a administra cuida das pessoas, do nome e dos backups; quem administra o sistema cuida
@@ -245,6 +245,18 @@ final class OrgController
         }, $on ? t('Envio do selo ligado.') : t('Envio do selo desligado.'), 'organizacao', ['o' => $id]);
     }
 
+    public function sealNow(): void
+    {
+        $id = Orgs::access(Request::int('o'))['id'];
+        $u = Auth::user();
+        RateLimit::hit('selo:' . $u['id'], 10, 3600);
+        $this->act(static function () use ($id, $u): void {
+            if (!SealMail::now($id, $u)) {
+                throw new UserError('O e-mail não foi enviado. Confira os dados de SMTP e o registro de erros do sistema.');
+            }
+        }, t('E-mail enviado para {email}.', ['email' => $u['email']]), 'organizacao', ['o' => $id]);
+    }
+
     /** O registro de uma organização, inclusive excluída, ou o do sistema, que é o de número 0. @return array{int,?array<string,mixed>,bool} */
     private static function auditOf(): array
     {
@@ -316,7 +328,8 @@ final class OrgController
     {
         [$id] = self::auditOf();
         $seq = Request::int('n');
-        Download::send("carimbo-$id-$seq.tst", 'application/timestamp-reply', Stamp::token($id, $seq) ?? throw HttpError::notFound());
+        $f = Stamp::file($id, $seq, Stamp::token($id, $seq) ?? throw HttpError::notFound());
+        Download::send($f['name'], $f['type'], $f['body']);
     }
 
     public function checkSeal(): void
