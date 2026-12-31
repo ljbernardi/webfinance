@@ -98,11 +98,17 @@ En Vehículos, registra cada auto o moto con el nombre, el fabricante, el modelo
 
 **Etanol o gasolina:** cuando el vehículo tiene el promedio de los dos, la página muestra cuánto rinde el etanol frente a la gasolina en él y dice cuál conviene con los últimos precios que pagaste.
 
+**Gráficos:** en "A lo largo del tiempo", mira por mes el gasto en combustible, todos los gastos, el consumo y el precio por litro de cada combustible, en los últimos 12 o 24 meses o desde el principio (por año cuando son más de tres años). Pasa el cursor o toca el gráfico para leer los valores.
+
+**PDF:** "Descargar PDF" lleva los promedios, los gráficos, los recordatorios y los registros del año elegido. Con "Todos", va el historial completo.
+
 **Recordatorios:** en "Crear recordatorio", elige el servicio e indica la fecha, el odómetro o ambos (vale lo que llegue primero). Se puede repetir cada tantos meses o kilómetros. El aviso aparece 15 días o 500 km antes, siempre que alguien del espacio entra en el sistema, y pasa a "Mantenimiento atrasado" después del día o del kilometraje. "Registrar mantenimiento", en el propio aviso, abre el registro de ese vehículo con el servicio marcado. Al guardar, el recordatorio termina o pasa a la próxima vez. Quienes pueden registrar en el espacio también reciben un correo cuando el mantenimiento se acerca y otro si se atrasa, si el [correo](#correo-opcional) está configurado. El aviso por kilometraje depende de los odómetros que registras.
 
 ### Informes
 
 Filtra por período, tipo, categoría, cuenta, persona o texto y descarga en CSV o PDF. El resumen para el impuesto de Brasil (IRPF) usa solo los ingresos y gastos en reales, muestra sin conversión los bienes en otra moneda y trae las criptomonedas por el costo en reales, con el código del grupo 08. Es solo una ayuda: valen los certificados de ingresos y los recibos.
+
+También tienen "Descargar PDF": el mes (con los filtros elegidos), la factura de la tarjeta, los préstamos y las inversiones (la lista y cada uno), el costo y las ventas de criptomonedas, los vehículos, el registro de cambios del espacio y la auditoría de la organización.
 
 ### Monedas
 

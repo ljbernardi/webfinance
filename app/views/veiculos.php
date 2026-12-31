@@ -48,17 +48,24 @@
 <?php endforeach ?></tbody></table></div><?php else: ?><p><?= h('Nenhum lembrete.') ?></p><?php endif ?>
 <?php if ($canEdit && !$v['archived']): ?><p><a href="<?= $link('veiculo.lembrete', ['v' => $v['id']]) ?>"><?= h('Criar lembrete') ?></a></p><?php endif ?>
 
-<h2><?= h('Gastos em {ano}', ['ano' => e($y)]) ?></h2>
-<?php if (count($years) > 1): ?><nav class="tabs small" aria-label="<?= h('Ano') ?>"><?php foreach ($years as $x): ?><a href="<?= $link('veiculos', ['v' => $v['id'], 'ano' => $x]) ?>"<?= $x === $y ? ' aria-current="page"' : '' ?>><?= e($x) ?></a><?php endforeach ?></nav><?php endif ?>
+<?php if ($charts): ?>
+<h2 id="graficos"><?= h('Ao longo do tempo') ?></h2>
+<nav class="tabs small" aria-label="<?= h('Período') ?>"><?php foreach (['12' => t('{n} meses', ['n' => 12]), '24' => t('{n} meses', ['n' => 24]), 'tudo' => t('Tudo')] as $k => $n): ?><a href="<?= $link('veiculos', ['v' => $v['id'], 'ano' => $y ?: 'todos', 'periodo' => $k]) ?>#graficos"<?= (string) $k === $period ? ' aria-current="page"' : '' ?>><?= e($n) ?></a><?php endforeach ?></nav>
+<?php require __DIR__ . '/graficos.php' ?>
+<?php endif ?>
+
+<h2 id="gastos"><?= $y === '' ? h('Gastos de todos os anos') : h('Gastos em {ano}', ['ano' => e($y)]) ?></h2>
+<?php if (count($years) > 1): ?><nav class="tabs small" aria-label="<?= h('Ano') ?>"><?php foreach ([...$years, ''] as $x): ?><a href="<?= $link('veiculos', ['v' => $v['id'], 'ano' => $x ?: 'todos', 'periodo' => $period]) ?>#gastos"<?= $x === $y ? ' aria-current="page"' : '' ?>><?= $x === '' ? h('Todos') : e($x) ?></a><?php endforeach ?></nav><?php endif ?>
 <dl class="figures"><div><dt><?= h('Abastecimento') ?></dt><dd class="out"><?= money($sum['abastecimento'], $c) ?></dd></div><div><dt><?= h('Manutenção') ?></dt><dd class="out"><?= money($sum['manutencao'], $c) ?></dd></div><div><dt><?= h('Outras despesas') ?></dt><dd class="out"><?= money($sum['despesa'], $c) ?></dd></div><div class="main"><dt><?= h('Total') ?></dt><dd class="out"><?= money($all = $sum['abastecimento'] + $sum['manutencao'] + $sum['despesa'], $c) ?></dd></div>
 <?php if ($sum['km']): ?><div><dt><?= h('Km rodados') ?></dt><dd><?= e(Gf\Lang::number($sum['km'])) ?></dd></div><div><dt><?= h('Custo por km') ?></dt><dd class="out"><?= perKm($all, $sum['km'], $c) ?></dd></div><?php endif ?></dl>
 
+<?= pdfButton() ?>
 <?php if ($rows): ?><div class="scroll"><table class="entries"><thead><tr><th><?= h('Data') ?></th><th><?= h('Registro') ?></th><th class="num"><?= h('Odômetro') ?></th><th class="num"><?= h('Litros') ?></th><th class="num"><?= h('Preço por litro') ?></th><th class="num"><?= h('Média') ?></th><th class="num"><?= h('Valor') ?></th></tr></thead><tbody>
 <?php foreach ($rows as $l):
     $fuel = $l['kind'] === 'abastecimento';
     $ml = array_sum(array_column($l['fuels'], 'volume_ml'));
-    $text = $fuel ? implode(' + ', array_map(static fn (array $f): string => t(Vehicles::FUELS[$f['fuel']]) . (count($l['fuels']) > 1 ? ' ' . liters($f['volume_ml']) : ''), $l['fuels'])) : ($l['kind'] === 'odometro' ? t('Odômetro') : implode(', ', array_column($l['items'], 'name'))); ?>
-<tr><td><?= dayIn($l['date'], $y) ?></td>
+    $text = Vehicles::label($l); ?>
+<tr><td><?= dayIn($l['date'], $y ?: '-') ?></td>
 <td><?php if ($canEdit): ?><a href="<?= $link('veiculo.registro', ['id' => $l['id']]) ?>"><?= e($text) ?></a><?php else: ?><?= e($text) ?><?php endif ?><?= $l['place'] !== '' ? ' <span class="tag">' . e($l['place']) . '</span>' : '' ?><?= $fuel && !$l['full_tank'] ? ' <span class="tag">' . h('parcial') . '</span>' : '' ?><?= $l['missed'] ? ' <span class="tag">' . h('faltou um antes') . '</span>' : '' ?><?= $l['amount_cents'] && !$l['in_ledger'] ? ' <span class="tag">' . h('fora das contas') . '</span>' : '' ?><?= $l['note'] !== '' ? '<br><span class="hint">' . e($l['note']) . '</span>' : '' ?></td>
 <td class="side-num"><?= $l['odometer'] === null ? '' : e(Gf\Lang::number($l['odometer'])) . ' km' ?></td><td class="side-num"><?= $fuel ? liters($ml) : '' ?></td><td class="side-num"><?= $fuel ? implode('<br>', array_map(static fn (array $f): string => e(Gf\Currency::symbol($c) . ' ' . Gf\Lang::number($f['amount_cents'] * 1000 / $f['volume_ml'] / 10 ** Gf\Currency::digits($c), 3)), $l['fuels'])) : '' ?></td><td class="side-num"><?= average($use['segments'][$l['id']] ?? null) ?></td>
 <td class="num"><?= $l['kind'] === 'odometro' ? '' : '<span class="out">− ' . money($l['amount_cents'], $c) . '</span>' ?></td></tr>

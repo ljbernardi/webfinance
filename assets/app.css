@@ -99,6 +99,23 @@ td form{margin:0}
 .tag::before{content:"· "}
 .bar{display:block;width:100%;height:.5rem;fill:currentColor}
 .bar+.bar{margin-top:2px}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr));gap:1.5rem 2.5rem;margin-bottom:1rem}
+.charts figure{margin:0;max-width:34rem;display:flex;flex-direction:column}
+.charts figcaption{font-weight:600}
+.charts output{min-height:1.5em}
+.chart{display:block;width:100%;margin-top:auto;font-size:.6875rem;fill:var(--soft)}
+.chart .hit{fill:transparent}
+.chart .hit:hover{fill:var(--ink);fill-opacity:.07}
+.legend{display:flex;flex-wrap:wrap;gap:.1rem 1rem;margin:.1rem 0 .4rem;font-size:.8438rem}
+.key{width:.65rem;height:.65rem}
+.f-out{fill:var(--out)}
+.f-out2{fill:color-mix(in srgb,var(--out) 65%,var(--bg))}
+.f-out3{fill:color-mix(in srgb,var(--out) 33%,var(--bg))}
+.f-ink{fill:var(--ink)}
+.s-out{stroke:var(--out)}
+.s-ink{stroke:var(--ink)}
+.s-grid{stroke:var(--line)}
+.s-edge{stroke:var(--edge)}
 .wide-bar{width:34%;min-width:7rem}
 
 /* Formulários */

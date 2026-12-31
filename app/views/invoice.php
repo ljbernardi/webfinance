@@ -5,6 +5,7 @@
 <dl class="figures"><div><dt><?= h('Vencimento') ?></dt><dd><?= day($inv['due']) ?></dd></div><div><dt><?= h('Total') ?></dt><dd class="out"><?= money($inv['total'], $card['currency']) ?></dd></div><div><dt><?= h('Pago') ?></dt><dd><?= money($inv['paid'], $card['currency']) ?></dd></div>
 <div class="main"><dt><?= h($inv['open'] < 0 ? 'Pago a mais' : 'Falta pagar') ?></dt><dd class="<?= $inv['open'] > 0 ? 'out' : '' ?>"><?= money(abs($inv['open']), $card['currency']) ?></dd></div></dl>
 <?php if ($rows): ?>
+<?= pdfButton() ?>
 <div class="scroll"><table class="entries"><thead><tr><th><?= h('Data') ?></th><th><?= h('Descrição') ?></th><th><?= h('Categoria') ?></th><th><?= h('Pessoa') ?></th><th class="num"><?= h('Valor') ?></th><th><span class="sr"><?= h('Ações') ?></span></th></tr></thead><tbody>
 <?php foreach ($rows as $r): ?><tr><td><?= dayIn($r['date'], substr($m, 0, 4)) ?></td>
 <td><?php if ($canEdit && $r['type'] !== 'fatura'): ?><a href="<?= u('lancamento', ['e' => $w['id'], 'id' => $r['id']]) ?>"><?= e($r['description']) ?></a><?php else: ?><?= $r['type'] === 'fatura' ? h('Pagamento por {conta}', ['conta' => e($r['account'])]) : e($r['description']) ?><?php endif ?><?= $r['parts'] ? ' <span class="tag">' . e($r['part']) . '/' . e($r['parts']) . '</span>' : '' ?><?= $r['recurring_id'] ? ' <span class="tag">' . h('fixa') . '</span>' : '' ?></td>

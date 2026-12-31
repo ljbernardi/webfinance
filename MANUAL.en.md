@@ -98,11 +98,17 @@ In Vehicles, add each car or motorcycle with its name, make, model, plate and ta
 
 **Ethanol or gasoline:** when the vehicle has an average for both, the page shows how far ethanol goes compared with gasoline in it and says which one pays off at the latest prices you paid.
 
+**Charts:** in "Over time", see fuel spending, all expenses, fuel economy and the price per liter of each fuel by month, for the last 12 or 24 months or since the beginning (by year when it is more than three years). Hover over or tap the chart to read the values.
+
+**PDF:** "Download PDF" includes the averages, the charts, the reminders and the records of the chosen year. With "All", it has the whole history.
+
 **Reminders:** in "Create reminder", choose the service and enter the date, the odometer or both (whichever comes first counts). It can repeat every so many months or kilometers. The notice appears 15 days or 500 km before, whenever someone in the space enters the system, and becomes "Maintenance overdue" after the day or the mileage. "Record maintenance", in the notice itself, opens the form for that vehicle with the service checked. When you save, the reminder ends or moves to the next time. Those who can add entries in the space also get an email when the maintenance is coming up and another if it becomes overdue, if [email](#email-optional) is set up. The mileage notice depends on the odometer readings you record.
 
 ### Reports
 
 Filter by period, type, category, account, person or text, and download as CSV or PDF. The summary for the Brazilian income tax (IRPF) uses only income and expenses in reais, shows assets in other currencies unconverted, and lists cryptocurrencies at their cost in reais, with the group 08 code. It is only an aid: the official income statements and receipts prevail.
+
+These also have "Download PDF": the month (with the chosen filters), the card bill, loans and investments (the list and each one), the cost and sales of cryptocurrencies, vehicles, the space's change log and the organization's audit log.
 
 ### Currencies
 

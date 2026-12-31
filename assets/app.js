@@ -340,5 +340,13 @@ if (amount && window.matchMedia('(pointer: coarse)').matches) {
   });
 }
 
+// Passar ou tocar no gráfico mostra os valores do período embaixo dele.
+for (const g of document.querySelectorAll('[data-grafico]')) {
+  const out = g.querySelector('output');
+  const last = out.textContent;
+  g.addEventListener('pointerover', (e) => { if (e.target.dataset.t) out.textContent = e.target.dataset.t; });
+  g.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') out.textContent = last; });
+}
+
 // O sistema instalado abre sem a barra do navegador. O service worker só mostra a página "sem internet".
 if (navigator.serviceWorker && document.querySelector('link[rel=manifest]')) navigator.serviceWorker.register('sw.js').catch(() => {});

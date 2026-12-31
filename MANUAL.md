@@ -98,11 +98,17 @@ Em Veículos, cadastre cada carro ou moto com o nome, o fabricante, o modelo, a 
 
 **Etanol ou gasolina:** quando o veículo tem a média dos dois, a página mostra quanto o etanol rende diante da gasolina nele e diz qual compensa pelos últimos preços que você pagou.
 
+**Gráficos:** em "Ao longo do tempo", veja por mês o gasto com combustível, todas as despesas, o consumo e o preço por litro de cada combustível, nos últimos 12 ou 24 meses ou desde o começo (em mais de três anos, por ano). Passe ou toque no gráfico para ler os valores.
+
+**PDF:** "Baixar PDF" leva as médias, os gráficos, os lembretes e os registros do ano escolhido. Com "Todos", vai o histórico inteiro.
+
 **Lembretes:** em "Criar lembrete", escolha o serviço e informe a data, o odômetro ou os dois (vale o que chegar primeiro). Dá para repetir a cada tantos meses ou quilômetros. O aviso aparece 15 dias ou 500 km antes, sempre que alguém do espaço entra no sistema, e passa a "Manutenção atrasada" depois do dia ou da quilometragem. "Registrar manutenção", no próprio aviso, abre o cadastro daquele veículo com o serviço marcado. Ao salvar, o lembrete termina ou passa para a próxima vez. Quem pode lançar no espaço também recebe um e-mail quando a manutenção está chegando e outro se ela atrasar, se o [e-mail](#e-mail-opcional) estiver configurado. O aviso por quilometragem depende dos odômetros que você registra.
 
 ### Relatórios
 
 Filtre por período, tipo, categoria, conta, pessoa ou texto e baixe em CSV ou PDF. O resumo para o IRPF usa só as receitas e os gastos em reais, mostra sem conversão os bens em outra moeda e traz as criptomoedas pelo custo em reais, com o código do grupo 08. Ele é um apoio: valem os informes de rendimentos e os recibos.
+
+Também têm "Baixar PDF": o mês (com os filtros escolhidos), a fatura do cartão, os empréstimos e os investimentos (a lista e cada um), o custo e as vendas de criptomoedas, os veículos, o registro de alterações do espaço e a auditoria da organização.
 
 ### Moedas
 

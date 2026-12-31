@@ -3,6 +3,7 @@
 <?php $sum = static fn (string $d): string => moneys(Gf\Currency::sums(array_filter($list, static fn (array $l): bool => $l['direction'] === $d), 'open') ?: [$list[0]['currency'] => 0]); ?>
 <?php if ($list): ?>
 <dl class="figures"><div class="main"><dt><?= h('A receber') ?></dt><dd><?= $sum('fornecido') ?></dd></div><div class="main"><dt><?= h('A pagar') ?></dt><dd><?= $sum('tomado') ?></dd></div></dl>
+<?= pdfButton() ?>
 <div class="scroll"><table class="stack"><thead><tr><th><?= h('Com quem') ?></th><th><?= h('Tipo') ?></th><th><?= h('Desde') ?></th><th class="num"><?= h('Emprestado') ?></th><th class="num"><?= h('Devolvido') ?></th><th class="num"><?= h('Falta') ?></th><th><span class="sr"><?= h('Ações') ?></span></th></tr></thead><tbody>
 <?php foreach ($list as $l): ?><tr><td><a href="<?= u('emprestimo', ['e' => $w['id'], 'id' => $l['id']]) ?>"><?= e($l['name']) ?></a><?= $l['archived'] ? ' <span class="tag">' . h('arquivado') . '</span>' : ($l['open'] <= 0 && $l['lent'] > 0 ? ' <span class="tag">' . h('quitado') . '</span>' : '') ?></td><td><?= h($l['direction'] === 'fornecido' ? 'Emprestei' : 'Peguei emprestado') ?></td><td><?= $l['since'] ? day($l['since']) : '' ?></td>
 <td class="num"><?= money($l['lent'], $l['currency']) ?></td><td class="num"><?= money($l['returned'], $l['currency']) ?></td><td class="num"><?= money($l['open'], $l['currency']) ?></td><td class="acts"><?= $canEdit ? archiveButton($w, 'emprestimo', $l) : '' ?></td></tr><?php endforeach ?></tbody></table></div>

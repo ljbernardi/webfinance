@@ -4,6 +4,7 @@
 <p><?= h('Soma, em reais, o que saiu por venda, troca ou pagamento, para acompanhar o limite de isenção do ganho de capital: {valor} por mês, juntando todas as criptomoedas.', ['valor' => money(Gf\CoinCost::EXEMPT, 'BRL')]) ?></p>
 <form method="get" action="index.php" class="filters"><?= hidden('r', 'vendas') ?><?= hidden('e', $w['id']) ?><?= select('ano', 'Ano', array_combine($years, $years), (string) $y) ?><button class="btn alt"><?= h('Ver ano') ?></button></form>
 <?php if ($months): ?>
+<?= pdfButton() ?>
 <div class="scroll"><table class="stack"><thead><tr><th><?= h('Mês') ?></th><th class="num"><?= h('Total vendido') ?></th><th><?= h('Situação') ?></th></tr></thead><tbody>
 <?php foreach ($months as $m => $x): ?><tr><td><?= e(ucfirst(Gf\Month::label($m))) ?></td><td class="num"><?= money($x['cents'], 'BRL') ?></td><td><?= saleStatus($x) ?></td></tr><?php endforeach ?></tbody></table></div>
 <h2><?= h('Saídas') ?></h2>

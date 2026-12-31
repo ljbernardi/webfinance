@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Db, HttpError, Lang, Ledger, Money, Month, RateLimit, Reminders, Request, Session, UserError, Vehicles, View, Voucher, Workspaces};
+use Gf\{App, Db, HttpError, Lang, Ledger, Money, Month, RateLimit, Reminders, Request, Session, Sheet, UserError, Vehicles, View, Voucher, Workspaces};
 
 final class VehicleController
 {
@@ -29,18 +29,19 @@ final class VehicleController
         $logs = $v ? Vehicles::history($w['id'], $id) : [];
         $years = array_values(array_unique([date('Y'), ...array_reverse(array_map(static fn (array $l): string => substr($l['date'], 0, 4), $logs))]));
         rsort($years);
-        $y = in_array(Request::query('ano'), $years, true) ? Request::query('ano') : $years[0];
+        $y = Request::query('ano') === 'todos' ? '' : (in_array(Request::query('ano'), $years, true) ? Request::query('ano') : $years[0]);
+        $period = in_array(Request::query('periodo'), ['24', 'tudo'], true) ? Request::query('periodo') : '12';
         $undo = Session::get('desfazer_veiculo');
         if ($undo) {
             Session::set('desfazer_veiculo', null);
         }
-        View::show('veiculos', $v['name'] ?? t('Veículos'), [
+        Sheet::show('veiculos', $v['name'] ?? t('Veículos'), [
             'w' => $w, 'canEdit' => $w['role'] !== 'leitor', 'list' => $list, 'v' => $v, 'use' => $use = $v ? Vehicles::consumption($logs, $v['tank_ml']) : null, 'flex' => $v ? Vehicles::flex($logs, $use) : null, 'reminders' => $v ? Reminders::of($w['id'], $id) : [],
-            'alerts' => Reminders::alerts($w['id']),
+            'alerts' => Reminders::alerts($w['id']), 'period' => $period, 'charts' => $v ? Vehicles::charts($logs, $use, $v['currency'], (int) $period) : [],
             'km' => $v ? Vehicles::km($id) : null, 'years' => $years, 'y' => $y, 'sum' => Vehicles::year($logs, $y),
             'rows' => array_reverse(array_values(array_filter($logs, static fn (array $l): bool => str_starts_with($l['date'], $y)))),
             'undo' => is_array($undo) && $undo[0] === $w['id'] ? $undo[1] : null,
-        ]);
+        ], $v ? t('Relatório do veículo {nome}', ['nome' => $v['name']]) : null);
     }
 
     /** @param array<string,string>|null $typed valores digitados, depois de um erro */

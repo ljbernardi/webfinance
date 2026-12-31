@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Audit, Auth, AutoBackup, Confirm, Db, Download, HttpError, Lang, Log, Memory, OrgBackup, Orgs, RateLimit, Request, SealMail, Session, Stamp, UserError, View};
+use Gf\{App, Audit, Auth, AutoBackup, Confirm, Db, Download, HttpError, Lang, Log, Memory, OrgBackup, Orgs, RateLimit, Request, SealMail, Session, Sheet, Stamp, UserError, View};
 
 /**
  * Página da organização. Quem a administra cuida das pessoas, do nome e dos backups; quem administra o sistema cuida
@@ -276,11 +276,24 @@ final class OrgController
         $before = Request::int('antes') ?: PHP_INT_MAX;
         $f = self::filters();
         $q = array_filter($f);
-        $rows = Audit::page($id, $before, 51, $full, $f);
+        // O PDF leva todos os registros do filtro, e a tela, 50 por vez.
+        $pdf = Request::query('formato') === 'pdf';
+        $size = $pdf ? Sheet::MAX : 50;
+        if ($pdf) {
+            $before = PHP_INT_MAX;
+            self::moreTime();
+            Memory::raise();
+        }
+        $rows = Audit::page($id, $before, $size + 1, $full, $f);
+        if ($pdf && count($rows) > $size) {
+            Session::flash('erro', t('São mais de {n} registros. Escolha um período menor.', ['n' => Lang::number($size)]));
+            App::redirect('organizacao.auditoria', ['o' => $id] + $q);
+            return;
+        }
         $v = $before === PHP_INT_MAX && !$q ? Audit::verify($id) : null;
-        View::show('auditoria', t('Auditoria'), ['id' => $id, 'o' => $o, 'full' => $full, 'v' => $v, 'seal' => $v && $v['ok'] && $v['seq'] ? Audit::seal($id, $v) : null,
+        Sheet::show('auditoria', t('Auditoria'), ['id' => $id, 'o' => $o, 'full' => $full, 'v' => $v, 'seal' => $v && $v['ok'] && $v['seq'] ? Audit::seal($id, $v) : null,
             'f' => $f, 'q' => $q, 'choices' => Audit::choices($id), 'stamps' => $v ? Stamp::ends($id) : null, 'stamping' => Stamp::enabled(),
-            'rows' => array_slice($rows, 0, 50), 'more' => count($rows) > 50 ? $rows[49]['seq'] : null]);
+            'rows' => array_slice($rows, 0, $size), 'more' => count($rows) > $size ? $rows[$size - 1]['seq'] : null], $o === null ? t('Auditoria do sistema') : null);
     }
 
     /** Filtros da auditoria. Data inválida é ignorada. @return array{pessoa:int,espaco:int,de:string,ate:string} */

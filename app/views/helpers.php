@@ -229,6 +229,13 @@ function bar(int $value, int $max, string $tone): string
     return '<svg class="bar ' . $tone . '" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true"><rect width="' . $w . '" height="1"/></svg>';
 }
 
+/** Botão que baixa a página atual em PDF, com os filtros dela. */
+function pdfButton(): string
+{
+    $q = array_filter($_GET, static fn (mixed $v, string|int $k): bool => is_string($v) && $v !== '' && !in_array($k, ['antes', 'editar', 'custo'], true), ARRAY_FILTER_USE_BOTH);
+    return '<p class="row"><a class="btn alt" href="' . e('index.php?' . http_build_query(['formato' => 'pdf'] + $q)) . '">' . h('Baixar PDF') . '</a></p>';
+}
+
 function archiveButton(array $w, string $what, array $i): string
 {
     return '<form method="post" action="' . u('cadastro.arquivar') . '">' . csrf() . hidden('e', $w['id']) . hidden('what', $what) . hidden('id', $i['id']) . hidden('version', $i['version']) . hidden('toggle', 1)

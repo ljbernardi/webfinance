@@ -79,6 +79,7 @@ $part = $f['categoria'] || $f['pessoa']; ['start' => $start, 'end' => $end, 'in'
   <?= select('pessoa', 'Pessoa', options($people, 'Todas'), (string) $f['pessoa']) ?>
   <button class="btn alt"><?= h('Filtrar') ?></button>
 </form>
+<?php if (!$empty): ?><?= pdfButton() ?><?php endif ?>
 <?php if ($rows): ?>
 <div class="scroll"><table class="entries"><thead><tr><th><?= h('Data') ?></th><th><?= h('Descrição') ?></th><th><?= h('Categoria') ?></th><th><?= h('Onde') ?></th><th><?= h('Pessoa') ?></th><th class="num"><?= h('Valor') ?></th><th><?= h('Situação') ?></th></tr></thead><tbody>
 <?php foreach ($rows as $r): ?>

@@ -224,14 +224,14 @@ final class Vehicles
         return [$mix, $burnt];
     }
 
-    /** Gastos e quilômetros de um ano. @return array{abastecimento:int,manutencao:int,despesa:int,odometro:int,km:?int} */
+    /** Gastos e quilômetros de um ano ou, com o ano vazio, de todos. @return array{abastecimento:int,manutencao:int,despesa:int,odometro:int,km:?int} */
     public static function year(array $logs, string $year): array
     {
         $out = ['abastecimento' => 0, 'manutencao' => 0, 'despesa' => 0, 'odometro' => 0, 'km' => null];
         $before = null;
         $in = [];
         foreach ($logs as $l) {
-            $y = substr($l['date'], 0, 4);
+            $y = $year === '' ? '' : substr($l['date'], 0, 4);
             if ($y === $year) {
                 $out[$l['kind']] += $l['amount_cents'];
             }
@@ -244,6 +244,75 @@ final class Vehicles
         $first = $before ?? ($in ? min($in) : 0);
         if ($in && max($in) > $first) {
             $out['km'] = max($in) - $first;
+        }
+        return $out;
+    }
+
+    /** O que o registro foi, em uma linha: os combustíveis, os serviços ou a despesa. */
+    public static function label(array $l): string
+    {
+        return match ($l['kind']) {
+            'abastecimento' => implode(' + ', array_map(static fn (array $f): string => t(self::FUELS[$f['fuel']]) . (count($l['fuels']) > 1 ? ' ' . liters($f['volume_ml']) : ''), $l['fuels'])),
+            'odometro' => t('Odômetro'),
+            default => implode(', ', array_column($l['items'], 'name')),
+        };
+    }
+
+    /**
+     * Gráficos do veículo. Cada mês é um ponto; em mais de três anos, cada ano.
+     *
+     * @param int $months quantos meses, até o atual; 0 desde o primeiro registro
+     * @return list<Chart>
+     */
+    public static function charts(array $logs, array $use, string $currency, int $months): array
+    {
+        $logs = array_values(array_filter($logs, static fn (array $l): bool => $l['kind'] !== 'odometro'));
+        if (!$logs) {
+            return [];
+        }
+        $now = Month::current();
+        $first = Month::of($logs[0]['date']);
+        $from = $months ? max($first, Month::add($now, 1 - $months)) : $first;
+        $byYear = $from < Month::add($now, -35);
+        $slots = [];
+        for ($m = $from; $m <= $now; $m = Month::add($m, 1)) {
+            $slots[substr($m, 0, $byYear ? 4 : 7)] ??= ['label' => $byYear ? substr($m, 0, 4) : Lang::short((int) substr($m, 5, 2)), 'name' => $byYear ? substr($m, 0, 4) : Month::label($m)];
+        }
+        $empty = array_fill_keys(array_keys($slots), 0);
+        $cost = ['abastecimento' => $empty, 'manutencao' => $empty, 'despesa' => $empty];
+        $run = $paid = [];
+        foreach ($logs as $l) {
+            $k = substr($l['date'], 0, $byYear ? 4 : 7);
+            if (!isset($slots[$k])) {
+                continue;
+            }
+            $cost[$l['kind']][$k] += $l['amount_cents'];
+            if ($s = $use['segments'][$l['id']] ?? null) {
+                $run[$k] = ['km' => ($run[$k]['km'] ?? 0) + $s['km'], 'ml' => ($run[$k]['ml'] ?? 0) + $s['ml']];
+            }
+            foreach ($l['fuels'] as $f) {
+                $paid[$f['fuel']][$k] = ['cents' => ($paid[$f['fuel']][$k]['cents'] ?? 0) + $f['amount_cents'], 'ml' => ($paid[$f['fuel']][$k]['ml'] ?? 0) + $f['volume_ml']];
+            }
+        }
+        $unit = 10 ** Currency::digits($currency);
+        $symbol = Currency::symbol($currency);
+        $axis = [array_column($slots, 'label'), array_column($slots, 'name')];
+        $values = static fn (array $by): array => array_values(array_map(static fn (int $c): float => $c / $unit, $by));
+        $at = static fn (array $by, \Closure $f): array => array_map(static fn (string|int $k): ?float => isset($by[$k]) ? $f($by[$k]) : null, array_keys($slots));
+        $money = static fn (float $v): string => Money::format((int) round($v * $unit), $currency);
+        $out = [];
+        if (array_sum($cost['abastecimento'])) {
+            $out[] = new Chart(t('Gasto com combustível ({moeda})', ['moeda' => $symbol]), ...$axis, series: [t('Combustível') => $values($cost['abastecimento'])], format: $money);
+        }
+        if (array_sum(array_map(array_sum(...), $cost))) {
+            $out[] = new Chart(t('Todas as despesas ({moeda})', ['moeda' => $symbol]), ...$axis, series: [t('Abastecimento') => $values($cost['abastecimento']), t('Manutenção') => $values($cost['manutencao']), t('Outras despesas') => $values($cost['despesa'])], format: $money);
+        }
+        if ($run) {
+            $out[] = new Chart(t('Consumo (km/l)'), ...$axis, series: [t('Consumo') => $at($run, static fn (array $s): float => $s['km'] * 1000 / $s['ml'])], format: static fn (float $v): string => Lang::number($v, 1) . ' km/l', line: true, tone: 'ink');
+        }
+        foreach (array_intersect_key(self::FUELS, $paid) as $k => $name) {
+            $out[] = new Chart(t('Preço por litro, {combustivel} ({moeda})', ['combustivel' => mb_strtolower(t($name)), 'moeda' => $symbol]), ...$axis, series: [t($name) => $at($paid[$k], static fn (array $s): float => $s['cents'] * 1000 / $s['ml'] / $unit)],
+                format: static fn (float $v): string => $symbol . ' ' . Lang::number($v, 3), line: true);
         }
         return $out;
     }

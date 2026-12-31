@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Audit, Auth, Categories, CoinCost, Currency, Db, HttpError, Ledger, Money, Month, Quotes, RateLimit, Request, Session, UserError, View, Voucher, Workspaces};
+use Gf\{App, Audit, Auth, Categories, CoinCost, Currency, Db, HttpError, Ledger, Money, Month, Quotes, RateLimit, Request, Session, Sheet, UserError, View, Voucher, Workspaces};
 
 /** Contas, carteiras, cartões, vale-alimentação, contas fixas e categorias. */
 final class RegistryController
@@ -105,7 +105,7 @@ final class RegistryController
         foreach (Ledger::items('emprestimo', $w['id']) as $l) {
             $names['l' . $l['id']] = t('Empréstimo para {nome}', ['nome' => $l['name']]);
         }
-        View::show('cripto', t('Custo de {cripto}', ['cripto' => Currency::label($cur)]), [
+        Sheet::show('cripto', t('Custo de {cripto}', ['cripto' => Currency::label($cur)]), [
             'w' => $w, 'tab' => 'carteiras', 'canEdit' => $w['role'] !== 'leitor', 'coins' => $coins, 'all' => count($coins), 'cur' => $cur, 'quotes' => Quotes::of([$cur]),
             'h' => CoinCost::history($w['id'], $cur, Month::today()), 'names' => $names, 'form' => $form,
         ]);
@@ -123,7 +123,7 @@ final class RegistryController
         $years = range($now, $all ? (int) substr($all[array_key_last($all)]['date'], 0, 4) : $now);
         $y = in_array(Request::int('ano'), $years, true) ? Request::int('ano') : $now;
         $rows = array_values(array_filter($all, static fn (array $s): bool => str_starts_with($s['date'], "$y-")));
-        View::show('vendas', t('Vendas de criptomoedas em {ano}', ['ano' => $y]), [
+        Sheet::show('vendas', t('Vendas de criptomoedas em {ano}', ['ano' => $y]), [
             'w' => $w, 'tab' => 'carteiras', 'canEdit' => $w['role'] !== 'leitor', 'y' => $y, 'years' => $years, 'rows' => $rows, 'months' => CoinCost::monthly($rows),
         ]);
     }
