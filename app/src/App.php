@@ -74,6 +74,7 @@ final class App
         'organizacao.remover' => ['POST', OrgController::class, 'remove', 'user'],
         'organizacao.backups' => ['POST', OrgController::class, 'backups', 'user'],
         'organizacao.selo' => ['POST', OrgController::class, 'sealMail', 'user'],
+        'organizacao.selo-enviar' => ['POST', OrgController::class, 'sealNow', 'user'],
         'organizacao.auditoria' => ['GET', OrgController::class, 'audit', 'user'],
         'organizacao.csv' => ['GET', OrgController::class, 'auditCsv', 'user'],
         'organizacao.carimbos' => ['GET', OrgController::class, 'stamps', 'user'],
