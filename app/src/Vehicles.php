@@ -52,6 +52,15 @@ final class Vehicles
         return $x > 0 ? number_format($x, 3, Lang::point(), '') : '';
     }
 
+    /** Último preço por litro de cada combustível no espaço, em qualquer veículo da mesma moeda. @return array<string,string> */
+    public static function lastPrices(int $ws, string $currency): array
+    {
+        $rows = Db::all('SELECT fuel, volume_ml, amount_cents FROM (SELECT f.*, ROW_NUMBER() OVER (PARTITION BY f.fuel ORDER BY l.date DESC, l.id DESC) AS n
+            FROM gf_vehicle_fuels f JOIN gf_vehicle_logs l ON l.id = f.log_id JOIN gf_vehicles v ON v.id = l.vehicle_id
+            WHERE l.workspace_id = ? AND v.currency = ? AND l.deleted_at IS NULL) x WHERE n = 1', [$ws, $currency]);
+        return array_filter(array_map(static fn (array $f): string => self::unit($f['volume_ml'], $f['amount_cents'], $currency), array_column($rows, null, 'fuel')));
+    }
+
     /**
      * Litros e valor de um combustível, com dois dos três campos preenchidos. Com os três, o preço precisa bater com os
      * outros dois, a menos do arredondamento. A tela já faz esta conta (assets/app.js); aqui ela vale também sem JavaScript.

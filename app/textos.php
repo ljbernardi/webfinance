@@ -1481,6 +1481,7 @@ return [
     'Mais um combustível' => ['One more fuel', 'Un combustible más'],
     'Valor total' => ['Total amount', 'Importe total'],
     'Preencha dois destes campos: litros, preço por litro e valor total. O outro é calculado.' => ['Fill in two of these fields: liters, price per liter and total amount. The other one is calculated.', 'Completa dos de estos campos: litros, precio por litro e importe total. El otro se calcula.'],
+    'O preço vem do último abastecimento com o mesmo combustível, e você pode mudar.' => ['The price comes from the last refueling with the same fuel, and you can change it.', 'El precio viene de la última carga con el mismo combustible, y puedes cambiarlo.'],
     'Preencha dois destes campos: litros, preço por litro e valor total.' => ['Fill in two of these fields: liters, price per liter and total amount.', 'Completa dos de estos campos: litros, precio por litro e importe total.'],
     'Informe o preço por litro como {exemplo}.' => ['Enter the price per liter like {exemplo}.', 'Indica el precio por litro como {exemplo}.'],
     'Litros, preço por litro e valor total não combinam. Confira os três ou deixe um deles vazio.' => ['Liters, price per liter and total amount do not match. Check all three or leave one of them empty.', 'Los litros, el precio por litro y el importe total no coinciden. Revisa los tres o deja uno vacío.'],

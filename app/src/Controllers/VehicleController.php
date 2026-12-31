@@ -97,6 +97,7 @@ final class VehicleController
             'cards' => $keep(Ledger::items('cartao', $w['id']), $used('card_id')),
             'people' => Workspaces::people($w['id']),
             'services' => $kind === 'manutencao' ? Vehicles::types() : [],
+            'prices' => $kind === 'abastecimento' ? Vehicles::lastPrices($w['id'], $v['currency']) : [],
             'last' => Db::one('SELECT date, odometer FROM gf_vehicle_logs WHERE vehicle_id = ? AND odometer IS NOT NULL AND deleted_at IS NULL ORDER BY odometer DESC LIMIT 1', [$v['id']]),
         ], $error === null ? 200 : 422);
     }
