@@ -163,6 +163,10 @@ final class LedgerController
     {
         $w = $this->space('editor');
         $e = $this->editable($w['id']);
+        if ($e['vehicle_log_id'] !== null) {
+            App::redirect('veiculo.registro', ['e' => $w['id'], 'id' => $e['vehicle_log_id']]);
+            return;
+        }
         $this->form($w, $e['type'], $this->values($e), ['old' => $e, 'version' => $e['version']]);
     }
 
@@ -236,6 +240,8 @@ final class LedgerController
             Session::flash('ok', t('Lançamento restaurado.'));
         } catch (UserError $e) {
             Session::flash('erro', $e->getMessage());
+            App::redirect('mes', ['e' => $w['id']]);
+            return;
         }
         $this->goTo($w['id'], Ledger::entry($w['id'], Request::int('id')));
     }

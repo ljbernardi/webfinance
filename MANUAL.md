@@ -81,6 +81,18 @@ O valor principal não conta como entrada nem saída, só os juros contam. Nos i
 
 Em um empréstimo, clique no nome e use "Registrar movimento" a cada pagamento, informando quanto dele é juros. Para algo antigo, escolha "Não mexer no saldo das contas".
 
+### Veículos
+
+Em Veículos, cadastre cada carro ou moto com o nome, o fabricante, o modelo, a placa e a capacidade do tanque. Com mais de um, escolha qual ver no topo da página.
+
+- **Abastecimento:** informe a data, o odômetro, o combustível, os litros e o valor pago. Se usou mais de um combustível, abra "Outro combustível na mesma abastecida" (até três). Marque "Completei o tanque" quando encher.
+- **Manutenção:** marque um ou mais serviços da mesma nota. O valor de cada um é opcional, basta o total. Para um serviço que não está na lista, digite em "Outro serviço". Em "Tipos de serviço" dá para renomear e arquivar.
+- **Odômetro:** use "Anotar odômetro" para guardar a quilometragem sem gasto. O número precisa caber entre os registros de antes e os de depois.
+
+**Contas:** o gasto vira uma despesa na conta ou no cartão que você escolher, com parcelas se for no cartão, e entra uma vez só no mês e nos relatórios. Para corrigir ou excluir, abra o registro do veículo (clicar no lançamento, na tela do mês, leva até ele). Marque "Não lançar nas contas" para um gasto antigo ou que já foi lançado de outro jeito.
+
+**Média:** é calculada entre dois tanques completos, dividindo os quilômetros pelos litros que entraram depois do primeiro. Abastecimentos parciais somam no trecho. Se esqueceu de lançar um abastecimento, marque isso no seguinte: só aquele trecho fica sem média. A média de cada combustível usa só os trechos em que pelo menos 95% do que foi gasto era dele, pela conta do que havia no tanque. Por isso, depois de trocar de combustível, o primeiro trecho costuma ficar de fora.
+
 ### Relatórios
 
 Filtre por período, tipo, categoria, conta, pessoa ou texto e baixe em CSV ou PDF. O resumo para o IRPF usa só as receitas e os gastos em reais, mostra sem conversão os bens em outra moeda e traz as criptomoedas pelo custo em reais, com o código do grupo 08. Ele é um apoio: valem os informes de rendimentos e os recibos.

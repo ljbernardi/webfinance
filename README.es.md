@@ -10,6 +10,7 @@ Control de las finanzas del hogar o de un pequeño negocio, para dos o más pers
 - Billeteras de efectivo y de criptomonedas, y cuentas en cualquier moneda oficial, sin mezclar los totales.
 - Tarjetas con estado de cuenta, cuotas y límite, y vale de alimentación con depósito mensual.
 - Préstamos otorgados y recibidos, e inversiones.
+- Vehículos: cargas de combustible, mantenimientos, odómetro y consumo promedio, vinculados a las cuentas.
 - Informes con filtros, exportación en CSV y PDF y resumen para el impuesto de Brasil (IRPF).
 - Importación de una planilla mensual de Excel, con vista previa y opción de deshacer.
 - Copia automática por espacio (diaria, semanal o mensual), copia manual con contraseña y restauración.

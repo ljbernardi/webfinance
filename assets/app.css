@@ -90,6 +90,7 @@ td .num,.num{font-stretch:100%}
 td form{margin:0}
 .entries td{white-space:nowrap}
 .entries:not(.first) td:nth-child(2),.entries.first td:first-child{white-space:normal;min-width:11rem;width:32%}
+.entries .side-num{text-align:right}
 .acts{white-space:nowrap;text-align:right}
 .acts form{display:inline;margin-left:.9rem}
 .acts a+a{margin-left:.9rem}
@@ -119,6 +120,16 @@ legend{font-weight:650;font-size:1.0625rem;padding:0;margin-bottom:.6rem}
 .filters{display:flex;flex-wrap:wrap;gap:.5rem .75rem;align-items:end;margin-bottom:.9rem;max-width:46rem}
 .filters .field{flex:1 1 9rem;width:auto}
 .filters .field:has([type=date]){flex-basis:10rem}
+.fields{display:grid;gap:1rem;width:100%;min-width:0}
+details.wide{width:100%;margin:0}
+details.wide .pair{margin-top:.75rem}
+.services{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,20rem),1fr));gap:0 1.5rem}
+.services>div{display:flex;gap:.75rem;align-items:center;justify-content:space-between;min-height:2.75rem;border-bottom:1px solid var(--line)}
+.services .check{flex:1;align-self:stretch}
+.services input:not([type=checkbox]){width:8.5rem;flex:none}
+.services>div:not(:has(:checked))>input{display:none}
+.quick form{margin:0}
+.quick .link{padding:0}
 .save{margin-top:1rem;max-width:24rem}
 .filters label{color:var(--soft);font-size:.8438rem;font-weight:400}
 td select.wide,td input.wide{min-width:11rem}
@@ -306,6 +317,7 @@ section.form h2{margin:0}
   .entries td{order:3;padding:0;border:0;color:var(--soft);font-size:.8438rem}
   .entries td:empty{display:none}
   .entries:not(.first) td:nth-child(2),.entries.first td:first-child{order:1;flex:1 1 55%;min-width:0;width:auto;color:var(--ink);font-size:.9375rem}
+  .entries .side-num{text-align:left}
   .entries td.num{order:2;font-size:.9375rem;color:var(--ink)}
   .entries td.num.out{color:var(--out)}
   /* Tabelas largas: cada linha vira um bloco com título e valor. */

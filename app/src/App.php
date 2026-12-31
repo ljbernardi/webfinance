@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf;
 
-use Gf\Controllers\{AccountController, AdminController, AppController, AssetsController, AuthController, BackupController, ImportController, InstallController, InviteController, LedgerController, OrgController, RegistryController, ReportController, TabController, ThemeController, WorkspaceController};
+use Gf\Controllers\{AccountController, AdminController, AppController, AssetsController, AuthController, BackupController, ImportController, InstallController, InviteController, LedgerController, OrgController, RegistryController, ReportController, TabController, ThemeController, VehicleController, WorkspaceController};
 
 final class App
 {
@@ -11,9 +11,9 @@ final class App
     public const string AUTHOR_URL = 'https://carreira.bernardi.inf.br/';
     public const string LICENSE = 'GPL-3.0';
     public const string LICENSE_URL = 'https://github.com/ljbernardi/webfinance/blob/main/LICENSE';
-    public const string VERSION = '0.12.1';
+    public const string VERSION = '0.13.0';
     /** Data desta versão, mostrada no rodapé. */
-    public const string RELEASED = '2026-12-30';
+    public const string RELEASED = '2026-12-31';
 
     /** Sem uma destas, o sistema não abre. A mbstring tem substituta em app/vendor/symfony, que usa a iconv. */
     public const array EXTENSIONS = ['pdo_mysql', 'openssl', 'mbstring', 'ctype', 'filter', 'json'];
@@ -139,6 +139,15 @@ final class App
         'investimento.salvar' => ['POST', AssetsController::class, 'saveInvestment', 'user'],
         'investimento.movimento' => ['POST', AssetsController::class, 'moveInvestment', 'user'],
         'investimento.valor' => ['POST', AssetsController::class, 'setValue', 'user'],
+        'veiculos' => ['GET', VehicleController::class, 'index', 'user'],
+        'veiculo' => ['GET', VehicleController::class, 'vehicle', 'user'],
+        'veiculo.salvar' => ['POST', VehicleController::class, 'saveVehicle', 'user'],
+        'veiculo.registro' => ['GET', VehicleController::class, 'log', 'user'],
+        'veiculo.registrar' => ['POST', VehicleController::class, 'saveLog', 'user'],
+        'veiculo.excluir-registro' => ['POST', VehicleController::class, 'deleteLog', 'user'],
+        'veiculo.restaurar-registro' => ['POST', VehicleController::class, 'restoreLog', 'user'],
+        'servicos' => ['GET', VehicleController::class, 'services', 'user'],
+        'servico.salvar' => ['POST', VehicleController::class, 'saveService', 'user'],
         'importar' => ['GET', ImportController::class, 'show', 'user'],
         'importar.enviar' => ['POST', ImportController::class, 'upload', 'user'],
         'importar.cancelar' => ['POST', ImportController::class, 'cancel', 'user'],

@@ -81,6 +81,18 @@ El capital no cuenta como entrada ni salida, solo los intereses. En las inversio
 
 En un préstamo, haz clic en el nombre y usa "Registrar movimiento" en cada pago, indicando cuánto son intereses. Para algo antiguo, elige "No tocar el saldo de las cuentas".
 
+### Vehículos
+
+En Vehículos, registra cada auto o moto con el nombre, el fabricante, el modelo, la matrícula y la capacidad del tanque. Si tienes más de uno, elige cuál ver en la parte superior de la página.
+
+- **Carga de combustible:** indica la fecha, el odómetro, el combustible, los litros y el importe pagado. Si usaste más de un combustible, abre "Otro combustible en la misma carga" (hasta tres). Marca "Llené el tanque" cuando lo llenes.
+- **Mantenimiento:** marca uno o más servicios de la misma factura. El importe de cada uno es opcional, basta el total. Para un servicio que no está en la lista, escríbelo en "Otro servicio". En "Tipos de servicio" puedes renombrar y archivar.
+- **Odómetro:** usa "Anotar odómetro" para guardar el kilometraje sin gasto. El número debe caber entre los registros anteriores y los posteriores.
+
+**Cuentas:** el gasto se registra en la cuenta o tarjeta que elijas, en cuotas si es con tarjeta, y cuenta una sola vez en el mes y en los informes. Para corregirlo o eliminarlo, abre el registro del vehículo (al hacer clic en el movimiento, en la pantalla del mes, llegas a él). Marca "No registrar en las cuentas" para un gasto antiguo o que ya registraste de otra forma.
+
+**Promedio:** se calcula entre dos tanques llenos, dividiendo los kilómetros por los litros que entraron después del primero. Las cargas parciales suman en el tramo. Si olvidaste registrar una carga, márcalo en la siguiente: solo ese tramo queda sin promedio. El promedio de cada combustible usa solo los tramos en los que al menos el 95% de lo consumido era de ese combustible, según lo que había en el tanque. Por eso, después de cambiar de combustible, el primer tramo suele quedar fuera.
+
 ### Informes
 
 Filtra por período, tipo, categoría, cuenta, persona o texto y descarga en CSV o PDF. El resumen para el impuesto de Brasil (IRPF) usa solo los ingresos y gastos en reales, muestra sin conversión los bienes en otra moneda y trae las criptomonedas por el costo en reales, con el código del grupo 08. Es solo una ayuda: valen los certificados de ingresos y los recibos.

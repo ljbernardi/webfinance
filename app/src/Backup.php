@@ -24,10 +24,25 @@ final class Backup
         'gf_investment_values' => [['date', 'value_cents'], ['investment_id' => 'gf_investments']],
         'gf_recurring' => [['type', 'description', 'amount_cents', 'day', 'generated_until', 'active', 'version'],
             ['account_id' => 'gf_accounts', 'card_id' => 'gf_cards', 'category_id' => 'gf_categories', 'person_id' => 'people']],
+        'gf_vehicles' => [['name', 'maker', 'model', 'plate', 'tank_ml', 'currency', 'archived', 'version'], []],
+        'gf_vehicle_services' => [['name', 'std', 'archived', 'version'], []],
+        'gf_vehicle_logs' => [['kind', 'date', 'odometer', 'amount_cents', 'full_tank', 'missed', 'place', 'note', 'version'], ['vehicle_id' => 'gf_vehicles']],
+        'gf_vehicle_fuels' => [['fuel', 'volume_ml', 'amount_cents'], ['log_id' => 'gf_vehicle_logs']],
+        'gf_vehicle_log_services' => [['amount_cents'], ['log_id' => 'gf_vehicle_logs', 'service_id' => 'gf_vehicle_services']],
         'gf_entries' => [['type', 'date', 'description', 'amount_cents', 'to_amount_cents', 'cost_cents', 'sale_cents', 'interest_cents', 'invoice_month', 'paid', 'group_key', 'part', 'parts', 'recurring_month', 'version'],
             ['account_id' => 'gf_accounts', 'to_account_id' => 'gf_accounts', 'card_id' => 'gf_cards', 'category_id' => 'gf_categories', 'person_id' => 'people',
-                'recurring_id' => 'gf_recurring', 'loan_id' => 'gf_loans', 'investment_id' => 'gf_investments']],
+                'recurring_id' => 'gf_recurring', 'loan_id' => 'gf_loans', 'investment_id' => 'gf_investments', 'vehicle_log_id' => 'gf_vehicle_logs']],
     ];
+
+    /** Tabelas sem espaço nem número próprios: a tabela de que dependem, a coluna que aponta para ela e a ordem. Somem junto com ela. */
+    private const array CHILDREN = [
+        'gf_investment_values' => ['gf_investments', 'investment_id', 't.date'],
+        'gf_vehicle_fuels' => ['gf_vehicle_logs', 'log_id', 't.fuel'],
+        'gf_vehicle_log_services' => ['gf_vehicle_logs', 'log_id', 't.service_id'],
+    ];
+
+    /** Tabelas que os backups até a 0.12.1 não têm. */
+    private const array LATER = ['gf_vehicles' => [], 'gf_vehicle_services' => [], 'gf_vehicle_logs' => [], 'gf_vehicle_fuels' => [], 'gf_vehicle_log_services' => []];
 
     /** Colunas que os backups antigos não têm. Até a 0.7.6, tudo era em reais; até a 0.8.0, não havia custo de criptomoeda. */
     private const array ABSENT = ['currency' => 'BRL', 'to_amount_cents' => null, 'cost_cents' => null, 'sale_cents' => null, 'opening_cost_cents' => null];
@@ -59,12 +74,10 @@ final class Backup
             'people' => array_column(Db::all('SELECT DISTINCT u.id, u.email FROM gf_users u JOIN gf_entries e ON e.person_id = u.id WHERE e.workspace_id = ?
                 UNION SELECT u.id, u.email FROM gf_users u JOIN gf_recurring r ON r.person_id = u.id WHERE r.workspace_id = ?', [$w['id'], $w['id']]), 'email', 'id'), 'tables' => []];
         foreach (self::TABLES as $t => [$cols, $refs]) {
-            $list = implode(', ', array_map(static fn (string $c): string => "t.$c", [...($t === 'gf_investment_values' ? [] : ['id']), ...$cols, ...array_keys($refs)]));
-            $d['tables'][$t] = Db::all("SELECT $list FROM $t t " . match ($t) {
-                'gf_investment_values' => 'JOIN gf_investments i ON i.id = t.investment_id WHERE i.workspace_id = ? ORDER BY i.id, t.date',
-                'gf_entries' => 'WHERE t.workspace_id = ? AND t.deleted_at IS NULL ORDER BY t.id',
-                default => 'WHERE t.workspace_id = ? ORDER BY t.id',
-            }, [$w['id']]);
+            $list = implode(', ', array_map(static fn (string $c): string => "t.$c", [...(isset(self::CHILDREN[$t]) ? [] : ['id']), ...$cols, ...array_keys($refs)]));
+            [$parent, $key, $order] = self::CHILDREN[$t] ?? [$t, 'id', ''];
+            $live = in_array($parent, ['gf_entries', 'gf_vehicle_logs'], true) ? ' AND p.deleted_at IS NULL' : '';
+            $d['tables'][$t] = Db::all("SELECT $list FROM $t t" . ($parent === $t ? str_replace('p.', 't.', " WHERE p.workspace_id = ?$live ORDER BY p.id") : " JOIN $parent p ON p.id = t.$key WHERE p.workspace_id = ?$live ORDER BY p.id, $order"), [$w['id']]);
         }
         return $d;
     }
@@ -89,11 +102,13 @@ final class Backup
     public static function takeOut(array $w): string
     {
         // Trava o conteúdo antes do retrato, para nada mudar entre a cópia e a exclusão.
-        $own = array_filter(array_keys(self::TABLES), static fn (string $t): bool => $t !== 'gf_investment_values');
+        $own = array_filter(array_keys(self::TABLES), static fn (string $t): bool => !isset(self::CHILDREN[$t]));
         foreach ($own as $t) {
             Db::run("SELECT id FROM $t WHERE workspace_id = ? FOR UPDATE", [$w['id']])->fetchAll();
         }
-        Db::run('SELECT v.date FROM gf_investment_values v JOIN gf_investments i ON i.id = v.investment_id WHERE i.workspace_id = ? FOR UPDATE', [$w['id']])->fetchAll();
+        foreach (self::CHILDREN as $t => [$parent, $key]) {
+            Db::run("SELECT t.$key FROM $t t JOIN $parent p ON p.id = t.$key WHERE p.workspace_id = ? FOR UPDATE", [$w['id']])->fetchAll();
+        }
         $data = self::snapshot($w);
         $raw = self::pack($data);
         try {
@@ -152,6 +167,7 @@ final class Backup
         if (!is_array($d) || !is_string($d['name'] ?? null) || !in_array($d['kind'] ?? null, ['casa', 'negocio'], true) || !is_array($d['tables'] ?? null) || !is_array($d['people'] ?? null) || !is_array($d['sums'] ?? null)) {
             throw $bad;
         }
+        $d['tables'] += self::LATER;
         $n = 0;
         foreach (self::TABLES as $t => $_) {
             if (!is_array($d['tables'][$t] ?? null) || ($n += count($d['tables'][$t])) > self::MAX_ROWS) {
@@ -232,7 +248,7 @@ final class Backup
             $map['people'][$old] = is_string($email) ? Db::value('SELECT u.id FROM gf_users u WHERE u.email = ? AND (? = 1 OR EXISTS (SELECT 1 FROM gf_org_members g WHERE g.user_id = u.id AND g.org_id = ?))', [$email, (int) $ours, $orgId]) : null;
         }
         foreach (self::TABLES as $t => [$cols, $refs]) {
-            $own = $t !== 'gf_investment_values';
+            $own = !isset(self::CHILDREN[$t]);
             $all = [...$cols, ...array_keys($refs), ...($own ? ['workspace_id', 'updated_by'] : [])];
             $sql = "INSERT INTO $t (" . implode(', ', $all) . ($own ? ', updated_at' : '') . ($t === 'gf_entries' ? ', created_at' : '') . ') VALUES (' . implode(', ', array_fill(0, count($all), '?')) . ($own ? ', UTC_TIMESTAMP()' : '') . ($t === 'gf_entries' ? ', UTC_TIMESTAMP()' : '') . ')';
             $st = Db::pdo()->prepare($sql);
@@ -270,7 +286,7 @@ final class Backup
                 self::markStandard($ws);
             }
         }
-        if (self::sums($ws) != $d['sums'] || !Ledger::currenciesMatch($ws)) {
+        if (self::sums($ws) != $d['sums'] || !Ledger::currenciesMatch($ws) || !Vehicles::valid($ws)) {
             throw $bad;
         }
         Audit::log('backup.restaurado', $user, $ws, t('{n} lançamentos', ['n' => count($d['tables']['gf_entries'])]));

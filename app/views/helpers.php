@@ -184,6 +184,25 @@ function options(array $list, string $empty = 'Escolha'): array
     return ['' => t($empty)] + array_column($list, 'name', 'id');
 }
 
+/** Litros, com a terceira casa só quando ela existe. */
+function liters(int $ml): string
+{
+    return Lang::number($ml / 1000, $ml % 10 ? 3 : 2) . ' l';
+}
+
+/** Quilômetros por litro. @param array{km:int,ml:int,cents:int}|null $s */
+function average(?array $s): string
+{
+    return $s ? Lang::number($s['km'] * 1000 / $s['ml'], 1) . ' km/l' : '';
+}
+
+/** Gasto por quilômetro, na moeda do veículo. */
+function perKm(int $cents, int $km, string $currency): string
+{
+    $d = Gf\Currency::digits($currency);
+    return e(Gf\Currency::symbol($currency) . ' ' . Lang::number($cents / 10 ** $d / $km, max(2, $d)));
+}
+
 /** Diz ao menu lateral em que espaço e seção a página está. */
 function place(array $w, string $section): void
 {
@@ -218,7 +237,7 @@ function archiveButton(array $w, string $what, array $i): string
 
 const SECTIONS = [
     ['mes' => 'Mês', 'cartoes' => 'Cartões', 'fixas' => 'Contas fixas', 'relatorios' => 'Relatórios'],
-    ['contas' => 'Contas', 'carteiras' => 'Carteiras', 'investimentos' => 'Investimentos', 'emprestimos' => 'Empréstimos'],
+    ['contas' => 'Contas', 'carteiras' => 'Carteiras', 'investimentos' => 'Investimentos', 'emprestimos' => 'Empréstimos', 'veiculos' => 'Veículos'],
     ['categorias' => 'Categorias', 'espaco' => 'Pessoas'],
 ];
 const ACCOUNT_KINDS = ['corrente' => 'Conta corrente', 'poupanca' => 'Poupança', 'dinheiro' => 'Dinheiro', 'outra' => 'Outra'];
@@ -300,6 +319,14 @@ const ACTION_NAMES = [
     'vale.alterado' => 'Alterou vale-alimentação',
     'categoria.criada' => 'Criou categoria',
     'categoria.alterada' => 'Alterou categoria',
+    'veiculo.criado' => 'Criou veículo',
+    'veiculo.alterado' => 'Alterou veículo',
+    'veiculo.registro_criado' => 'Registrou no veículo',
+    'veiculo.registro_alterado' => 'Alterou registro do veículo',
+    'veiculo.registro_excluido' => 'Excluiu registro do veículo',
+    'veiculo.registro_restaurado' => 'Restaurou registro do veículo',
+    'servico.criado' => 'Criou tipo de serviço',
+    'servico.alterado' => 'Alterou tipo de serviço',
     'cadastro.arquivado' => 'Arquivou',
     'cadastro.reativado' => 'Reativou',
     'organizacao.criada' => 'Criou a organização',

@@ -81,6 +81,18 @@ The principal doesn't count as money in or out, only interest does. For investme
 
 For a loan, click its name and use "Record transaction" at each payment, entering how much of it is interest. For something old, choose "Don't change account balances".
 
+### Vehicles
+
+In Vehicles, add each car or motorcycle with its name, make, model, plate and tank capacity. If you have more than one, choose which to see at the top of the page.
+
+- **Refueling:** enter the date, the odometer, the fuel, the liters and the amount paid. If you used more than one fuel, open "Another fuel in the same refueling" (up to three). Check "I filled the tank" when you fill it up.
+- **Maintenance:** check one or more services from the same invoice. The amount of each one is optional, the total is enough. For a service that is not on the list, type it in "Other service". In "Service types" you can rename and archive.
+- **Odometer:** use "Record odometer" to save the mileage without an expense. The number has to fit between the earlier and later records.
+
+**Accounts:** the expense goes to the account or card you choose, in installments if it is on a card, and counts only once in the month and in the reports. To correct or delete it, open the vehicle record (clicking the entry on the month page takes you there). Check "Do not add to the accounts" for an old expense or one already added in another way.
+
+**Average:** it is calculated between two full tanks, dividing the kilometers by the liters added after the first one. Partial refuelings add to the stretch. If you forgot to record a refueling, check that on the next one: only that stretch has no average. The average of each fuel uses only the stretches in which at least 95% of what was burned was that fuel, based on what was in the tank. That is why the first stretch after switching fuels is usually left out.
+
 ### Reports
 
 Filter by period, type, category, account, person or text, and download as CSV or PDF. The summary for the Brazilian income tax (IRPF) uses only income and expenses in reais, shows assets in other currencies unconverted, and lists cryptocurrencies at their cost in reais, with the group 08 code. It is only an aid: the official income statements and receipts prevail.
