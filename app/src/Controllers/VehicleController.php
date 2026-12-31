@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Db, HttpError, Lang, Ledger, Money, Month, RateLimit, Request, Session, UserError, Vehicles, View, Voucher, Workspaces};
+use Gf\{App, Db, HttpError, Lang, Ledger, Money, Month, RateLimit, Reminders, Request, Session, UserError, Vehicles, View, Voucher, Workspaces};
 
 final class VehicleController
 {
@@ -34,10 +34,10 @@ final class VehicleController
         if ($undo) {
             Session::set('desfazer_veiculo', null);
         }
-        $km = array_filter(array_column($logs, 'odometer'), static fn (?int $x): bool => $x !== null);
         View::show('veiculos', $v['name'] ?? t('Veículos'), [
-            'w' => $w, 'canEdit' => $w['role'] !== 'leitor', 'list' => $list, 'v' => $v, 'use' => $v ? Vehicles::consumption($logs, $v['tank_ml']) : null,
-            'km' => $km ? max($km) : null, 'years' => $years, 'y' => $y, 'sum' => Vehicles::year($logs, $y),
+            'w' => $w, 'canEdit' => $w['role'] !== 'leitor', 'list' => $list, 'v' => $v, 'use' => $use = $v ? Vehicles::consumption($logs, $v['tank_ml']) : null, 'flex' => $v ? Vehicles::flex($logs, $use) : null, 'reminders' => $v ? Reminders::of($w['id'], $id) : [],
+            'alerts' => Reminders::alerts($w['id']),
+            'km' => $v ? Vehicles::km($id) : null, 'years' => $years, 'y' => $y, 'sum' => Vehicles::year($logs, $y),
             'rows' => array_reverse(array_values(array_filter($logs, static fn (array $l): bool => str_starts_with($l['date'], $y)))),
             'undo' => is_array($undo) && $undo[0] === $w['id'] ? $undo[1] : null,
         ]);
@@ -90,13 +90,12 @@ final class VehicleController
     {
         $used = static fn (string $col): ?int => $old['entries'][0][$col] ?? null;
         $keep = static fn (array $list, ?int $id): array => array_values(array_filter($list, static fn (array $i): bool => $i['currency'] === $v['currency'] && (!$i['archived'] || $i['id'] === $id)));
-        View::show('veiculo-registro', t($old ? 'Editar registro' : ['abastecimento' => 'Novo abastecimento', 'manutencao' => 'Nova manutenção', 'odometro' => 'Anotar odômetro'][$kind]), [
+        View::show('veiculo-registro', t($old ? 'Editar registro' : ['abastecimento' => 'Novo abastecimento', 'manutencao' => 'Nova manutenção', 'despesa' => 'Nova despesa do veículo', 'odometro' => 'Anotar odômetro'][$kind]), [
             'w' => $w, 'v' => $v, 'kind' => $kind, 'x' => $x, 'old' => $old, 'error' => $error,
             'accounts' => array_values(array_filter($keep(Ledger::items('conta', $w['id']), $used('account_id')), static fn (array $a): bool => !Voucher::is($a))),
             'cards' => $keep(Ledger::items('cartao', $w['id']), $used('card_id')),
-            'categories' => array_values(array_filter(Ledger::items('categoria', $w['id']), static fn (array $c): bool => $c['type'] === 'despesa' && (!$c['archived'] || $c['id'] === $used('category_id')))),
             'people' => Workspaces::people($w['id']),
-            'services' => $kind === 'manutencao' ? array_values(array_filter(Ledger::items('servico', $w['id']), static fn (array $s): bool => !$s['archived'] || array_key_exists($s['id'], $old['services'] ?? []))) : [],
+            'services' => $kind === 'manutencao' ? Vehicles::types() : [],
             'last' => Db::one('SELECT date, odometer FROM gf_vehicle_logs WHERE vehicle_id = ? AND odometer IS NOT NULL AND deleted_at IS NULL ORDER BY odometer DESC LIMIT 1', [$v['id']]),
         ], $error === null ? 200 : 422);
     }
@@ -112,14 +111,38 @@ final class VehicleController
         $v = Ledger::item('veiculo', $w['id'], Request::int('v'));
         $kind = Request::query('tipo');
         $kind = isset(Vehicles::KINDS[$kind]) ? $kind : 'abastecimento';
-        // Repete a conta, a categoria e o combustível do último registro igual.
-        $last = Db::one("SELECT e.account_id, e.card_id, e.category_id FROM gf_entries e JOIN gf_vehicle_logs l ON l.id = e.vehicle_log_id WHERE e.workspace_id = ? AND l.kind = ? AND e.deleted_at IS NULL ORDER BY l.vehicle_id = ? DESC, l.id DESC LIMIT 1", [$w['id'], $kind, $v['id']]);
+        // Repete a conta e o combustível do último registro igual.
+        $last = Db::one("SELECT e.account_id, e.card_id FROM gf_entries e JOIN gf_vehicle_logs l ON l.id = e.vehicle_log_id WHERE e.workspace_id = ? AND l.kind = ? AND e.deleted_at IS NULL ORDER BY l.vehicle_id = ? DESC, l.id DESC LIMIT 1", [$w['id'], $kind, $v['id']]);
         $fuel = Db::value('SELECT f.fuel FROM gf_vehicle_fuels f JOIN gf_vehicle_logs l ON l.id = f.log_id WHERE l.vehicle_id = ? AND l.deleted_at IS NULL ORDER BY l.date DESC, l.id DESC, f.volume_ml DESC LIMIT 1', [$v['id']]);
-        $this->logForm($w, $v, $kind, [
+        // Vindo de um lembrete, o serviço dele já vem marcado.
+        $r = Request::int('lembrete') ? Reminders::one($w['id'], Request::int('lembrete')) : null;
+        $r = $r && $r['vehicle_id'] === $v['id'] ? $r : null;
+        $this->logForm($w, $v, $kind, ($r ? ['reminder' => (string) $r['id']] + $this->itemValues($kind, [$r + ['amount_cents' => null]], $v['currency']) : []) + [
             'date' => Month::today(), 'fuel1' => (string) $fuel, 'full' => '1', 'paid' => '1', 'parts' => '1', 'person' => (string) Session::userId(),
             'where' => $last ? ($last['card_id'] !== null ? "k{$last['card_id']}" : "c{$last['account_id']}") : '',
-            'category' => (string) ($last['category_id'] ?? Db::value("SELECT id FROM gf_categories WHERE workspace_id = ? AND type = 'despesa' AND archived = 0 AND std IN (?, ?) ORDER BY std = ? DESC LIMIT 1", [$w['id'], 'Veículo', 'Transporte', 'Veículo'])),
         ]);
+    }
+
+    /** Serviços ou despesa como campos do formulário. O que não está mais na lista aparece em "Outro". @return array<string,string> */
+    private function itemValues(string $kind, array $items, string $currency): array
+    {
+        if ($kind === 'despesa') {
+            $i = $items[0] ?? ['name' => '', 'std' => null];
+            return in_array($i['std'], Vehicles::EXPENSES, true) ? ['expense' => $i['std']] : ['expense' => 'outra', 'expense_name' => $i['name']];
+        }
+        $types = array_column($kind === 'manutencao' ? Vehicles::types() : [], 'id', 'name');
+        $x = [];
+        $n = 0;
+        foreach ($items as $i) {
+            $cents = $i['amount_cents'] === null ? '' : Money::plain($i['amount_cents'], $currency);
+            if (isset($types[$i['name']])) {
+                $x += ["service{$types[$i['name']]}" => '1', "price{$types[$i['name']]}" => $cents];
+            } else {
+                $n++;
+                $x += ["other$n" => $i['name'], "other_price$n" => $cents];
+            }
+        }
+        return $x;
     }
 
     /** @return array<string,string> */
@@ -131,11 +154,9 @@ final class VehicleController
             $n = $i + 1;
             $x += ["fuel$n" => $f['fuel'], "liters$n" => self::liters($f['volume_ml']), "value$n" => Money::plain($f['amount_cents'], $currency)];
         }
-        foreach ($l['services'] as $s => $cents) {
-            $x += ["service$s" => '1', "price$s" => $cents === null ? '' : Money::plain($cents, $currency)];
-        }
+        $x += $this->itemValues($l['kind'], $l['items'], $currency);
         if ($e = $l['entries'][0] ?? null) {
-            $x = ['where' => $e['card_id'] !== null ? "k{$e['card_id']}" : "c{$e['account_id']}", 'category' => (string) $e['category_id'], 'person' => (string) $e['person_id'], 'paid' => (string) $e['paid'],
+            $x = ['where' => $e['card_id'] !== null ? "k{$e['card_id']}" : "c{$e['account_id']}", 'person' => (string) $e['person_id'], 'paid' => (string) $e['paid'],
                 'invoice' => $e['invoice_month'] ? substr($e['invoice_month'], 0, 7) : '', 'parts' => (string) count($l['entries'])] + $x;
         }
         return $x;
@@ -156,7 +177,7 @@ final class VehicleController
             $this->logForm($w, $v, $old['kind'] ?? $kind, $typed, $old, $e->getMessage());
             return;
         }
-        Session::flash('ok', t(['abastecimento' => 'Abastecimento salvo.', 'manutencao' => 'Manutenção salva.', 'odometro' => 'Odômetro salvo.'][$old['kind'] ?? $kind]));
+        Session::flash('ok', t(['abastecimento' => 'Abastecimento salvo.', 'manutencao' => 'Manutenção salva.', 'despesa' => 'Despesa salva.', 'odometro' => 'Odômetro salvo.'][$old['kind'] ?? $kind]));
         App::redirect('veiculos', ['e' => $w['id'], 'v' => $v['id'], 'ano' => substr(Request::text('date'), 0, 4)]);
     }
 
@@ -182,19 +203,43 @@ final class VehicleController
         $this->act(static fn () => [Vehicles::restoreLog($w['id'], Request::int('id'))], t('Registro restaurado.'), 'veiculos', ['e' => $w['id']]);
     }
 
-    public function services(): void
+    /** @param array<string,string> $x */
+    private function reminderForm(array $w, array $v, ?array $old, array $x, ?string $error = null): void
     {
-        $w = $this->space('leitor');
-        $canEdit = $w['role'] !== 'leitor';
-        View::show('servicos', t('Tipos de serviço'), ['w' => $w, 'canEdit' => $canEdit, 'list' => Ledger::items('servico', $w['id']),
-            'edit' => $canEdit && Request::int('editar') ? Ledger::item('servico', $w['id'], Request::int('editar')) : null]);
+        View::show('lembrete', t($old ? 'Editar lembrete' : 'Novo lembrete'), ['w' => $w, 'v' => $v, 'old' => $old, 'x' => $x, 'error' => $error, 'names' => Reminders::names(), 'km' => Vehicles::km($v['id'])], $error === null ? 200 : 422);
     }
 
-    public function saveService(): void
+    public function reminder(): void
     {
         $w = $this->space('editor');
-        $this->act(static function () use ($w): void {
-            Db::tx(static fn () => Vehicles::saveService($w['id'], Request::int('id'), Request::int('version'), Request::name('name', 'o nome', 60)));
-        }, t('Tipo de serviço salvo.'), 'servicos', ['e' => $w['id']]);
+        $r = Request::int('id') ? Reminders::one($w['id'], Request::int('id')) : null;
+        $v = Ledger::item('veiculo', $w['id'], $r['vehicle_id'] ?? Request::int('v'));
+        $km = static fn (?int $n): string => $n === null ? '' : Lang::number($n);
+        $known = $r && in_array($r['name'], Reminders::names(), true);
+        $this->reminderForm($w, $v, $r, $r ? ['version' => (string) $r['version'], 'what' => $known ? $r['name'] : 'outro', 'what_name' => $known ? '' : $r['name'], 'due_date' => (string) $r['due_date'], 'due_km' => $km($r['due_km']),
+            'every_months' => (string) $r['every_months'], 'every_km' => $km($r['every_km']), 'mail' => (string) $r['mail']] : ['mail' => '1']);
+    }
+
+    public function saveReminder(): void
+    {
+        $w = $this->space('editor');
+        $id = Request::int('id');
+        $old = $id ? Reminders::one($w['id'], $id) : null;
+        $v = Ledger::item('veiculo', $w['id'], $old['vehicle_id'] ?? Request::int('v'));
+        try {
+            Reminders::save($w['id'], $v, $old, Request::int('version'));
+        } catch (UserError $e) {
+            $this->reminderForm($w, $v, $old, $this->typed(['version', 'what', 'what_name', 'due_date', 'due_km', 'every_months', 'every_km', 'mail']), $e->getMessage());
+            return;
+        }
+        Session::flash('ok', t('Lembrete salvo.'));
+        App::redirect('veiculos', ['e' => $w['id'], 'v' => $v['id']]);
+    }
+
+    public function deleteReminder(): void
+    {
+        $w = $this->space('editor');
+        $r = Reminders::one($w['id'], Request::int('id'));
+        $this->act(static fn () => Reminders::delete($w['id'], $r), t('Lembrete excluído.'), 'veiculos', ['e' => $w['id'], 'v' => $r['vehicle_id']]);
     }
 }

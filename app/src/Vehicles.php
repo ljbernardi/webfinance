@@ -11,12 +11,16 @@ namespace Gf;
 final class Vehicles
 {
     public const array FUELS = ['gasolina' => 'Gasolina', 'gasolina_aditivada' => 'Gasolina aditivada', 'gasolina_premium' => 'Gasolina premium', 'etanol' => 'Etanol', 'diesel' => 'Diesel', 'diesel_s10' => 'Diesel S10'];
-    public const array KINDS = ['abastecimento' => 'Abastecimento', 'manutencao' => 'Manutenção', 'odometro' => 'Odômetro'];
+    public const array KINDS = ['abastecimento' => 'Abastecimento', 'manutencao' => 'Manutenção', 'despesa' => 'Outra despesa', 'odometro' => 'Odômetro'];
     /** Combustíveis diferentes em um abastecimento. */
     public const int MAX_FUELS = 3;
     /** Tipos de serviço que vêm prontos. Aparecem no idioma de cada pessoa, como as categorias padrão. */
-    private const array SERVICES = ['Ar Condicionado', 'Bateria', 'Correias', 'Discos de Freio', 'Filtro de Ar', 'Filtro de Combustível', 'Filtro de Óleo', 'Fluido de Freio', 'Lava-rápido', 'Luzes', 'Mão de obra',
+    public const array SERVICES = ['Ar Condicionado', 'Bateria', 'Correias', 'Discos de Freio', 'Filtro de Ar', 'Filtro de Combustível', 'Filtro de Óleo', 'Fluido de Freio', 'Lava-rápido', 'Luzes', 'Mão de obra',
         'Pastilha de Freio', 'Pneus', 'Pneus - Alinhamento/Balanceamento', 'Pneus - Calibragem', 'Pneus - Rodízio', 'Revisão', 'Suspensão/Amortecedores', 'Troca de Óleo'];
+    /** Outras despesas do veículo. */
+    public const array EXPENSES = ['IPVA', 'Licenciamento', 'Seguro', 'Multa', 'Pedágio', 'Estacionamento'];
+    /** Nas contas, todo gasto de veículo aparece com esta categoria. O detalhe fica só no veículo. */
+    private const string CATEGORY = 'Veículo';
     /** Parte do que foi gasto no trecho que precisa ser de um combustível só para contar na média dele. */
     private const float PURE = 0.95;
 
@@ -32,7 +36,7 @@ final class Vehicles
     }
 
     /** Quilômetros inteiros, com ou sem separador de milhar. */
-    private static function odometer(string $s): int
+    public static function odometer(string $s): int
     {
         $s = (string) preg_replace('/\s|km$/iu', '', $s);
         if (!preg_match('/^(\d{1,7}|\d{1,3}([.,]\d{3}){1,2})$/D', $s) || ($km = (int) preg_replace('/\D/', '', $s)) > 9_999_999) {
@@ -58,7 +62,6 @@ final class Vehicles
             }
             $new = Ledger::saveItem('veiculo', $ws, $id, Request::int('version'), $d);
             if (!$id) {
-                self::seed($ws);
                 if ($km !== null) {
                     Db::run("INSERT INTO gf_vehicle_logs (workspace_id, vehicle_id, kind, date, odometer, updated_by, updated_at) VALUES (?, ?, 'odometro', ?, ?, ?, UTC_TIMESTAMP())", [$ws, $new, Month::today(), $km, Session::userId()]);
                 }
@@ -68,22 +71,51 @@ final class Vehicles
         });
     }
 
-    /** Os tipos padrão entram junto com o primeiro veículo do espaço. */
-    private static function seed(int $ws): void
+    /** Tipos de serviço do sistema, no idioma da pessoa. @return list<array<string,mixed>> */
+    public static function types(bool $archived = false): array
     {
-        if (!Db::value('SELECT 1 FROM gf_vehicle_services WHERE workspace_id = ? LIMIT 1', [$ws])) {
-            foreach (self::SERVICES as $n) {
-                Db::run('INSERT IGNORE INTO gf_vehicle_services (workspace_id, name, std, updated_at) VALUES (?, ?, ?, UTC_TIMESTAMP())', [$ws, $n, $n]);
-            }
-        }
+        return Categories::sorted(Db::all('SELECT * FROM gf_vehicle_services' . ($archived ? '' : ' WHERE archived = 0')));
     }
 
-    public static function saveService(int $ws, int $id, int $version, string $name): int
+    /** Cria (id 0), renomeia ou arquiva um tipo de serviço, para todas as organizações. */
+    public static function saveType(int $id, int $version, ?string $name): void
     {
-        $std = Categories::match(self::SERVICES, $name);
-        $new = Ledger::saveItem('servico', $ws, $id, $version, ['name' => $std ?? $name, 'std' => $std]);
-        Audit::log($id ? 'servico.alterado' : 'servico.criado', Auth::user(), $ws, $name);
-        return $new;
+        $old = $id ? Db::one('SELECT * FROM gf_vehicle_services WHERE id = ?', [$id]) ?? throw HttpError::notFound() : null;
+        $std = $name === null ? $old['std'] : Categories::match(self::SERVICES, $name);
+        try {
+            if (!$old) {
+                Db::run('INSERT INTO gf_vehicle_services (name, std) VALUES (?, ?)', [$std ?? $name, $std]);
+            } elseif (Db::run('UPDATE gf_vehicle_services SET name = ?, std = ?, archived = ?, version = version + 1 WHERE id = ? AND version = ?',
+                [$name === null ? $old['name'] : $std ?? $name, $std, $name === null ? 1 - $old['archived'] : $old['archived'], $id, $version])->rowCount() !== 1) {
+                throw new UserError('Outra pessoa alterou este cadastro enquanto você editava. Confira os valores atuais e salve de novo.');
+            }
+        } catch (\PDOException $e) {
+            throw ($e->errorInfo[1] ?? 0) === 1062 ? new UserError('Já existe um cadastro com este nome.') : $e;
+        }
+        Audit::log($name === null && !$old['archived'] ? 'sistema.servico_arquivado' : 'sistema.servico', Auth::user(), null, $name ?? $old['name']);
+    }
+
+    /** Nome digitado ou escolhido, como fica gravado: o padrão em português, se for um deles. @return array{name:string,std:?string,amount_cents:?int} */
+    public static function item(string $name, array $known, ?int $cents): array
+    {
+        if ($name === '') {
+            throw new UserError('Escolha o tipo.');
+        }
+        $std = Categories::match($known, $name);
+        return ['name' => $std ?? $name, 'std' => $std, 'amount_cents' => $cents];
+    }
+
+    /** @param list<array<string,mixed>> $items @return list<array<string,mixed>> */
+    private static function shown(array $items): array
+    {
+        return array_map(static fn (array $x): array => Categories::show($x, 'name', 'std'), $items);
+    }
+
+    /** Categoria dos gastos de veículo. Espaço de negócio não a tem de início, então ela nasce no primeiro gasto. */
+    private static function category(int $ws): int
+    {
+        return Db::value("SELECT id FROM gf_categories WHERE workspace_id = ? AND type = 'despesa' AND (std = ? OR name = ?) ORDER BY std IS NULL LIMIT 1", [$ws, self::CATEGORY, self::CATEGORY])
+            ?? Ledger::saveItem('categoria', $ws, 0, 0, ['type' => 'despesa', 'name' => self::CATEGORY, 'std' => self::CATEGORY]);
     }
 
     // ---------------------------------------------------------------- registros
@@ -93,7 +125,7 @@ final class Vehicles
     {
         $l = Db::one('SELECT l.*, u.name AS updated_name FROM gf_vehicle_logs l LEFT JOIN gf_users u ON u.id = l.updated_by WHERE l.id = ? AND l.workspace_id = ? AND l.deleted_at IS NULL', [$id, $ws]) ?? throw HttpError::notFound();
         $l['fuels'] = Db::all('SELECT * FROM gf_vehicle_fuels WHERE log_id = ? ORDER BY volume_ml DESC, fuel', [$id]);
-        $l['services'] = array_column(Db::all('SELECT service_id, amount_cents FROM gf_vehicle_log_services WHERE log_id = ?', [$id]), 'amount_cents', 'service_id');
+        $l['items'] = self::shown(Db::all('SELECT name, std, amount_cents FROM gf_vehicle_items WHERE log_id = ? ORDER BY name', [$id]));
         $l['entries'] = self::entries($ws, $id);
         return $l;
     }
@@ -108,14 +140,14 @@ final class Vehicles
     public static function history(int $ws, int $vehicle): array
     {
         $where = 'l.workspace_id = ? AND l.vehicle_id = ? AND l.deleted_at IS NULL';
-        $fuels = $services = [];
+        $fuels = $items = [];
         foreach (Db::all("SELECT f.* FROM gf_vehicle_fuels f JOIN gf_vehicle_logs l ON l.id = f.log_id WHERE $where ORDER BY f.volume_ml DESC, f.fuel", [$ws, $vehicle]) as $f) {
             $fuels[$f['log_id']][] = $f;
         }
-        foreach (Db::all("SELECT x.log_id, x.amount_cents, s.name, s.std FROM gf_vehicle_log_services x JOIN gf_vehicle_logs l ON l.id = x.log_id JOIN gf_vehicle_services s ON s.id = x.service_id WHERE $where ORDER BY s.name", [$ws, $vehicle]) as $s) {
-            $services[$s['log_id']][] = Categories::show($s, 'name', 'std');
+        foreach (Db::all("SELECT x.* FROM gf_vehicle_items x JOIN gf_vehicle_logs l ON l.id = x.log_id WHERE $where ORDER BY x.name", [$ws, $vehicle]) as $s) {
+            $items[$s['log_id']][] = Categories::show($s, 'name', 'std');
         }
-        return array_map(static fn (array $l): array => $l + ['fuels' => $fuels[$l['id']] ?? [], 'services' => $services[$l['id']] ?? []],
+        return array_map(static fn (array $l): array => $l + ['fuels' => $fuels[$l['id']] ?? [], 'items' => $items[$l['id']] ?? []],
             Db::all("SELECT l.*, EXISTS (SELECT 1 FROM gf_entries e WHERE e.vehicle_log_id = l.id AND e.deleted_at IS NULL) AS in_ledger FROM gf_vehicle_logs l WHERE $where ORDER BY l.date, l.odometer, l.id", [$ws, $vehicle]));
     }
 
@@ -192,16 +224,16 @@ final class Vehicles
         return [$mix, $burnt];
     }
 
-    /** Gastos e quilômetros de um ano. @return array{fuel:int,service:int,km:?int} */
+    /** Gastos e quilômetros de um ano. @return array{abastecimento:int,manutencao:int,despesa:int,odometro:int,km:?int} */
     public static function year(array $logs, string $year): array
     {
-        $out = ['fuel' => 0, 'service' => 0, 'km' => null];
+        $out = ['abastecimento' => 0, 'manutencao' => 0, 'despesa' => 0, 'odometro' => 0, 'km' => null];
         $before = null;
         $in = [];
         foreach ($logs as $l) {
             $y = substr($l['date'], 0, 4);
             if ($y === $year) {
-                $out[$l['kind'] === 'abastecimento' ? 'fuel' : 'service'] += $l['amount_cents'];
+                $out[$l['kind']] += $l['amount_cents'];
             }
             if ($l['odometer'] !== null && $y < $year) {
                 $before = max($before ?? 0, $l['odometer']);
@@ -214,6 +246,30 @@ final class Vehicles
             $out['km'] = max($in) - $first;
         }
         return $out;
+    }
+
+    /**
+     * Quanto o etanol rende diante da gasolina neste veículo e os últimos preços pagos. Nulo se ele não usa os dois.
+     *
+     * @return array{ratio:?float,etanol:array{date:string,price:float},gasolina:array{date:string,price:float}}|null price é por litro
+     */
+    public static function flex(array $logs, array $use): ?array
+    {
+        $kml = $last = [];
+        foreach ($use['fuels'] as $k => $s) {
+            $k = explode('_', $k)[0];
+            $kml[$k] = ['km' => ($kml[$k]['km'] ?? 0) + $s['km'], 'ml' => ($kml[$k]['ml'] ?? 0) + $s['ml']];
+        }
+        foreach ($logs as $l) {
+            foreach ($l['fuels'] as $f) {
+                $last[explode('_', $f['fuel'])[0]] = ['date' => $l['date'], 'price' => $f['amount_cents'] * 1000 / $f['volume_ml']];
+            }
+        }
+        if (!isset($last['etanol'], $last['gasolina'])) {
+            return null;
+        }
+        $ratio = isset($kml['etanol'], $kml['gasolina']) ? ($kml['etanol']['km'] / $kml['etanol']['ml']) / ($kml['gasolina']['km'] / $kml['gasolina']['ml']) : null;
+        return ['ratio' => $ratio, 'etanol' => $last['etanol'], 'gasolina' => $last['gasolina']];
     }
 
     // ---------------------------------------------------------------- gravação
@@ -235,19 +291,21 @@ final class Vehicles
             }
             $d = ['kind' => $kind, 'date' => $date, 'odometer' => null, 'amount_cents' => 0, 'full_tank' => 0, 'missed' => 0,
                 'place' => mb_substr(Request::text('place'), 0, 60), 'note' => mb_substr(Request::text('note'), 0, 200)];
-            if ($kind !== 'manutencao' || Request::text('odometer') !== '') {
+            if (in_array($kind, ['abastecimento', 'odometro'], true) || Request::text('odometer') !== '') {
                 $d['odometer'] = self::odometer(Request::text('odometer'));
                 self::checkOdometer($v['id'], $id, $date, $d['odometer']);
             }
-            $fuels = $services = [];
-            $names = '';
+            $fuels = $items = [];
             if ($kind === 'abastecimento') {
                 $fuels = self::readFuels($v);
                 $d['amount_cents'] = array_sum(array_column($fuels, 'amount_cents'));
                 $d['full_tank'] = (int) (Request::raw('full') === '1');
                 $d['missed'] = (int) (Request::raw('missed') === '1');
             } elseif ($kind === 'manutencao') {
-                [$services, $d['amount_cents'], $names] = self::readServices($ws, $v['currency'], $old['services'] ?? []);
+                [$items, $d['amount_cents']] = self::readServices($v['currency']);
+            } elseif ($kind === 'despesa') {
+                $d['amount_cents'] = Money::parse(Request::text('total'), $v['currency']);
+                $items = [self::item(Request::text('expense') === 'outra' ? Request::name('expense_name', 'o nome da despesa', 60) : Request::text('expense'), self::EXPENSES, null)];
             }
             if ($old) {
                 $set = implode(', ', array_map(static fn (string $c): string => "$c = ?", array_keys($d)));
@@ -256,7 +314,7 @@ final class Vehicles
                     throw new UserError('Outra pessoa alterou este registro enquanto você editava. Nada foi gravado. Abra o registro de novo para ver os valores atuais.');
                 }
                 Db::run('DELETE FROM gf_vehicle_fuels WHERE log_id = ?', [$id]);
-                Db::run('DELETE FROM gf_vehicle_log_services WHERE log_id = ?', [$id]);
+                Db::run('DELETE FROM gf_vehicle_items WHERE log_id = ?', [$id]);
             } else {
                 $d += ['workspace_id' => $ws, 'vehicle_id' => $v['id'], 'updated_by' => Session::userId()];
                 Db::run('INSERT INTO gf_vehicle_logs (' . implode(', ', array_keys($d)) . ', updated_at) VALUES (' . str_repeat('?, ', count($d)) . 'UTC_TIMESTAMP())', array_values($d));
@@ -265,14 +323,22 @@ final class Vehicles
             foreach ($fuels as $f) {
                 Db::run('INSERT INTO gf_vehicle_fuels (log_id, fuel, volume_ml, amount_cents) VALUES (?, ?, ?, ?)', [$log, $f['fuel'], $f['volume_ml'], $f['amount_cents']]);
             }
-            foreach ($services as $s => $cents) {
-                Db::run('INSERT INTO gf_vehicle_log_services (log_id, service_id, amount_cents) VALUES (?, ?, ?)', [$log, $s, $cents]);
+            foreach ($items as $x) {
+                Db::run('INSERT INTO gf_vehicle_items (log_id, name, std, amount_cents) VALUES (?, ?, ?, ?)', [$log, $x['name'], $x['std'], $x['amount_cents']]);
             }
-            $title = t($kind === 'abastecimento' ? 'Abastecimento: {veiculo}' : 'Manutenção: {veiculo}', ['veiculo' => $v['name']]) . ($names !== '' ? " ($names)" : '') . ($d['place'] !== '' ? ", {$d['place']}" : '');
-            self::post($ws, $log, $old['entries'] ?? [], mb_strlen($title) > 120 ? mb_substr($title, 0, 119) . '…' : $title, $d['amount_cents'], $v['currency']);
+            self::post($ws, $log, $old['entries'] ?? [], $d['amount_cents'], $v['currency']);
+            if (!$old && $items) {
+                Reminders::settle($ws, $v['id'], $log, $date, $d['odometer'], $items, Request::int('reminder'));
+            }
             Audit::log($old ? 'veiculo.registro_alterado' : 'veiculo.registro_criado', Auth::user(), $ws, ($old ? self::describe($old, $v) . ' → ' : '') . self::describe($d, $v));
             return $v['id'];
         });
+    }
+
+    /** Maior odômetro registrado. */
+    public static function km(int $vehicle): ?int
+    {
+        return Db::value('SELECT MAX(odometer) FROM gf_vehicle_logs WHERE vehicle_id = ? AND deleted_at IS NULL', [$vehicle]);
     }
 
     /** O odômetro só sobe: precisa caber entre os registros de antes e os de depois. No mesmo dia, a ordem é a do próprio odômetro. */
@@ -312,46 +378,46 @@ final class Vehicles
         return array_values($out);
     }
 
-    /** @param array<int,?int> $before serviços que o registro já tinha @return array{array<int,?int>,int,string} serviço => valor, total e nomes */
-    private static function readServices(int $ws, string $currency, array $before): array
+    /** Serviços marcados na lista e os digitados em "Outro", que valem só nesta nota. @return array{list<array{name:string,std:?string,amount_cents:?int}>,int} itens e total */
+    private static function readServices(string $currency): array
     {
         $value = static fn (string $k): ?int => Request::text($k) === '' ? null : Money::parse(Request::text($k), $currency, false, true);
-        $out = $names = [];
-        foreach (Ledger::items('servico', $ws) as $s) {
-            if (Request::raw("service{$s['id']}") === '1' && (!$s['archived'] || array_key_exists($s['id'], $before))) {
-                $out[$s['id']] = $value("price{$s['id']}");
-                $names[] = $s['name'];
+        $out = [];
+        $add = static function (array $x) use (&$out): void {
+            $k = Categories::fold($x['name']);
+            if (isset($out[$k])) {
+                throw new UserError('O serviço {nome} está duas vezes na nota.', ['nome' => Lang::text($x['name'])]);
+            }
+            $out[$k] = $x;
+        };
+        foreach (self::types() as $s) {
+            if (Request::raw("service{$s['id']}") === '1') {
+                $add(['name' => $s['std'] ?? $s['name'], 'std' => $s['std'], 'amount_cents' => $value("price{$s['id']}")]);
             }
         }
-        $new = Request::text('new_service');
-        if ($new !== '') {
-            $new = Request::name('new_service', 'o tipo de serviço', 60);
-            $std = Categories::match(self::SERVICES, $new);
-            $found = Db::one('SELECT id, archived FROM gf_vehicle_services WHERE workspace_id = ? AND (name = ? OR std = ?) LIMIT 1', [$ws, $new, $std]);
-            if ($found && $found['archived']) {
-                throw new UserError('Reative antes {nome}, que está arquivado.', ['nome' => $new]);
+        for ($i = 1; $i <= 60 && (isset($_POST["other$i"]) || isset($_POST["other_price$i"])); $i++) {
+            if (Request::text("other$i") !== '') {
+                $add(self::item(Request::name("other$i", 'o nome do serviço', 60), self::SERVICES, $value("other_price$i")));
+            } elseif (Request::text("other_price$i") !== '') {
+                throw new UserError('Escreva o nome do outro serviço.');
             }
-            $id = $found['id'] ?? self::saveService($ws, 0, 0, $new);
-            if (!array_key_exists($id, $out)) {
-                $names[] = $new;
-            }
-            $out[$id] = $value('new_price') ?? $out[$id] ?? null;
         }
         if (!$out) {
             throw new UserError('Escolha pelo menos um serviço.');
         }
-        $sum = array_sum($out);
+        $cents = array_column($out, 'amount_cents');
+        $sum = array_sum($cents);
         $total = $value('total');
         if ($total === null) {
-            if (in_array(null, $out, true)) {
+            if (in_array(null, $cents, true)) {
                 throw new UserError('Informe o total da nota ou o valor de cada serviço.');
             }
             $total = $sum;
         }
-        if ($sum > $total || ($sum !== $total && !in_array(null, $out, true))) {
+        if ($sum > $total || ($sum !== $total && !in_array(null, $cents, true))) {
             throw new UserError('Os valores dos serviços somam {soma}, e o total da nota é {total}. Confira os dois.', ['soma' => Money::format($sum, $currency), 'total' => Money::format($total, $currency)]);
         }
-        return [$out, $total, implode(', ', $names)];
+        return [array_values($out), $total];
     }
 
     /**
@@ -360,14 +426,15 @@ final class Vehicles
      *
      * @param list<array<string,mixed>> $old
      */
-    private static function post(int $ws, int $log, array $old, string $title, int $cents, string $currency): void
+    private static function post(int $ws, int $log, array $old, int $cents, string $currency): void
     {
         $rows = [];
         if ($cents > 0 && Request::raw('outside') !== '1') {
             // A conferência dos campos é a mesma dos lançamentos.
-            $_POST['description'] = $title;
+            $_POST['description'] = t('Veículos');
+            $_POST['category'] = (string) $category = self::category($ws);
             $_POST['amount'] = Money::plain($cents, $currency);
-            $d = Ledger::read($ws, 'despesa', $old[0] ?? null);
+            $d = Ledger::read($ws, 'despesa', ['category_id' => $category] + ($old[0] ?? []));
             if (Ledger::currency($d) !== $currency || ($d['account_id'] !== null && Voucher::is(Ledger::item('conta', $ws, $d['account_id'])))) {
                 throw new UserError('Escolha uma conta ou um cartão em {moeda}, a moeda deste veículo.', ['moeda' => $currency]);
             }
@@ -411,6 +478,7 @@ final class Vehicles
                 throw new UserError('Outra pessoa alterou este registro. Confira os valores atuais antes de excluir.');
             }
             Db::run('UPDATE gf_entries SET deleted_at = UTC_TIMESTAMP(), updated_by = ?, updated_at = UTC_TIMESTAMP(), version = version + 1 WHERE workspace_id = ? AND vehicle_log_id = ? AND deleted_at IS NULL', [Session::userId(), $ws, $id]);
+            Reminders::reopen($ws, $id);
             Audit::log('veiculo.registro_excluido', Auth::user(), $ws, self::describe($l, $v));
             return $v['id'];
         });
@@ -427,6 +495,7 @@ final class Vehicles
             }
             Db::run('UPDATE gf_vehicle_logs SET deleted_at = NULL, updated_by = ?, updated_at = UTC_TIMESTAMP(), version = version + 1 WHERE id = ?', [Session::userId(), $id]);
             Db::run('UPDATE gf_entries SET deleted_at = NULL, updated_by = ?, updated_at = UTC_TIMESTAMP(), version = version + 1 WHERE workspace_id = ? AND vehicle_log_id = ? AND deleted_at IS NOT NULL', [Session::userId(), $ws, $id]);
+            Reminders::settle($ws, $v['id'], $id, $l['date'], $l['odometer'], Db::all('SELECT name, std FROM gf_vehicle_items WHERE log_id = ?', [$id]), 0);
             Audit::log('veiculo.registro_restaurado', Auth::user(), $ws, self::describe($l, $v));
             return $v['id'];
         });
@@ -439,6 +508,8 @@ final class Vehicles
             && !Db::value('SELECT 1 FROM gf_entries e JOIN gf_vehicle_logs l ON l.id = e.vehicle_log_id WHERE e.workspace_id = ? GROUP BY l.id, l.amount_cents HAVING SUM(e.amount_cents) <> l.amount_cents LIMIT 1', [$ws])
             && !Db::value('SELECT 1 FROM gf_entries e JOIN gf_vehicle_logs l ON l.id = e.vehicle_log_id JOIN gf_vehicles v ON v.id = l.vehicle_id LEFT JOIN gf_accounts a ON a.id = e.account_id LEFT JOIN gf_cards k ON k.id = e.card_id
                 WHERE e.workspace_id = ? AND COALESCE(a.currency, k.currency) <> v.currency LIMIT 1', [$ws])
-            && array_all(Db::all('SELECT std FROM gf_vehicle_services WHERE workspace_id = ? AND std IS NOT NULL', [$ws]), static fn (array $s): bool => in_array($s['std'], self::SERVICES, true));
+            && !Db::value('SELECT 1 FROM gf_vehicle_items x JOIN gf_vehicle_logs l ON l.id = x.log_id WHERE l.workspace_id = ? GROUP BY l.id, l.amount_cents HAVING SUM(x.amount_cents) > l.amount_cents LIMIT 1', [$ws])
+            && array_all(Db::all('SELECT x.std FROM gf_vehicle_items x JOIN gf_vehicle_logs l ON l.id = x.log_id WHERE l.workspace_id = ? AND x.std IS NOT NULL UNION SELECT std FROM gf_vehicle_reminders WHERE workspace_id = ? AND std IS NOT NULL', [$ws, $ws]),
+                static fn (array $s): bool => in_array($s['std'], [...self::SERVICES, ...self::EXPENSES], true));
     }
 }

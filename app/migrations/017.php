@@ -24,23 +24,20 @@ return [
         FOREIGN KEY (workspace_id) REFERENCES gf_workspaces (id) ON DELETE CASCADE,
         CHECK (tank_ml BETWEEN 1000 AND 2000000)
     ) $t",
-    // std guarda o nome padrão em português, como em gf_categories.
+    // Tipos de serviço do sistema inteiro, cuidados por quem o administra. std guarda o nome padrão em português, como em gf_categories.
     "CREATE TABLE IF NOT EXISTS gf_vehicle_services (
         id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-        workspace_id INT UNSIGNED NOT NULL,
-        name VARCHAR(60) NOT NULL,
+        name VARCHAR(60) NOT NULL UNIQUE,
         std VARCHAR(60) NULL,
         archived TINYINT(1) NOT NULL DEFAULT 0,
-        $who,
-        UNIQUE KEY (workspace_id, name),
-        UNIQUE KEY (workspace_id, id),
-        FOREIGN KEY (workspace_id) REFERENCES gf_workspaces (id) ON DELETE CASCADE
+        version INT UNSIGNED NOT NULL DEFAULT 1
     ) $t",
+    'INSERT IGNORE INTO gf_vehicle_services (name, std) VALUES ' . implode(', ', array_map(static fn (string $n): string => "('$n', '$n')", Gf\Vehicles::SERVICES)),
     "CREATE TABLE IF NOT EXISTS gf_vehicle_logs (
         id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
         workspace_id INT UNSIGNED NOT NULL,
         vehicle_id INT UNSIGNED NOT NULL,
-        kind ENUM('abastecimento','manutencao','odometro') NOT NULL,
+        kind ENUM('abastecimento','manutencao','despesa','odometro') NOT NULL,
         date DATE NOT NULL,
         odometer INT UNSIGNED NULL,
         amount_cents BIGINT NOT NULL DEFAULT 0,
@@ -69,14 +66,41 @@ return [
         FOREIGN KEY (log_id) REFERENCES gf_vehicle_logs (id) ON DELETE CASCADE,
         CHECK (volume_ml BETWEEN 1 AND 9999999 AND amount_cents > 0)
     ) $t",
-    "CREATE TABLE IF NOT EXISTS gf_vehicle_log_services (
+    // Serviços ou despesas da nota. O nome fica escrito aqui, então mudar a lista de tipos não mexe no histórico.
+    "CREATE TABLE IF NOT EXISTS gf_vehicle_items (
         log_id INT UNSIGNED NOT NULL,
-        service_id INT UNSIGNED NOT NULL,
+        name VARCHAR(60) NOT NULL,
+        std VARCHAR(60) NULL,
         amount_cents BIGINT NULL,
-        PRIMARY KEY (log_id, service_id),
+        PRIMARY KEY (log_id, name),
         FOREIGN KEY (log_id) REFERENCES gf_vehicle_logs (id) ON DELETE CASCADE,
-        FOREIGN KEY (service_id) REFERENCES gf_vehicle_services (id),
         CHECK (amount_cents IS NULL OR amount_cents BETWEEN 0 AND 9999999999999)
+    ) $t",
+    // mailed: 0, nenhum aviso; 1, avisou que está chegando; 2, avisou que atrasou. Se o envio falha, tenta de novo uma hora depois. As colunas last_* desfazem a baixa se o registro for excluído.
+    "CREATE TABLE IF NOT EXISTS gf_vehicle_reminders (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        workspace_id INT UNSIGNED NOT NULL,
+        vehicle_id INT UNSIGNED NOT NULL,
+        name VARCHAR(60) NOT NULL,
+        std VARCHAR(60) NULL,
+        due_date DATE NULL,
+        due_km INT UNSIGNED NULL,
+        every_months SMALLINT UNSIGNED NULL,
+        every_km INT UNSIGNED NULL,
+        mail TINYINT(1) NOT NULL DEFAULT 1,
+        mailed TINYINT UNSIGNED NOT NULL DEFAULT 0,
+        mail_failed_at DATETIME NULL,
+        done TINYINT(1) NOT NULL DEFAULT 0,
+        created_on DATE NOT NULL,
+        last_log_id INT UNSIGNED NULL,
+        last_date DATE NULL,
+        last_km INT UNSIGNED NULL,
+        $who,
+        KEY (workspace_id, done),
+        FOREIGN KEY (workspace_id) REFERENCES gf_workspaces (id) ON DELETE CASCADE,
+        FOREIGN KEY (workspace_id, vehicle_id) REFERENCES gf_vehicles (workspace_id, id),
+        CHECK (due_date IS NOT NULL OR due_km IS NOT NULL),
+        CHECK (every_months BETWEEN 1 AND 240 AND every_km BETWEEN 1 AND 1000000 AND due_km <= 9999999)
     ) $t",
     "ALTER TABLE gf_entries
         ADD COLUMN IF NOT EXISTS vehicle_log_id INT UNSIGNED NULL,

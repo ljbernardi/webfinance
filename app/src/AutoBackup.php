@@ -264,7 +264,8 @@ final class AutoBackup
     {
         $mail = SealMail::due();
         $stamp = Stamp::due() !== null;
-        if (!$mail && !$stamp && self::next() === null) {
+        $remind = Reminders::due() !== null;
+        if (!$mail && !$stamp && !$remind && self::next() === null) {
             return;
         }
         ignore_user_abort(true);
@@ -279,6 +280,9 @@ final class AutoBackup
         self::runDue(1);
         if ($stamp) {
             Stamp::run(3);
+        }
+        if ($remind) {
+            Reminders::run(1);
         }
         if ($mail) {
             SealMail::run(1);

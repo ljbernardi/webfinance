@@ -46,6 +46,7 @@ $part = $f['categoria'] || $f['pessoa']; ['start' => $start, 'end' => $end, 'in'
 <p class="hint"><?= h('O vale só paga alimentação, então o saldo, os depósitos e as compras dele não entram nos totais acima.') ?></p>
 <?php endif ?>
 
+<?php require __DIR__ . '/alertas.php' ?>
 <?php if ($oldBackup): ?><p class="note ok"><?= h('Faz mais de 30 dias que este espaço não tem backup.') ?> <a href="<?= u('backup', ['e' => $w['id']]) ?>"><?= h('Fazer backup agora') ?></a></p><?php endif ?>
 <?php if ($late || $lateInvoices): ?>
 <div class="note bad"><p><?= h('De meses anteriores e ainda sem pagamento:') ?></p><ul>

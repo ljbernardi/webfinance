@@ -1,11 +1,11 @@
 <?php $g = static fn (string $k): string => $x[$k] ?? ''; $num = 'inputmode="decimal" maxlength="80" autocomplete="off"'; $fueling = $kind === 'abastecimento'; $on = static fn (string $k): string => $g($k) === '1' ? ' checked' : ''; ?>
 <?php place($w, 'veiculos') ?>
 <p class="crumb"><a href="<?= u('veiculos', ['e' => $w['id'], 'v' => $v['id']]) ?>"><?= e($v['name']) ?></a></p>
-<h1><?= h($old ? 'Editar registro' : ['abastecimento' => 'Novo abastecimento', 'manutencao' => 'Nova manutenção', 'odometro' => 'Anotar odômetro'][$kind]) ?></h1>
+<h1><?= h($old ? 'Editar registro' : ['abastecimento' => 'Novo abastecimento', 'manutencao' => 'Nova manutenção', 'despesa' => 'Nova despesa do veículo', 'odometro' => 'Anotar odômetro'][$kind]) ?></h1>
 <?php if ($error): ?><p class="note bad" role="alert"><?= e($error) ?></p><?php endif ?>
-<form method="post" action="<?= u('veiculo.registrar') ?>" class="form" id="registro"><?= csrf() ?><?= hidden('e', $w['id']) ?><?= hidden('v', $v['id']) ?><?= hidden('id', $old['id'] ?? 0) ?><?= hidden('version', $g('version')) ?><?= hidden('kind', $kind) ?>
+<form method="post" action="<?= u('veiculo.registrar') ?>" class="form" id="registro"><?= csrf() ?><?= hidden('e', $w['id']) ?><?= hidden('v', $v['id']) ?><?= hidden('id', $old['id'] ?? 0) ?><?= hidden('version', $g('version')) ?><?= hidden('kind', $kind) ?><?= hidden('reminder', $g('reminder')) ?>
 <div class="pair"><?= field('date', 'Data', 'date', 'required min="2000-01-01" max="' . Gf\Month::today() . '"', '', $g('date')) ?>
-<?= field('odometer', $kind === 'manutencao' ? 'Odômetro, em km (opcional)' : 'Odômetro, em km', 'text', ($kind === 'manutencao' ? '' : 'required ') . 'inputmode="numeric" maxlength="12" autocomplete="off"', $last ? t('Maior registrado: {km} km, em {data}.', ['km' => Gf\Lang::number($last['odometer']), 'data' => day($last['date'])]) : '', $g('odometer')) ?></div>
+<?= field('odometer', ($free = in_array($kind, ['manutencao', 'despesa'], true)) ? 'Odômetro, em km (opcional)' : 'Odômetro, em km', 'text', ($free ? '' : 'required ') . 'inputmode="numeric" maxlength="12" autocomplete="off"', $last ? t('Maior registrado: {km} km, em {data}.', ['km' => Gf\Lang::number($last['odometer']), 'data' => day($last['date'])]) : '', $g('odometer')) ?></div>
 <?php if ($fueling): $fuels = ['' => t('Escolha')] + array_map(t(...), Gf\Vehicles::FUELS); ?>
 <?php for ($i = 1; $i <= Gf\Vehicles::MAX_FUELS; $i++): ?>
 <?php if ($i > 1): ?><details class="wide"<?= $g("fuel$i") . $g("liters$i") . $g("value$i") !== '' ? ' open' : '' ?>><summary><?= h($i === 2 ? 'Outro combustível na mesma abastecida' : 'Mais um combustível') ?></summary><?php endif ?>
@@ -19,20 +19,27 @@
 <fieldset><legend><?= h('Serviços') ?></legend>
 <div class="services"><?php foreach ($services as $s): $n = $s['id']; ?><div><label class="check"><input type="checkbox" name="service<?= e($n) ?>" value="1"<?= $on("service$n") ?>> <?= e($s['name']) ?></label><input name="price<?= e($n) ?>" value="<?= e($g("price$n")) ?>" <?= $num ?> placeholder="<?= h('Valor (opcional)') ?>" aria-label="<?= h('Valor de {servico}', ['servico' => e($s['name'])]) ?>"></div>
 <?php endforeach ?></div>
-<div class="pair"><?= field('new_service', 'Outro serviço', 'text', 'maxlength="60" autocomplete="off"', 'Entra na lista para as próximas vezes.', $g('new_service')) ?><?= field('new_price', 'Valor do outro serviço', 'text', $num, '', $g('new_price')) ?></div>
+<?php for ($n = 3; $g('other' . ($n + 1)) . $g('other_price' . ($n + 1)) !== ''; $n++); ?>
+<?php for ($i = 1; $i <= $n; $i++): ?><?php if ($i === 2): ?><details class="wide"<?= $g('other2') . $g('other_price2') . $g('other3') . $g('other_price3') !== '' ? ' open' : '' ?>><summary><?= h('Mais serviços fora da lista') ?></summary><?php endif ?>
+<div class="pair"><?= field("other$i", 'Outro serviço', 'text', 'maxlength="60" autocomplete="off"', $i === 1 ? 'Escreva o nome. Vale só nesta nota.' : '', $g("other$i")) ?><?= field("other_price$i", 'Valor do outro serviço', 'text', $num, '', $g("other_price$i")) ?></div>
+<?php endfor ?></details>
 </fieldset>
 <?= field('total', 'Total da nota', 'text', $num, 'Pode ficar vazio se todos os serviços tiverem valor. Use zero se não custou nada.', $g('total')) ?>
+<?php elseif ($kind === 'despesa'): ?>
+<div class="pair"><?= select('expense', 'Tipo de despesa', ['' => t('Escolha')] + array_combine(Gf\Vehicles::EXPENSES, array_map(t(...), Gf\Vehicles::EXPENSES)) + ['outra' => t('Outra')], $g('expense'), 'required') ?><?= field('total', 'Valor', 'text', 'required ' . $num, '', $g('total')) ?></div>
+<div data-outra class="fields"><?= field('expense_name', 'Nome da outra despesa', 'text', 'maxlength="60" autocomplete="off"', '', $g('expense_name')) ?></div>
 <?php endif ?>
 <?php if ($kind !== 'odometro'): ?>
 <fieldset><legend><?= h('Pagamento') ?></legend>
 <label class="check"><input type="checkbox" name="outside" value="1"<?= $on('outside') ?>> <?= h('Não lançar nas contas (só no controle do veículo)') ?></label>
 <div class="fields" data-contas>
-<div class="pair"><?= where($accounts, $cards, $g('where'), 'Escolha', '') ?><?= select('category', 'Categoria', options($categories), $g('category')) ?></div>
+<?= where($accounts, $cards, $g('where'), 'Escolha', '') ?>
+<p class="hint"><?= h('Nas contas, o gasto aparece como "Veículos". O detalhe fica só aqui.') ?></p>
 <div data-card class="fields"><div class="pair"><?= field('parts', 'Número de parcelas', 'number', 'min="1" max="99"', '', $g('parts') ?: '1') ?><?= field('invoice', 'Mês da fatura', 'month', 'placeholder="' . t('AAAA-MM') . '"', 'Deixe vazio para usar o dia de fechamento do cartão.', $g('invoice')) ?></div></div>
 <?= select('person', 'Responsável', options($people, 'Ninguém em especial'), $g('person')) ?>
 <label class="check" data-account><input type="checkbox" name="paid" value="1"<?= $on('paid') ?>> <?= h('Já pago') ?></label>
 </div></fieldset>
-<?= field('place', $fueling ? 'Posto (opcional)' : 'Oficina ou loja (opcional)', 'text', 'maxlength="60"', '', $g('place')) ?>
+<?= field('place', ['abastecimento' => 'Posto (opcional)', 'manutencao' => 'Oficina ou loja (opcional)', 'despesa' => 'Local (opcional)'][$kind], 'text', 'maxlength="60"', '', $g('place')) ?>
 <?php endif ?>
 <?= field('note', 'Observação (opcional)', 'text', 'maxlength="200"', '', $g('note')) ?>
 <button class="btn"><?= h('Salvar') ?></button></form>

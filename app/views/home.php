@@ -4,6 +4,7 @@
 <?php if ($org && ($org['admin'] || count(Gf\Orgs::mine()) > 1)): ?><p class="crumb"><?= e($org['name']) ?></p><?php endif ?>
 <h1><?= h('Meus espaços') ?></h1>
 <?php endif ?>
+<?php require __DIR__ . '/alertas.php' ?>
 <?php foreach ($invites as $i): ?>
 <form method="post" action="<?= u('convite.aceitar') ?>" class="note"><?= csrf() ?><?= hidden('id', $i['id']) ?>
 <p><?= $i['workspace_id'] === null ? h('{pessoa} convidou você para a organização <strong>{nome}</strong>, como {papel}.', ['pessoa' => e($i['person']), 'nome' => e($i['org']), 'papel' => h(ORG_ROLES[$i['role']])])

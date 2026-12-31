@@ -25,10 +25,10 @@ final class Backup
         'gf_recurring' => [['type', 'description', 'amount_cents', 'day', 'generated_until', 'active', 'version'],
             ['account_id' => 'gf_accounts', 'card_id' => 'gf_cards', 'category_id' => 'gf_categories', 'person_id' => 'people']],
         'gf_vehicles' => [['name', 'maker', 'model', 'plate', 'tank_ml', 'currency', 'archived', 'version'], []],
-        'gf_vehicle_services' => [['name', 'std', 'archived', 'version'], []],
         'gf_vehicle_logs' => [['kind', 'date', 'odometer', 'amount_cents', 'full_tank', 'missed', 'place', 'note', 'version'], ['vehicle_id' => 'gf_vehicles']],
         'gf_vehicle_fuels' => [['fuel', 'volume_ml', 'amount_cents'], ['log_id' => 'gf_vehicle_logs']],
-        'gf_vehicle_log_services' => [['amount_cents'], ['log_id' => 'gf_vehicle_logs', 'service_id' => 'gf_vehicle_services']],
+        'gf_vehicle_items' => [['name', 'std', 'amount_cents'], ['log_id' => 'gf_vehicle_logs']],
+        'gf_vehicle_reminders' => [['name', 'std', 'due_date', 'due_km', 'every_months', 'every_km', 'mail', 'mailed', 'done', 'created_on', 'version'], ['vehicle_id' => 'gf_vehicles']],
         'gf_entries' => [['type', 'date', 'description', 'amount_cents', 'to_amount_cents', 'cost_cents', 'sale_cents', 'interest_cents', 'invoice_month', 'paid', 'group_key', 'part', 'parts', 'recurring_month', 'version'],
             ['account_id' => 'gf_accounts', 'to_account_id' => 'gf_accounts', 'card_id' => 'gf_cards', 'category_id' => 'gf_categories', 'person_id' => 'people',
                 'recurring_id' => 'gf_recurring', 'loan_id' => 'gf_loans', 'investment_id' => 'gf_investments', 'vehicle_log_id' => 'gf_vehicle_logs']],
@@ -38,11 +38,11 @@ final class Backup
     private const array CHILDREN = [
         'gf_investment_values' => ['gf_investments', 'investment_id', 't.date'],
         'gf_vehicle_fuels' => ['gf_vehicle_logs', 'log_id', 't.fuel'],
-        'gf_vehicle_log_services' => ['gf_vehicle_logs', 'log_id', 't.service_id'],
+        'gf_vehicle_items' => ['gf_vehicle_logs', 'log_id', 't.name'],
     ];
 
     /** Tabelas que os backups até a 0.12.1 não têm. */
-    private const array LATER = ['gf_vehicles' => [], 'gf_vehicle_services' => [], 'gf_vehicle_logs' => [], 'gf_vehicle_fuels' => [], 'gf_vehicle_log_services' => []];
+    private const array LATER = ['gf_vehicles' => [], 'gf_vehicle_logs' => [], 'gf_vehicle_fuels' => [], 'gf_vehicle_items' => [], 'gf_vehicle_reminders' => []];
 
     /** Colunas que os backups antigos não têm. Até a 0.7.6, tudo era em reais; até a 0.8.0, não havia custo de criptomoeda. */
     private const array ABSENT = ['currency' => 'BRL', 'to_amount_cents' => null, 'cost_cents' => null, 'sale_cents' => null, 'opening_cost_cents' => null];
@@ -260,7 +260,7 @@ final class Backup
                     if ($c === 'currency' && (!is_string($x) || !Currency::exists($x) || ($t === 'gf_accounts' && Currency::isCrypto($x) !== ($row['kind'] === 'cripto')))) {
                         throw $bad;
                     }
-                    $date = in_array($c, ['date', 'opening_date', 'invoice_month', 'generated_until', 'recurring_month'], true);
+                    $date = in_array($c, ['date', 'opening_date', 'due_date', 'created_on', 'invoice_month', 'generated_until', 'recurring_month'], true);
                     if (!($x === null || is_int($x) || is_string($x)) || ($date && $x !== null && !preg_match('/^20\d\d-\d\d-\d\d$/D', (string) $x)) || (in_array($c, ['invoice_month', 'recurring_month'], true) && $x !== null && !str_ends_with((string) $x, '-01'))) {
                         throw $bad;
                     }

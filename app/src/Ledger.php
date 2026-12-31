@@ -18,9 +18,7 @@ final class Ledger
     ];
 
     private const array ITEM_TABLES = ['conta' => 'gf_accounts', 'cartao' => 'gf_cards', 'categoria' => 'gf_categories', 'fixa' => 'gf_recurring', 'emprestimo' => 'gf_loans', 'investimento' => 'gf_investments',
-        'veiculo' => 'gf_vehicles', 'servico' => 'gf_vehicle_services'];
-    /** Cadastros com nomes padrão, que cada pessoa vê no próprio idioma. */
-    private const array TRANSLATED = ['categoria', 'servico'];
+        'veiculo' => 'gf_vehicles'];
     /** Contas que aparecem em Carteiras. A moeda e o tipo delas não mudam. */
     public const array WALLETS = ['carteira', 'cripto'];
     /** Tipos que aumentam o saldo da conta. */
@@ -53,7 +51,7 @@ final class Ledger
     {
         $list = Db::all('SELECT * FROM ' . self::ITEM_TABLES[$what] . ' WHERE workspace_id = ?' . ($archived ? '' : ' AND archived = 0')
             . ' ORDER BY ' . ($what === 'fixa' ? 'active DESC, day, description' : 'archived, name'), [$ws]);
-        return in_array($what, self::TRANSLATED, true) ? Categories::sorted($list) : $list;
+        return $what === 'categoria' ? Categories::sorted($list) : $list;
     }
 
     /** Contas em uso que pagam fatura, empréstimo e investimento, todas ou só as da moeda pedida. O vale não serve. @return list<array<string,mixed>> */
@@ -66,7 +64,7 @@ final class Ledger
     public static function item(string $what, int $ws, int $id, bool $lock = false): array
     {
         $i = Db::one('SELECT * FROM ' . self::ITEM_TABLES[$what] . ' WHERE id = ? AND workspace_id = ?' . ($lock ? ' FOR UPDATE' : ''), [$id, $ws]) ?? throw HttpError::notFound();
-        return in_array($what, self::TRANSLATED, true) ? Categories::show($i, 'name', 'std') : $i;
+        return $what === 'categoria' ? Categories::show($i, 'name', 'std') : $i;
     }
 
     /** Cria (id 0) ou altera um cadastro, recusando a alteração se outra pessoa salvou antes. @param array<string,mixed> $data */

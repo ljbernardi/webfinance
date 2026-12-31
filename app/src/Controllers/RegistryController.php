@@ -309,7 +309,7 @@ final class RegistryController
     {
         $w = $this->space('editor');
         $what = Request::text('what');
-        $route = ['conta' => 'contas', 'cartao' => 'cartoes', 'categoria' => 'categorias', 'emprestimo' => 'emprestimos', 'investimento' => 'investimentos', 'veiculo' => 'veiculos', 'servico' => 'servicos'][$what] ?? throw HttpError::notFound();
+        $route = ['conta' => 'contas', 'cartao' => 'cartoes', 'categoria' => 'categorias', 'emprestimo' => 'emprestimos', 'investimento' => 'investimentos', 'veiculo' => 'veiculos'][$what] ?? throw HttpError::notFound();
         $kind = $what === 'conta' ? Ledger::item('conta', $w['id'], Request::int('id'))['kind'] : '';
         $vale = $kind === Voucher::KIND;
         $route = $vale ? 'cartoes' : (in_array($kind, Ledger::WALLETS, true) ? 'carteiras' : $route);

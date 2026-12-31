@@ -36,7 +36,7 @@ final class Manual
         'emprestimo' => 'empréstimos-e-investimentos',
         'veiculos' => 'veículos',
         'veiculo' => 'veículos',
-        'servicos' => 'veículos',
+        'administracao.servicos' => 'veículos',
         'categorias' => 'categorias',
         'espaco' => 'pessoas',
         'espaco.apagar' => 'apagar-um-espaço',

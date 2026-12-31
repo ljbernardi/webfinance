@@ -229,15 +229,24 @@ if (form) {
 // Registro de veículo: mostra só os campos do cartão ou da conta, e nenhum deles quando o gasto fica fora das contas.
 const log = document.getElementById('registro');
 if (log?.elements.outside) {
-  const { outside, where, category } = log.elements;
+  const { outside, where } = log.elements;
   const sync = () => {
     const isCard = where.value.startsWith('k');
     log.querySelector('[data-contas]').hidden = outside.checked;
     log.querySelector('[data-card]').hidden = !isCard;
     log.querySelector('[data-account]').hidden = isCard;
-    where.required = category.required = !outside.checked;
+    where.required = !outside.checked;
   };
   for (const el of [outside, where]) el.addEventListener('change', sync);
+  const { expense } = log.elements;
+  if (expense) {
+    const name = () => {
+      log.querySelector('[data-outra]').hidden = expense.value !== 'outra';
+      log.elements.expense_name.required = expense.value === 'outra';
+    };
+    expense.addEventListener('change', name);
+    name();
+  }
   // Manutenção sem custo não tem conta.
   log.elements.total?.addEventListener('input', (ev) => {
     if (/^0+([.,]0*)?$/.test(ev.target.value.trim()) && !outside.checked) {

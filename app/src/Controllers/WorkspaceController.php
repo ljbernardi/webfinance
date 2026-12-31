@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Audit, Auth, AutoBackup, Confirm, Db, HttpError, Log, Orgs, RateLimit, Request, Session, UserError, View, Workspaces};
+use Gf\{App, Audit, Auth, AutoBackup, Confirm, Db, HttpError, Log, Orgs, RateLimit, Reminders, Request, Session, UserError, View, Workspaces};
 
 final class WorkspaceController
 {
@@ -14,7 +14,7 @@ final class WorkspaceController
     {
         $org = Orgs::pick(Request::int('o'));
         $list = $org ? Workspaces::mine($org['id']) : [];
-        View::show('home', $org ? t('Meus espaços') : t('Organizações'), ['org' => $org, 'orgs' => $org ? [] : Orgs::mine(), 'list' => $list, 'invites' => InviteController::forEmail(Auth::user()['email'])]);
+        View::show('home', $org ? t('Meus espaços') : t('Organizações'), ['org' => $org, 'orgs' => $org ? [] : Orgs::mine(), 'list' => $list, 'invites' => InviteController::forEmail(Auth::user()['email']), 'alerts' => Reminders::alerts()]);
     }
 
     public function create(): void

@@ -86,12 +86,19 @@ En un préstamo, haz clic en el nombre y usa "Registrar movimiento" en cada pago
 En Vehículos, registra cada auto o moto con el nombre, el fabricante, el modelo, la matrícula y la capacidad del tanque. Si tienes más de uno, elige cuál ver en la parte superior de la página.
 
 - **Carga de combustible:** indica la fecha, el odómetro, el combustible, los litros y el importe pagado. Si usaste más de un combustible, abre "Otro combustible en la misma carga" (hasta tres). Marca "Llené el tanque" cuando lo llenes.
-- **Mantenimiento:** marca uno o más servicios de la misma factura. El importe de cada uno es opcional, basta el total. Para un servicio que no está en la lista, escríbelo en "Otro servicio". En "Tipos de servicio" puedes renombrar y archivar.
+- **Mantenimiento:** marca uno o más servicios de la misma factura. El importe de cada uno es opcional, basta el total. Para un servicio que no está en la lista, escribe el nombre en "Otro servicio": vale solo en esa factura. Los tipos de la lista son los mismos en todo el sistema, y quien los crea, renombra y archiva es el [administrador del sistema](#administración-del-sistema).
+- **Otro gasto:** IPVA (impuesto del vehículo), permiso de circulación, seguro, multa, peaje, estacionamiento u otro nombre que escribas.
 - **Odómetro:** usa "Anotar odómetro" para guardar el kilometraje sin gasto. El número debe caber entre los registros anteriores y los posteriores.
 
-**Cuentas:** el gasto se registra en la cuenta o tarjeta que elijas, en cuotas si es con tarjeta, y cuenta una sola vez en el mes y en los informes. Para corregirlo o eliminarlo, abre el registro del vehículo (al hacer clic en el movimiento, en la pantalla del mes, llegas a él). Marca "No registrar en las cuentas" para un gasto antiguo o que ya registraste de otra forma.
+**Cuentas:** todo gasto del vehículo aparece en las cuentas con el nombre Vehículos, en la categoría Vehículo, y el detalle queda solo aquí. Se registra en la cuenta o tarjeta que elijas, en cuotas si es con tarjeta, y cuenta una sola vez en el mes y en los informes. Para corregirlo o eliminarlo, abre el registro del vehículo (al hacer clic en el movimiento, en la pantalla del mes, llegas a él). Marca "No registrar en las cuentas" para un gasto antiguo o que ya registraste de otra forma.
 
 **Promedio:** se calcula entre dos tanques llenos, dividiendo los kilómetros por los litros que entraron después del primero. Las cargas parciales suman en el tramo. Si olvidaste registrar una carga, márcalo en la siguiente: solo ese tramo queda sin promedio. El promedio de cada combustible usa solo los tramos en los que al menos el 95% de lo consumido era de ese combustible, según lo que había en el tanque. Por eso, después de cambiar de combustible, el primer tramo suele quedar fuera.
+
+**Costo por km:** en el resumen del año, es la suma de todos los gastos dividida por los kilómetros recorridos. "Combustible por km", arriba, cuenta solo el combustible.
+
+**Etanol o gasolina:** cuando el vehículo tiene el promedio de los dos, la página muestra cuánto rinde el etanol frente a la gasolina en él y dice cuál conviene con los últimos precios que pagaste.
+
+**Recordatorios:** en "Crear recordatorio", elige el servicio e indica la fecha, el odómetro o ambos (vale lo que llegue primero). Se puede repetir cada tantos meses o kilómetros. El aviso aparece 15 días o 500 km antes, siempre que alguien del espacio entra en el sistema, y pasa a "Mantenimiento atrasado" después del día o del kilometraje. "Registrar mantenimiento", en el propio aviso, abre el registro de ese vehículo con el servicio marcado. Al guardar, el recordatorio termina o pasa a la próxima vez. Quienes pueden registrar en el espacio también reciben un correo cuando el mantenimiento se acerca y otro si se atrasa, si el [correo](#correo-opcional) está configurado. El aviso por kilometraje depende de los odómetros que registras.
 
 ### Informes
 
@@ -216,7 +223,7 @@ Hay dos tipos de sesión. El **administrador del sistema** es quien lo instaló.
 
 ### Administración del sistema
 
-La pantalla Administración solo aparece para quien instaló el sistema. Allí están las [organizaciones](#organizaciones) y la auditoría del sistema, la [duración de la sesión](#sesiones) de los usuarios, cuántas [copias automáticas](#automática) guardar y su programación, las [invitaciones](#invitaciones) sin correo y los usuarios del sistema.
+La pantalla Administración solo aparece para quien instaló el sistema. Allí están las [organizaciones](#organizaciones) y la auditoría del sistema, la [duración de la sesión](#sesiones) de los usuarios, cuántas [copias automáticas](#automática) guardar y su programación, las [invitaciones](#invitaciones) sin correo, los tipos de servicio de los [vehículos](#vehículos) y los usuarios del sistema.
 
 Administrar el sistema no da acceso a los datos financieros. Para entrar en una organización, el administrador del sistema tiene que ser agregado a ella. Puede agregarse él mismo, con su contraseña, y eso queda en la auditoría de la organización, a la vista de quien la administra.
 

@@ -86,12 +86,19 @@ Em um empréstimo, clique no nome e use "Registrar movimento" a cada pagamento, 
 Em Veículos, cadastre cada carro ou moto com o nome, o fabricante, o modelo, a placa e a capacidade do tanque. Com mais de um, escolha qual ver no topo da página.
 
 - **Abastecimento:** informe a data, o odômetro, o combustível, os litros e o valor pago. Se usou mais de um combustível, abra "Outro combustível na mesma abastecida" (até três). Marque "Completei o tanque" quando encher.
-- **Manutenção:** marque um ou mais serviços da mesma nota. O valor de cada um é opcional, basta o total. Para um serviço que não está na lista, digite em "Outro serviço". Em "Tipos de serviço" dá para renomear e arquivar.
+- **Manutenção:** marque um ou mais serviços da mesma nota. O valor de cada um é opcional, basta o total. Para um serviço que não está na lista, digite o nome em "Outro serviço": ele vale só naquela nota. Os tipos da lista são os mesmos em todo o sistema, e quem os cria, renomeia e arquiva é o [administrador do sistema](#administração-do-sistema).
+- **Outra despesa:** IPVA, licenciamento, seguro, multa, pedágio, estacionamento ou outro nome que você digitar.
 - **Odômetro:** use "Anotar odômetro" para guardar a quilometragem sem gasto. O número precisa caber entre os registros de antes e os de depois.
 
-**Contas:** o gasto vira uma despesa na conta ou no cartão que você escolher, com parcelas se for no cartão, e entra uma vez só no mês e nos relatórios. Para corrigir ou excluir, abra o registro do veículo (clicar no lançamento, na tela do mês, leva até ele). Marque "Não lançar nas contas" para um gasto antigo ou que já foi lançado de outro jeito.
+**Contas:** qualquer gasto do veículo aparece nas contas com o nome Veículos, na categoria Veículo, e o detalhe fica só aqui. Ele vira uma despesa na conta ou no cartão que você escolher, com parcelas se for no cartão, e entra uma vez só no mês e nos relatórios. Para corrigir ou excluir, abra o registro do veículo (clicar no lançamento, na tela do mês, leva até ele). Marque "Não lançar nas contas" para um gasto antigo ou que já foi lançado de outro jeito.
 
 **Média:** é calculada entre dois tanques completos, dividindo os quilômetros pelos litros que entraram depois do primeiro. Abastecimentos parciais somam no trecho. Se esqueceu de lançar um abastecimento, marque isso no seguinte: só aquele trecho fica sem média. A média de cada combustível usa só os trechos em que pelo menos 95% do que foi gasto era dele, pela conta do que havia no tanque. Por isso, depois de trocar de combustível, o primeiro trecho costuma ficar de fora.
+
+**Custo por km:** no resumo do ano, é a soma de todos os gastos dividida pelos quilômetros rodados. O "Combustível por km", no topo, conta só o combustível.
+
+**Etanol ou gasolina:** quando o veículo tem a média dos dois, a página mostra quanto o etanol rende diante da gasolina nele e diz qual compensa pelos últimos preços que você pagou.
+
+**Lembretes:** em "Criar lembrete", escolha o serviço e informe a data, o odômetro ou os dois (vale o que chegar primeiro). Dá para repetir a cada tantos meses ou quilômetros. O aviso aparece 15 dias ou 500 km antes, sempre que alguém do espaço entra no sistema, e passa a "Manutenção atrasada" depois do dia ou da quilometragem. "Registrar manutenção", no próprio aviso, abre o cadastro daquele veículo com o serviço marcado. Ao salvar, o lembrete termina ou passa para a próxima vez. Quem pode lançar no espaço também recebe um e-mail quando a manutenção está chegando e outro se ela atrasar, se o [e-mail](#e-mail-opcional) estiver configurado. O aviso por quilometragem depende dos odômetros que você registra.
 
 ### Relatórios
 
@@ -216,7 +223,7 @@ Há dois tipos de sessão. **Administrador do sistema** é quem instalou. **Usu�
 
 ### Administração do sistema
 
-A tela Administração só aparece para quem instalou o sistema. Nela ficam as [organizações](#organizações) e a auditoria do sistema, a [duração da sessão](#sessões) dos usuários, quantos [backups automáticos](#automático) guardar e o agendamento deles, os [convites](#convites) sem e-mail e os usuários do sistema.
+A tela Administração só aparece para quem instalou o sistema. Nela ficam as [organizações](#organizações) e a auditoria do sistema, a [duração da sessão](#sessões) dos usuários, quantos [backups automáticos](#automático) guardar e o agendamento deles, os [convites](#convites) sem e-mail, os tipos de serviço dos [veículos](#veículos) e os usuários do sistema.
 
 Administrar o sistema não dá acesso aos dados financeiros. Para entrar em uma organização, o administrador do sistema precisa ser adicionado a ela. Ele mesmo pode se adicionar, com a senha, e isso fica na auditoria da organização, à vista de quem a administra.
 

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Backup, Currency, Db, HttpError, Ledger, Money, Month, RateLimit, Request, Session, UserError, View, Voucher, Workspaces};
+use Gf\{App, Backup, Currency, Db, HttpError, Ledger, Money, Month, RateLimit, Reminders, Request, Session, UserError, View, Voucher, Workspaces};
 
 final class LedgerController
 {
@@ -93,6 +93,7 @@ final class LedgerController
             'late' => $m === $now ? Ledger::overdue($w['id']) : [],
             'rows' => Ledger::month($w['id'], $m, $f['conta'], $f['categoria'], $f['pessoa']),
             'accounts' => $accounts, 'categories' => Ledger::items('categoria', $w['id']), 'people' => Workspaces::people($w['id']), 'f' => $f,
+            'alerts' => Reminders::alerts($w['id']),
             'undo' => is_array($undo) && $undo[0] === $w['id'] ? $undo[1] : null,
             'oldBackup' => $w['role'] === 'admin' && $m === $now && Backup::overdue($w['id']),
             'empty' => !array_filter($accounts, static fn (array $a): bool => !$a['archived']),
