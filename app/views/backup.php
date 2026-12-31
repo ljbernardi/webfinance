@@ -7,14 +7,14 @@
 <?= field('current', 'Sua senha de acesso', 'password', 'required maxlength="200" autocomplete="current-password"', 'A mesma que você usa para entrar no sistema.') ?>
 <button class="btn"><?= h('Baixar backup') ?></button></form>
 <h2><?= h('Backups automáticos') ?></h2>
-<p><?= h('Frequência: <strong>{frequencia}</strong>.', ['frequencia' => h(Gf\AutoBackup::EVERY[$w['backup_every']])]) ?> <?= $admin ? h('Mude em <a href="{link}">Administração</a>.', ['link' => u('administracao')]) : h('Quem administra o sistema define a frequência.') ?></p>
+<p><?= h('Frequência: <strong>{frequencia}</strong>.', ['frequencia' => h(Gf\AutoBackup::EVERY[$w['backup_every']])]) ?> <?= $w['org_admin'] ? h('Mude na <a href="{link}">página da organização</a>.', ['link' => u('organizacao', ['o' => $w['org_id']])]) : h('Quem administra a organização define a frequência.') ?></p>
 <?php if ($w['backup_failed']): ?><p class="note bad"><?= h('O último backup automático falhou. Avise quem administra o sistema.') ?></p><?php endif ?>
 <?php if ($stored): ?>
 <div class="scroll"><table class="stack"><thead><tr><th><?= h('Data') ?></th><th class="num"><?= h('Tamanho') ?></th><th><span class="sr"><?= h('Ações') ?></span></th></tr></thead><tbody>
 <?php foreach ($stored as $b): ?>
 <tr><td><?= e(when($b['created_at'])) ?><?= $b['locked'] ? ' <span class="tag">' . h('com senha') . '</span>' : '' ?></td><td class="num"><?= e(size($b['bytes'])) ?></td><td class="acts">
 <form method="post" action="<?= u('backup.guardado') ?>"><?= csrf() ?><?= hidden('e', $w['id']) ?><?= hidden('id', $b['id']) ?><button class="link"><?= h('Baixar') ?></button></form>
-<a href="<?= u('restaurar', ['e' => $w['id'], 'id' => $b['id']]) ?>"><?= h('Restaurar') ?></a></td></tr>
+<?php if ($w['org_admin']): ?><a href="<?= u('restaurar', ['e' => $w['id'], 'id' => $b['id']]) ?>"><?= h('Restaurar') ?></a><?php endif ?></td></tr>
 <?php endforeach ?></tbody></table></div>
 <p class="hint"><?= h('Estes arquivos ficam na mesma hospedagem do sistema. Baixe um de vez em quando e guarde em outro lugar.') ?></p>
 <?php else: ?><p><?= h('Nenhum backup automático guardado ainda.') ?></p><?php endif ?>
@@ -31,4 +31,4 @@
 <?= str_replace('f-current', 'f-current3', field('current', 'Sua senha de acesso', 'password', 'required maxlength="200" autocomplete="current-password"')) ?>
 <button class="btn alt"><?= h('Deixar os próximos sem senha') ?></button></form><?php endif ?>
 <h2><?= h('Como restaurar') ?></h2>
-<p><?= h('Abra <a href="{link}">Restaurar um backup</a> e escolha um dos guardados no servidor ou envie um arquivo. Ele vira um espaço novo, então você confere antes de abandonar o atual. O arquivo funciona também em outra instalação.', ['link' => u('restaurar')]) ?></p>
+<p><?= !$w['org_admin'] ? h('Restaurar cria um espaço novo, então só quem administra a organização consegue.') : h('Abra <a href="{link}">Restaurar um backup</a> e escolha um dos guardados no servidor ou envie um arquivo. Ele vira um espaço novo, então você confere antes de abandonar o atual. O arquivo funciona também em outra instalação.', ['link' => u('restaurar')]) ?></p>

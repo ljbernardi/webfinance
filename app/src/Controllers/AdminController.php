@@ -3,12 +3,12 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Audit, Auth, AutoBackup, Crypto, Db, HttpError, Log, Quotes, RateLimit, Request, Session, Settings, UserError, View};
+use Gf\{App, Audit, Auth, AutoBackup, Crypto, Db, HttpError, Quotes, RateLimit, Request, SealMail, Session, Settings, Stamp, UserError, View};
 
-/** Painel de quem instalou o sistema. Ele não dá acesso ao conteúdo dos espaços dos outros. */
+/** Painel de quem instalou o sistema. Ele não dá acesso aos espaços nem aos dados financeiros das organizações. */
 final class AdminController
 {
-    private static function admin(): array
+    public static function admin(): array
     {
         $u = Auth::user();
         return $u['admin'] ? $u : throw HttpError::notFound();
@@ -23,10 +23,14 @@ final class AdminController
         }
         View::show('admin', t('Administração'), [
             'invites' => InviteController::undelivered(), 'link' => is_array($link) ? $link : null,
+            'stamp' => Stamp::enabled(), 'stampError' => (string) Settings::get('carimbo_falha'), 'stampAt' => Db::value('SELECT MAX(at) FROM gf_audit_stamps'),
             'hours' => Settings::sessionHours(), 'keep' => Settings::keep(),
-            'spaces' => Db::all('SELECT id, name, backup_every, backup_at, backup_failed, backup_public IS NOT NULL AS locked, (SELECT COUNT(*) FROM gf_backups b WHERE b.workspace_id = w.id) AS n,
-                (SELECT COALESCE(SUM(bytes), 0) FROM gf_backups b WHERE b.workspace_id = w.id) AS bytes,
-                (SELECT COUNT(*) FROM gf_members m WHERE m.workspace_id = w.id) AS people FROM gf_workspaces w ORDER BY name, id'),
+            'orgs' => Db::all('SELECT o.id, o.name, o.suspended_at, (SELECT COUNT(*) FROM gf_org_members g WHERE g.org_id = o.id) AS people, (SELECT COUNT(*) FROM gf_org_members g WHERE g.org_id = o.id AND g.admin = 1) AS admins,
+                (SELECT COUNT(*) FROM gf_workspaces w WHERE w.org_id = o.id) AS spaces, (SELECT COUNT(*) FROM gf_workspaces w WHERE w.org_id = o.id AND w.backup_failed = 1) AS failed,
+                (SELECT COUNT(*) FROM gf_backups b JOIN gf_workspaces w ON w.id = b.workspace_id WHERE w.org_id = o.id) AS n,
+                (SELECT COALESCE(SUM(b.bytes), 0) FROM gf_backups b JOIN gf_workspaces w ON w.id = b.workspace_id WHERE w.org_id = o.id) AS bytes
+                FROM gf_orgs o WHERE o.deleted_at IS NULL ORDER BY o.name, o.id'),
+            'gone' => Db::all('SELECT id, name, deleted_at, backup_file IS NOT NULL AS kept, backup_bytes FROM gf_orgs WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC, id DESC'),
             'users' => Db::all('SELECT id, name, email, admin, (SELECT COUNT(*) FROM gf_sessions WHERE user_id = u.id AND ' . Session::LIVE . ') AS sessions FROM gf_users u ORDER BY name, id'),
             'cron' => 'curl -fsS "' . App::fullUrl('tarefas', ['chave' => AutoBackup::key()]) . '"', 'cronAt' => Settings::get('agendamento_em'),
         ]);
@@ -61,31 +65,32 @@ final class AdminController
 
     public function backups(): void
     {
-        $u = self::admin();
-        $this->act(static function () use ($u): string {
+        self::admin();
+        $this->act(static function (): string {
             $keep = Request::int('guardar');
             if ($keep < 1 || $keep > Settings::KEEP_MAX) {
                 throw new UserError('Guarde de 1 a 60 backups por espaço.');
             }
-            $want = is_array($_POST['cada'] ?? null) ? $_POST['cada'] : [];
-            Db::tx(static function () use ($u, $want, $keep): void {
-                Settings::set('backups_guardados', (string) $keep);
-                foreach (Db::all('SELECT id, backup_every FROM gf_workspaces') as $w) {
-                    $new = $want[$w['id']] ?? $w['backup_every'];
-                    if (!is_string($new) || !isset(AutoBackup::EVERY[$new])) {
-                        throw new UserError('Escolha uma das frequências da lista.');
-                    }
-                    if ($new !== $w['backup_every']) {
-                        // Zera a espera, para a nova frequência valer logo.
-                        Db::run('UPDATE gf_workspaces SET backup_every = ?, backup_tried_at = NULL WHERE id = ?', [$new, $w['id']]);
-                        Audit::log('backup.frequencia', $u, $w['id'], t(AutoBackup::EVERY[$new]));
-                    }
-                }
-            });
+            Settings::set('backups_guardados', (string) $keep);
             foreach (Db::all('SELECT DISTINCT workspace_id FROM gf_backups') as $b) {
                 AutoBackup::trim($b['workspace_id']);
             }
             return t('Backup automático salvo.');
+        });
+    }
+
+    /** Liga ou desliga o carimbo de tempo da auditoria. */
+    public function stamp(): void
+    {
+        $u = self::admin();
+        $on = Request::raw('ligar') === '1';
+        $this->act(static function () use ($u, $on): string {
+            if (Stamp::enabled() !== $on) {
+                Settings::set('carimbo', $on ? '1' : '0');
+                Settings::set('carimbo_falha', '');
+                Audit::log($on ? 'sistema.carimbo_ligado' : 'sistema.carimbo_desligado', $u);
+            }
+            return $on ? t('Carimbo de tempo ligado.') : t('Carimbo de tempo desligado.');
         });
     }
 
@@ -103,52 +108,6 @@ final class AdminController
             }
             return $ok ? t('Backups feitos: {n}.', ['n' => $ok]) : t('Nenhum espaço tem lançamentos para copiar.');
         });
-    }
-
-    /** @return array<string,mixed> */
-    private static function target(): array
-    {
-        return Db::one('SELECT id, name FROM gf_workspaces WHERE id = ?', [Request::int('id')]) ?? throw HttpError::notFound();
-    }
-
-    private static function deletePhrase(array $w): string
-    {
-        return t('confirmo que quero apagar o espaço {nome}', ['nome' => $w['name']]);
-    }
-
-    /** Confirmação para apagar um espaço, que pode ser de outras pessoas. */
-    public function space(): void
-    {
-        $u = self::admin();
-        $w = self::target();
-        View::show('apagar', t('Apagar espaço'), ['w' => $w, 'me' => $u['id'], 'phrase' => self::deletePhrase($w),
-            'entries' => (int) Db::value('SELECT COUNT(*) FROM gf_entries WHERE workspace_id = ? AND deleted_at IS NULL', [$w['id']]),
-            'people' => Db::all('SELECT u.id, u.name, (SELECT COUNT(*) FROM gf_members x WHERE x.user_id = u.id AND x.workspace_id <> m.workspace_id) AS others
-                FROM gf_members m JOIN gf_users u ON u.id = m.user_id WHERE m.workspace_id = ? ORDER BY u.name', [$w['id']])]);
-    }
-
-    public function deleteSpace(): void
-    {
-        $u = self::admin();
-        $w = self::target();
-        if (function_exists('set_time_limit')) {
-            @set_time_limit(180);
-        }
-        try {
-            Auth::confirm(self::deletePhrase($w));
-            AutoBackup::deleteWorkspace($w['id'], $u);
-            Session::flash('ok', t('Espaço {nome} apagado. O último backup está em Espaços > "Restaurar um backup".', ['nome' => $w['name']]));
-            App::redirect('administracao');
-        } catch (UserError | \RuntimeException $e) {
-            if ($e instanceof HttpError) {
-                throw $e;
-            }
-            if (!$e instanceof UserError) {
-                Log::error($e);
-            }
-            Session::flash('erro', $e instanceof UserError ? $e->getMessage() : t('Não foi possível fazer o último backup, então nada foi apagado. Veja se há espaço livre na hospedagem e o motivo em app/storage/logs.'));
-            App::redirect('administracao.espaco', ['id' => $w['id']]);
-        }
     }
 
     /** @return array<string,mixed> */
@@ -192,7 +151,7 @@ final class AdminController
         $i = array_find(InviteController::undelivered(), static fn (array $i): bool => $i['id'] === Request::int('id')) ?? throw HttpError::notFound();
         $t = Crypto::token();
         Db::run('UPDATE gf_invites SET token_hash = ? WHERE id = ?', [Crypto::mac($t, 'invite'), $i['id']]);
-        Audit::log('convite.link', $u, $i['workspace_id'], $i['email']);
+        Audit::log('convite.link', $u, $i['workspace_id'], $i['email'], $i['org_id']);
         Session::set('admin_link', [$i['email'], App::fullUrl('convite', ['t' => $t])]);
         App::redirect('administracao');
     }
@@ -223,6 +182,8 @@ final class AdminController
         }
         Settings::set('agendamento_em', gmdate('Y-m-d H:i:s'));
         AutoBackup::runDue(100);
+        Stamp::run(100);
+        SealMail::run(100);
         if (Db::value("SELECT 1 FROM gf_accounts WHERE kind = 'cripto' LIMIT 1")) {
             Quotes::refresh();
         }

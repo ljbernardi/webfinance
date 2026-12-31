@@ -1,5 +1,5 @@
-<h1><?= h('Convite para "{espaco}"', ['espaco' => e($inv['workspace'])]) ?></h1>
-<p><?= h('Você foi convidado como <strong>{papel}</strong> pelo e-mail {email}.', ['papel' => h(ROLE_NAMES[$inv['role']]), 'email' => e($inv['email'])]) ?></p>
+<h1><?= h('Convite para "{espaco}"', ['espaco' => e($inv['workspace'] ?? $inv['org'])]) ?></h1>
+<p><?= h('Você foi convidado como <strong>{papel}</strong> pelo e-mail {email}.', ['papel' => h((ROLE_NAMES + ORG_ROLES)[$inv['role']]), 'email' => e($inv['email'])]) ?></p>
 <?php if ($match): ?>
 <form method="post" action="<?= u('convite.aceitar') ?>"><?= csrf() ?><?= hidden('t', $token) ?><button class="btn"><?= h('Aceitar convite') ?></button></form>
 <?php elseif ($logged): ?>

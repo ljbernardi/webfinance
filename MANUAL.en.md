@@ -14,9 +14,18 @@ The manual is also available inside the system, under "Manual", in your account 
 
 ## 1. Everyday use
 
+### Organizations
+
+An organization sits above the spaces and works like a separate system, with its own people, spaces, backups and audit log. Only the system administrator creates organizations, in Administration, and chooses who administers each one. If you updated from an earlier version, everything is in the organization "Principal", which can be renamed.
+
+- **Organization administrator:** enters all the spaces, creates, changes and deletes spaces, and takes care of people and backups. There can be more than one, and there must be at least one. They can't delete the organization.
+- **Member:** only enters the spaces they were given access to.
+
+The same person can be in several organizations with a single login. In that case, choose the organization and then the space. The organization's page is in the account menu. Inviting other people is optional.
+
 ### Spaces
 
-Each space has its own accounts, cards and people. Use one for your home and another for your business, for example.
+Each space has its own accounts, cards and people. Use one for your home and another for your business, for example. Only the organization's administrators create spaces, in Spaces > "Create space".
 
 ### First steps
 
@@ -102,15 +111,29 @@ In Wallets > See sales by month, the system adds up in reais what went out in sa
 
 ### People
 
-Viewers can only look. Editors can also add and change entries. Administrators can also invite people, import spreadsheets and make backups. Inviting or promoting an administrator asks for your password. To leave a space, open People and click "Leave space". Every space needs at least one administrator.
+Viewers can only look. Editors can also add and change entries. Space administrators can also invite people, import spreadsheets and make backups. Inviting or promoting an administrator asks for your password. To leave a space, open People and click "Leave space".
+
+The organization's administrators enter all of its spaces, and their role only changes on the organization's page. For everyone else, under People, pick someone from the organization in "Give access" or invite them by email.
 
 ### Invitations
 
-The link goes only to the invited email and is valid for 7 days, as long as whoever sent it administers the space. People who already have an account also find the invitation in Spaces, without the link. If the email isn't sent, the system administrator generates the link in Administration > Invitations without email.
+The link goes only to the invited email and is valid for 7 days, as long as whoever sent it administers the space or the organization. People who already have an account also find the invitation in Spaces, without the link. An invitation to a space also puts the person in its organization. If the email isn't sent, the system administrator generates the link in Administration > Invitations without email.
 
 ### Change log
 
-Under People > Change log, the space's administrator sees what each person did and when. The details stay in the language of whoever made the change.
+Under People > Change log, the space's administrator sees what each person did in it and when. The details stay in the language of whoever made the change.
+
+### The organization's audit log
+
+On the organization's page, click "Audit log". It brings together the records of all spaces, people and backups. The organization's administrators see everything. The system administrator sees the audit log of every organization, but "financial data" appears in place of amounts and entry descriptions. Sign-ins, passwords and general settings are in the system audit log, in Administration.
+
+Each record carries a code calculated from its content, the code of the previous record and a key that exists only in `app/config/config.php`. The page redoes the math every time it opens. If someone changes, deletes, inserts or reorders a record in the database, it shows where that happened. The system keeps a copy of the last code in `app/storage/auditoria`, so it also notices if the newest records are deleted.
+
+- **What the chain doesn't prevent:** someone with access to both the database and the server's files can rebuild the whole chain. To notice that, keep the seal outside the server.
+- **Seal:** it is the code of the last record. Copy it from the audit page or get it by email every week (only the organization's administrators receive it, and you can turn it off on its page). To check one, paste it under "Check a seal". If anything before it changed, it doesn't match.
+- **Timestamp:** once a day, the system sends DigiCert, an external service, a summary of the seal of each audit log that changed, and gets it back signed with the date. No name, amount or description is sent. So whoever rebuilds the chain can't get a timestamp with an old date. The page shows the newest and the oldest, and in "See the timestamps" you check and download each one. Whoever controls the server can delete the timestamps, so download some and keep them elsewhere. The system administrator turns this on and off in Administration > Audit log timestamp.
+- **Filters and CSV:** filter by person, space and period, and download the result as CSV. The file has each record's code and follows the same rule as the screen: people who don't see the financial data don't get it in the file either.
+- **Older records:** those that already existed when version 0.12.0 was installed joined the chain as they were. The page shows how many there are and since when the guarantee applies.
 
 ### Import a spreadsheet
 
@@ -118,7 +141,18 @@ In the space, open People > Import spreadsheet (administrators only). The file g
 
 ### Deleting a space
 
-Only the system administrator can delete one, in Administration > Spaces in the system. The screen shows who loses access and asks for your password and the phrase "I confirm that I want to delete the space" followed by its name. The entries, the change log and the automatic backups of that space are gone. Before that, the system stores one last backup in `app/storage/backups`, and if it fails, nothing is deleted. The system administrator finds that backup in Spaces > "Restore a backup", and it stays there until they click "Delete". That also asks for the password and a phrase, and cannot be undone. If the space is restored, it goes back to the people who were in it, with the same roles. Spaces deleted before version 0.7.6 don't have that list and stay with whoever restored them.
+The organization's administrators can delete one, on the space's People page, under "Delete this space". The screen shows who loses access and asks for your password and the phrase "I confirm that I want to delete the space" followed by its name. The entries and the automatic backups of that space are gone. The organization's audit log stays, without the space's financial details, which don't come back even if it is restored.
+
+Before that, the system stores one last backup in `app/storage/backups`, and if it fails, nothing is deleted. That backup appears in Spaces > "Restore a backup", for the organization's administrators and for the system administrator. Only the system administrator can delete it, with the password and a phrase, and that cannot be undone. If the space is restored, it goes back to the people who were in it and are still in the organization, with the same roles.
+
+### Suspending or deleting an organization
+
+Only the system administrator does this, on the organization's page. Both ask for the password.
+
+- **Suspend:** no one opens the spaces, automatic backups stop and invitations don't work. The data is kept, and "Reactivate organization" brings everything back as it was.
+- **Delete:** also asks for a phrase and deletes all the spaces. Before that, the system stores a backup of the whole organization in `app/storage/backups`, and if it fails, nothing is deleted.
+
+In Administration > Deleted organizations you restore the organization, with the same spaces, people and roles, or delete its backup for good. Restoring doesn't give access to anyone who didn't have it. If a space has a password on its backups, it comes back as a deleted space, and the organization's administrators restore it with the password. The audit log of a deleted organization stays in Administration. The organization's backup can only be restored on this installation.
 
 ### Language, currency and appearance
 
@@ -157,7 +191,7 @@ Under Security you change your password (at least 12 characters) and generate ne
 
 ### Sessions
 
-There are two kinds of session. The **system administrator** is whoever installed it. **Users** are everyone else, including people who only administer a space.
+There are two kinds of session. The **system administrator** is whoever installed it. **Users** are everyone else, including people who administer an organization or a space.
 
 - **Users:** the session lasts the time set in Administration > Users' session (8 hours by default, at most 42 days) and continues after closing the system or the phone app. On a computer that other people use, click "Sign out" when you finish.
 - **System administrator:** the session lasts 8 hours, whether in use or not, and closing the last tab signs you out. With two tabs open, closing one keeps the other. Going to another site in the same tab also signs you out, after about 30 seconds. On a phone, switching apps doesn't sign you out, but closing the app from the recent apps list does. The iPhone may also close an app left in the background.
@@ -169,13 +203,15 @@ There are two kinds of session. The **system administrator** is whoever installe
 
 ### System administration
 
-The Administration screen only appears for whoever installed the system and applies to every space. It has the [length of the users' session](#sessions), the [automatic backup](#automatic) and its schedule, the spaces in the system (where you [delete a space](#deleting-a-space)), the [invitations](#invitations) without email and the system users.
+The Administration screen only appears for whoever installed the system. It has the [organizations](#organizations) and the system audit log, the [length of the users' session](#sessions), how many [automatic backups](#automatic) to keep and their schedule, the [invitations](#invitations) without email and the system users.
+
+Administering the system doesn't give access to financial data. To enter an organization, the system administrator must be added to it. They can add themselves, with their password, and that stays in the organization's audit log, visible to its administrators.
 
 ## 4. Backup
 
 ### Automatic
 
-The system administrator opens Administration > Automatic backup and chooses the frequency for each space: off, every day, every week (default) or every month. The system keeps the 10 most recent ones for each space, and you can change that number (1 to 60).
+The organization's administrators choose the frequency for each space on its page: off, every day, every week (default) or every month. The system keeps the 10 most recent ones for each space, and the system administrator can change that number (1 to 60) in Administration > Automatic backup.
 
 The backup is made on the first visit after it is due. If no one signs in, nothing happens. To make it even without visits, schedule it in cPanel:
 
@@ -183,7 +219,7 @@ The backup is made on the first visit after it is due. If no one signs in, nothi
 2. In cPanel, open "Cron Jobs" and choose "Once Per Day".
 3. Paste the command and save. The next day, the panel shows when the schedule ran.
 
-The files are in `app/storage/backups`, closed to the web. The space's administrator downloads or restores them in People > Back up. Downloading asks for your login password. They are on the same hosting as the system, so they don't protect you from losing the hosting account: download one from time to time and keep it somewhere else.
+The files are in `app/storage/backups`, closed to the web. The space's administrator downloads them in People > Back up. Downloading asks for your login password. They are on the same hosting as the system, so they don't protect you from losing the hosting account: download one from time to time and keep it somewhere else.
 
 ### Password for the automatic ones (optional)
 
@@ -195,11 +231,11 @@ In the space, open People > Back up (administrators only), enter your login pass
 
 ### Restore
 
-Open Spaces > "Restore a backup". The screen lists the backups stored on the server for the spaces you administer, and also accepts a file from your computer. Pick one, enter your login password and type "restore backup" to confirm. If the backup has a password, the screen asks for it too. The backup becomes a new space, with "_restored" at the end of its name, and nothing that exists changes. Invite the other people again. The file also works on another installation.
+Open Spaces > "Restore a backup" (the organization's administrators only). The screen lists the backups stored on the server for the organization's spaces, and also accepts a file from your computer. Pick one, enter your login password and type "restore backup" to confirm. If the backup has a password, the screen asks for it too. The backup becomes a new space, with "_restored" at the end of its name, and nothing that exists changes. Give the other people access again. The file also works on another installation.
 
 ### Copy the whole system
 
-To save everything at once, with sign-ins and the change log, copy the database in cPanel ("Backup") together with the file `app/config/config.php`.
+To save everything at once, with sign-ins and the audit log, copy the database in cPanel ("Backup") together with the file `app/config/config.php`. Without that file, the sign-ins don't come back and the audit log doesn't match. If you ever restore that copy of the database, see [The audit log doesn't match](#the-audit-log-doesnt-match).
 
 ## 5. Install
 
@@ -261,7 +297,7 @@ Don't edit the system's files on the server, or Git may refuse the update. You c
 1. Copy the database and `app/config`, as above.
 2. In File Manager, move the `financeiro` folder out of `public_html` and rename it to `financeiro-antigo`.
 3. Clone the repository into `public_html/financeiro`, the same address as before, as in [Install](#5-install). Don't fill in the installer.
-4. Copy `app/config/config.php` from `financeiro-antigo` to the new folder and, if they exist, the folders `app/storage/backups` and `app/storage/logs`.
+4. Copy `app/config/config.php` from `financeiro-antigo` to the new folder and, if they exist, the folders `app/storage/backups`, `app/storage/auditoria` and `app/storage/logs`.
 5. Open the system and sign in with the same login. Once everything looks right, delete `financeiro-antigo`.
 
 ## 7. When something goes wrong
@@ -281,6 +317,14 @@ Each version has its own list of extensions. In cPanel, under "Select PHP Versio
 ### The installer shows up on a system that was already working
 
 The file `app/config/config.php` is missing. Copy it from the old folder or from your copy, and don't install again.
+
+### The audit log doesn't match
+
+The page shows the number of the record where the chain stops matching. Compare it with the seals you kept: one that matches vouches for the records up to its number.
+
+- **If the database was restored from an old copy:** the warning is expected, because the records made after the copy are gone. In File Manager, delete the folder `app/storage/auditoria`. The system creates it again on the next record.
+- **If the configuration file (config.php) was replaced:** the key changed, and nothing matches any more. Put the original file back.
+- **If neither happened:** someone changed the database. Change its password and the hosting password, and check who has access.
 
 ### An error code appeared
 

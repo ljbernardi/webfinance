@@ -55,7 +55,7 @@ final class ReportController
         View::show('relatorios', t('Relatórios'), Report::run($w['id'], $f, $page) + [
             'w' => $w, 'q' => $q, 'cur' => $f['moeda'], 'currencies' => Currency::inSpace($w['id']), 'page' => $page, 'error' => $error, 'canEdit' => $w['role'] !== 'leitor',
             'accounts' => Ledger::items('conta', $w['id']), 'cards' => Ledger::items('cartao', $w['id']), 'categoryList' => Ledger::items('categoria', $w['id']),
-            'people' => Db::all('SELECT u.id, u.name FROM gf_members m JOIN gf_users u ON u.id = m.user_id WHERE m.workspace_id = ? ORDER BY u.name', [$w['id']]),
+            'people' => Workspaces::people($w['id']),
             'first' => (string) (Db::value('SELECT MIN(LEAST(date, COALESCE(invoice_month, date))) FROM gf_entries WHERE workspace_id = ? AND deleted_at IS NULL', [$w['id']]) ?: Month::current()),
         ]);
     }
@@ -110,7 +110,7 @@ final class ReportController
             }
         }
         if ($f['pessoa']) {
-            $names[] = t('Pessoa') . ': ' . (Db::value('SELECT u.name FROM gf_users u JOIN gf_members m ON m.user_id = u.id WHERE u.id = ? AND m.workspace_id = ?', [$f['pessoa'], $w['id']]) ?? t('fora do espaço'));
+            $names[] = t('Pessoa') . ': ' . (array_find(Workspaces::people($w['id']), static fn (array $p): bool => $p['id'] === (int) $f['pessoa'])['name'] ?? t('fora do espaço'));
         }
         if ($f['tipo'] !== '') {
             $names[] = t($f['tipo'] === 'receita' ? 'Só receitas' : 'Só despesas');

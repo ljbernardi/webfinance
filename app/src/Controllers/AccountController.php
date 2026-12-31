@@ -14,7 +14,7 @@ final class AccountController
             'left' => (int) Db::value('SELECT COUNT(*) FROM gf_recovery_codes WHERE user_id = ? AND used_at IS NULL', [$id]),
             'sessions' => Db::all('SELECT id_hash, ip, agent, created_at, seen_at FROM gf_sessions WHERE user_id = ? AND ' . Session::LIVE . ' ORDER BY seen_at DESC', [$id]),
             'current' => Session::idHash(),
-            'events' => Db::all('SELECT action, details, ip, created_at FROM gf_audit WHERE user_id = ? AND workspace_id IS NULL ORDER BY id DESC LIMIT 20', [$id]),
+            'events' => Db::all('SELECT action, details, ip, created_at FROM gf_audit WHERE user_id = ? AND org_id = 0 ORDER BY id DESC LIMIT 20', [$id]),
         ]);
     }
 

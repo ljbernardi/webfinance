@@ -14,9 +14,18 @@ O manual também aparece dentro do sistema, em "Manual", no menu da sua conta.
 
 ## 1. Usar no dia a dia
 
+### Organizações
+
+A organização fica acima dos espaços e funciona como um sistema à parte, com suas pessoas, espaços, backups e auditoria. Só o administrador do sistema cria organizações, em Administração, e define quem administra cada uma. Quem atualizou de uma versão anterior encontra tudo na organização "Principal", que pode ser renomeada.
+
+- **Administrador da organização:** entra em todos os espaços, cria, altera e apaga espaços, cuida das pessoas e dos backups. Pode haver mais de um, e precisa haver pelo menos um. Ele não exclui a organização.
+- **Membro:** só entra nos espaços em que recebeu acesso.
+
+A mesma pessoa pode estar em várias organizações, com um login só. Nesse caso, escolha a organização e depois o espaço. A página da organização fica no menu da conta. Convidar outras pessoas é opcional.
+
 ### Espaços
 
-Cada espaço tem suas contas, cartões e pessoas. Use um para a casa e outro para o negócio, por exemplo.
+Cada espaço tem suas contas, cartões e pessoas. Use um para a casa e outro para o negócio, por exemplo. Só quem administra a organização cria espaços, em Espaços > "Criar espaço".
 
 ### Primeiros passos
 
@@ -102,15 +111,29 @@ Em Carteiras > Ver vendas por mês, o sistema soma em reais o que saiu por venda
 
 ### Pessoas
 
-O leitor só consulta. O editor também lança e altera valores. O administrador também convida pessoas, importa planilhas e faz backup. Convidar ou promover um administrador pede a sua senha. Para sair de um espaço, abra Pessoas e clique em "Sair do espaço". Todo espaço precisa de pelo menos um administrador.
+O leitor só consulta. O editor também lança e altera valores. O administrador do espaço também convida pessoas, importa planilhas e faz backup. Convidar ou promover um administrador pede a sua senha. Para sair de um espaço, abra Pessoas e clique em "Sair do espaço".
+
+Quem administra a organização entra em todos os espaços dela, e o papel dessa pessoa só muda na página da organização. Para as outras, em Pessoas, escolha alguém da organização em "Dar acesso" ou convide por e-mail.
 
 ### Convites
 
-O link vai só para o e-mail convidado e vale 7 dias, enquanto quem convidou administrar o espaço. Quem já tem conta também encontra o convite em Espaços, sem precisar do link. Se o e-mail não sair, o administrador do sistema gera o link em Administração > Convites sem e-mail.
+O link vai só para o e-mail convidado e vale 7 dias, enquanto quem convidou administrar o espaço ou a organização. Quem já tem conta também encontra o convite em Espaços, sem precisar do link. O convite para um espaço também coloca a pessoa na organização dele. Se o e-mail não sair, o administrador do sistema gera o link em Administração > Convites sem e-mail.
 
 ### Registro de alterações
 
-Em Pessoas > Registro de alterações, quem administra o espaço vê o que cada pessoa fez e quando. Os detalhes ficam no idioma de quem fez a ação.
+Em Pessoas > Registro de alterações, quem administra o espaço vê o que cada pessoa fez nele e quando. Os detalhes ficam no idioma de quem fez a ação.
+
+### Auditoria da organização
+
+Na página da organização, clique em "Auditoria". Ela junta os registros de todos os espaços, das pessoas e dos backups. Quem administra a organização vê tudo. O administrador do sistema vê a auditoria de todas as organizações, mas no lugar de valores e descrições de lançamentos aparece "dado financeiro". Entradas, senhas e ajustes gerais ficam na auditoria do sistema, em Administração.
+
+Cada registro leva um código calculado com o conteúdo dele, o código do registro anterior e uma chave que só existe em `app/config/config.php`. A página refaz as contas toda vez que abre. Se alguém mudar, apagar, incluir ou trocar a ordem de um registro no banco, ela mostra em que ponto isso aconteceu. O sistema guarda uma cópia do último código em `app/storage/auditoria`, para perceber também se os registros mais novos forem apagados.
+
+- **O que a corrente não impede:** quem tem acesso ao banco e também aos arquivos do servidor consegue refazer a corrente inteira. Para perceber isso, guarde o selo fora do servidor.
+- **Selo:** é o código do último registro. Copie na página de auditoria ou receba por e-mail toda semana (só quem administra a organização recebe, e dá para desligar na página dela). Para conferir, cole o selo em "Conferir um selo". Se algo anterior a ele tiver mudado, ele não bate.
+- **Carimbo de tempo:** uma vez por dia, o sistema manda à DigiCert, um serviço externo, um resumo do selo de cada auditoria que mudou, e ela o devolve assinado com a data. Nenhum nome, valor ou descrição é enviado. Assim, quem refizer a corrente não consegue um carimbo com data antiga. A página mostra o mais novo e o mais antigo, e em "Ver os carimbos" você confere e baixa cada um. Quem controla o servidor pode apagar os carimbos, então baixe alguns e guarde fora. O administrador do sistema liga e desliga em Administração > Carimbo de tempo da auditoria.
+- **Filtros e CSV:** filtre por pessoa, espaço e período, e baixe o resultado em CSV. O arquivo traz o código de cada registro e segue a mesma regra da tela: quem não vê os dados financeiros também não os recebe no arquivo.
+- **Registros antigos:** os que já existiam ao instalar a versão 0.12.0 entraram na corrente como estavam. A página mostra quantos são e desde quando a garantia vale.
 
 ### Importar planilha
 
@@ -118,7 +141,18 @@ No espaço, abra Pessoas > Importar planilha (só administrador). O arquivo vai 
 
 ### Apagar um espaço
 
-Só o administrador do sistema apaga, em Administração > Espaços do sistema. A tela mostra quem perde o acesso e pede a sua senha e a frase "confirmo que quero apagar o espaço" seguida do nome. Os lançamentos, o registro de alterações e os backups automáticos do espaço somem. Antes, o sistema guarda um último backup em `app/storage/backups` e, se ele falhar, nada é apagado. Esse backup aparece para o administrador do sistema em Espaços > "Restaurar um backup" e fica lá até ele clicar em "Excluir". A exclusão também pede a senha e uma frase, e não tem volta. Se o espaço for restaurado, ele volta para as pessoas que participavam, com os mesmos papéis. Os espaços apagados antes da versão 0.7.6 não têm essa lista e ficam com quem restaurou.
+Quem administra a organização apaga, na página Pessoas do espaço, em "Apagar este espaço". A tela mostra quem perde o acesso e pede a sua senha e a frase "confirmo que quero apagar o espaço" seguida do nome. Os lançamentos e os backups automáticos do espaço somem. A auditoria da organização continua, sem os detalhes financeiros dele, que não voltam nem com a restauração.
+
+Antes, o sistema guarda um último backup em `app/storage/backups` e, se ele falhar, nada é apagado. Esse backup aparece em Espaços > "Restaurar um backup", para quem administra a organização e para o administrador do sistema. Só o administrador do sistema pode excluí-lo, com a senha e uma frase, e isso não tem volta. Se o espaço for restaurado, ele volta para as pessoas que participavam e continuam na organização, com os mesmos papéis.
+
+### Suspender ou excluir uma organização
+
+Só o administrador do sistema faz, na página da organização. As duas ações pedem a senha.
+
+- **Suspender:** ninguém abre os espaços, os backups automáticos param e os convites não valem. Os dados ficam guardados, e "Reativar organização" devolve tudo como estava.
+- **Excluir:** pede também uma frase e apaga todos os espaços. Antes, o sistema guarda em `app/storage/backups` um backup da organização inteira e, se ele falhar, nada é apagado.
+
+Em Administração > Organizações excluídas você restaura a organização, com os mesmos espaços, pessoas e papéis, ou exclui o backup dela de vez. Restaurar não dá acesso a quem não tinha. Se um espaço tem senha nos backups, ele volta como espaço apagado, e quem administra a organização o restaura com a senha. A auditoria da organização excluída continua em Administração. O backup da organização só pode ser restaurado nesta instalação.
 
 ### Idioma, moeda e aparência
 
@@ -157,7 +191,7 @@ Em Segurança você troca a senha (pelo menos 12 caracteres) e gera novos códig
 
 ### Sessões
 
-Há dois tipos de sessão. **Administrador do sistema** é quem instalou. **Usuários** são todas as outras pessoas, inclusive quem administra só um espaço.
+Há dois tipos de sessão. **Administrador do sistema** é quem instalou. **Usuários** são todas as outras pessoas, inclusive quem administra uma organização ou um espaço.
 
 - **Usuários:** a sessão dura o prazo definido em Administração > Sessão dos usuários (8 horas de padrão, no máximo 42 dias) e continua depois de fechar o sistema ou o app do celular. Em um computador que outras pessoas usam, clique em "Sair" no fim.
 - **Administrador do sistema:** a sessão dura 8 horas, com ou sem uso, e fechar a última aba desconecta. Com duas abas abertas, fechar uma mantém a outra. Ir para outro site na mesma aba também desconecta, depois de uns 30 segundos. No celular, trocar de aplicativo não desconecta, mas fechar o app na lista de recentes sim. O iPhone também pode encerrar sozinho um app que ficou em segundo plano.
@@ -169,13 +203,15 @@ Há dois tipos de sessão. **Administrador do sistema** é quem instalou. **Usu�
 
 ### Administração do sistema
 
-A tela Administração só aparece para quem instalou o sistema e vale para todos os espaços. Nela ficam a [duração da sessão](#sessões) dos usuários, o [backup automático](#automático) e o agendamento dele, os espaços do sistema (onde se [apaga um espaço](#apagar-um-espaço)), os [convites](#convites) sem e-mail e os usuários do sistema.
+A tela Administração só aparece para quem instalou o sistema. Nela ficam as [organizações](#organizações) e a auditoria do sistema, a [duração da sessão](#sessões) dos usuários, quantos [backups automáticos](#automático) guardar e o agendamento deles, os [convites](#convites) sem e-mail e os usuários do sistema.
+
+Administrar o sistema não dá acesso aos dados financeiros. Para entrar em uma organização, o administrador do sistema precisa ser adicionado a ela. Ele mesmo pode se adicionar, com a senha, e isso fica na auditoria da organização, à vista de quem a administra.
 
 ## 4. Backup
 
 ### Automático
 
-O administrador do sistema abre Administração > Backup automático e escolhe a frequência de cada espaço: desligado, todo dia, toda semana (padrão) ou todo mês. O sistema guarda os 10 mais recentes de cada espaço, e esse número pode mudar (de 1 a 60).
+Quem administra a organização escolhe a frequência de cada espaço na página dela: desligado, todo dia, toda semana (padrão) ou todo mês. O sistema guarda os 10 mais recentes de cada espaço, e o administrador do sistema pode mudar esse número (de 1 a 60) em Administração > Backup automático.
 
 O backup é feito no primeiro acesso depois do prazo. Se ninguém entrar, nada acontece. Para fazer mesmo sem acesso, agende no cPanel:
 
@@ -183,7 +219,7 @@ O backup é feito no primeiro acesso depois do prazo. Se ninguém entrar, nada a
 2. No cPanel, abra "Cron Jobs" e escolha "Once Per Day".
 3. Cole o comando e salve. No dia seguinte, o painel mostra quando o agendamento rodou.
 
-Os arquivos ficam em `app/storage/backups`, fechada para a web. Quem administra o espaço baixa ou restaura em Pessoas > Fazer backup. Baixar pede a sua senha de acesso. Eles estão na mesma hospedagem do sistema, então não protegem contra a perda da conta: baixe um de vez em quando e guarde em outro lugar.
+Os arquivos ficam em `app/storage/backups`, fechada para a web. Quem administra o espaço baixa em Pessoas > Fazer backup. Baixar pede a sua senha de acesso. Eles estão na mesma hospedagem do sistema, então não protegem contra a perda da conta: baixe um de vez em quando e guarde em outro lugar.
 
 ### Senha dos automáticos (opcional)
 
@@ -195,11 +231,11 @@ No espaço, abra Pessoas > Fazer backup (só administrador), digite a sua senha 
 
 ### Restaurar
 
-Abra Espaços > "Restaurar um backup". A tela lista os backups guardados no servidor, dos espaços que você administra, e aceita também um arquivo do computador. Escolha um, digite a sua senha de acesso e escreva "restaurar backup" para confirmar. Se o backup tiver senha, a tela pede também a dele. O backup vira um espaço novo, com "_restaurado" no fim do nome, e nada do que existe muda. Convide as outras pessoas de novo. O arquivo funciona também em outra instalação.
+Abra Espaços > "Restaurar um backup" (só quem administra a organização). A tela lista os backups guardados no servidor, dos espaços da organização, e aceita também um arquivo do computador. Escolha um, digite a sua senha de acesso e escreva "restaurar backup" para confirmar. Se o backup tiver senha, a tela pede também a dele. O backup vira um espaço novo, com "_restaurado" no fim do nome, e nada do que existe muda. Dê acesso às outras pessoas de novo. O arquivo funciona também em outra instalação.
 
 ### Copiar o sistema inteiro
 
-Para guardar tudo de uma vez, com logins e registro de alterações, copie o banco pelo cPanel ("Backup") junto com o arquivo `app/config/config.php`.
+Para guardar tudo de uma vez, com logins e auditoria, copie o banco pelo cPanel ("Backup") junto com o arquivo `app/config/config.php`. Sem esse arquivo, os logins não voltam e a auditoria não confere. Se um dia restaurar essa cópia do banco, veja [A auditoria não confere](#a-auditoria-não-confere).
 
 ## 5. Instalar
 
@@ -261,7 +297,7 @@ Não edite os arquivos do sistema no servidor, senão o Git pode recusar a atual
 1. Faça a cópia do banco e de `app/config`, como acima.
 2. No Gerenciador de Arquivos, mova a pasta `financeiro` para fora de `public_html` e mude o nome para `financeiro-antigo`.
 3. Clone o repositório em `public_html/financeiro`, o mesmo endereço de antes, como na [instalação](#5-instalar). Não preencha o instalador.
-4. Copie de `financeiro-antigo` para a pasta nova o arquivo `app/config/config.php` e, se existirem, as pastas `app/storage/backups` e `app/storage/logs`.
+4. Copie de `financeiro-antigo` para a pasta nova o arquivo `app/config/config.php` e, se existirem, as pastas `app/storage/backups`, `app/storage/auditoria` e `app/storage/logs`.
 5. Abra o sistema e entre com o mesmo login. Quando tudo estiver certo, apague `financeiro-antigo`.
 
 ## 7. Quando algo dá errado
@@ -281,6 +317,14 @@ Cada versão tem a sua própria lista de extensões. No cPanel, em "Selecionar v
 ### O instalador apareceu em um sistema que já funcionava
 
 Falta o arquivo `app/config/config.php`. Copie-o da pasta antiga ou da sua cópia, e não instale de novo.
+
+### A auditoria não confere
+
+A página mostra o número do registro em que a corrente deixa de bater. Compare com os selos guardados: o que confere garante os registros até o número dele.
+
+- **Se o banco foi restaurado de uma cópia antiga:** o aviso é esperado, porque os registros feitos depois da cópia sumiram. No Gerenciador de Arquivos, apague a pasta `app/storage/auditoria`. O sistema a cria de novo no próximo registro.
+- **Se o arquivo de configuração (config.php) foi trocado:** a chave mudou, e nada mais confere. Volte o arquivo original.
+- **Se nenhum dos dois aconteceu:** alguém mexeu no banco. Troque a senha dele e a da hospedagem e veja quem tem acesso.
 
 ### Apareceu um código de erro
 

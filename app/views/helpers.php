@@ -237,8 +237,11 @@ const INVESTMENT_KINDS = ['renda_fixa' => 'Renda fixa', 'acoes' => 'Ações e fu
 const MOVE_NAMES = ['emp_sai' => 'Empréstimo', 'emp_entra' => 'Empréstimo', 'aplicacao' => 'Investimento', 'resgate' => 'Investimento', 'ajuste_sai' => 'Ajuste', 'ajuste_entra' => 'Ajuste'];
 const TYPE_NAMES = ['despesa' => 'Despesa', 'receita' => 'Receita', 'transferencia' => 'Transferência'];
 const ROLE_NAMES = ['admin' => 'Administrador', 'editor' => 'Editor', 'leitor' => 'Leitor'];
+const ORG_ROLES = ['admin' => 'Administrador', 'membro' => 'Membro'];
 const KIND_NAMES = ['casa' => 'Casa', 'negocio' => 'Negócio'];
 const ACTION_NAMES = [
+    'sistema.carimbo_ligado' => 'Ligou o carimbo de tempo',
+    'sistema.carimbo_desligado' => 'Desligou o carimbo de tempo',
     'sistema.instalado' => 'Instalou o sistema',
     'login.ok' => 'Entrou',
     'login.saiu' => 'Saiu',
@@ -299,6 +302,22 @@ const ACTION_NAMES = [
     'categoria.alterada' => 'Alterou categoria',
     'cadastro.arquivado' => 'Arquivou',
     'cadastro.reativado' => 'Reativou',
+    'organizacao.criada' => 'Criou a organização',
+    'organizacao.renomeada' => 'Renomeou a organização',
+    'organizacao.suspensa' => 'Suspendeu a organização',
+    'organizacao.reativada' => 'Reativou a organização',
+    'organizacao.excluida' => 'Excluiu a organização',
+    'organizacao.restaurada' => 'Restaurou a organização',
+    'organizacao.backup_excluido' => 'Excluiu o backup da organização',
+    'organizacao.entrou' => 'Entrou na organização',
+    'organizacao.pessoa' => 'Adicionou à organização',
+    'organizacao.papel' => 'Mudou o papel na organização',
+    'organizacao.removeu' => 'Removeu da organização',
+    'organizacao.saiu' => 'Saiu da organização',
+    'organizacao.selo_ligado' => 'Ligou o envio do selo',
+    'organizacao.selo_desligado' => 'Desligou o envio do selo',
+    'auditoria.iniciada' => 'Começou a corrente da auditoria',
+    'membro.incluido' => 'Deu acesso ao espaço',
     'membro.entrou' => 'Entrou no espaço',
     'membro.papel' => 'Mudou o papel',
     'membro.removido' => 'Removeu',

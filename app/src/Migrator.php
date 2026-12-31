@@ -34,8 +34,8 @@ final class Migrator
                 if ($v <= $done) {
                     continue;
                 }
-                foreach (require $file as $sql) {
-                    Db::run($sql);
+                foreach (require $file as $step) {
+                    is_string($step) ? Db::run($step) : $step();
                 }
                 Db::run('INSERT INTO gf_migrations VALUES (?, UTC_TIMESTAMP())', [$v]);
             }
