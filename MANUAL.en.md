@@ -85,8 +85,8 @@ For a loan, click its name and use "Record transaction" at each payment, enterin
 
 In Vehicles, add each car or motorcycle with its name, make, model, plate and tank capacity. If you have more than one, choose which to see at the top of the page.
 
-- **Refueling:** enter the date, the odometer, the fuel, the liters and the amount paid. If you used more than one fuel, open "Another fuel in the same refueling" (up to three). Check "I filled the tank" when you fill it up.
-- **Maintenance:** check one or more services from the same invoice. The amount of each one is optional, the total is enough. For a service that is not on the list, type its name in "Other service": it applies to that invoice only. The types on the list are the same across the whole system, and the [system administrator](#system-administration) creates, renames and archives them.
+- **Refueling:** enter the date, the odometer, the fuel and two of these values: liters, price per liter and total amount. The third is calculated right away. If you change the calculated one, the price per liter adjusts; if you change the price itself, the liters adjust. If you used more than one fuel, open "Another fuel in the same refueling" (up to three). Check "I filled the tank" when you fill it up.
+- **Maintenance:** check one or more services from the same invoice. The invoice total is the sum of the amounts and fills in as you type. The amount of each service is optional: if any has no amount, type the total. For a service that is not on the list, type its name in "Other service": it applies to that invoice only. The types on the list are the same across the whole system, and the [system administrator](#system-administration) creates, renames and archives them.
 - **Other expense:** IPVA (vehicle tax), registration renewal, insurance, traffic fine, toll, parking or another name you type.
 - **Odometer:** use "Record odometer" to save the mileage without an expense. The number has to fit between the earlier and later records.
 

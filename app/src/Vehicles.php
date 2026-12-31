@@ -35,6 +35,51 @@ final class Vehicles
         return $ml;
     }
 
+    /** Preço por litro em milésimos da moeda, como na bomba. A vírgula e o ponto são sempre a casa decimal. */
+    private static function price(string $s, string $currency): int
+    {
+        $s = (string) preg_replace('/US\$|R\$|€|£|\s|\x{00A0}|' . preg_quote(Currency::symbol($currency), '/') . '|' . preg_quote($currency, '/') . '/iu', '', $s);
+        if (!preg_match('/^(\d{1,9})(?:[.,](\d{1,3}))?$/D', $s, $m) || ($x = (int) $m[1] * 1000 + (int) str_pad($m[2] ?? '', 3, '0')) === 0) {
+            throw new UserError('Informe o preço por litro como {exemplo}.', ['exemplo' => Lang::number(5.799, 3)]);
+        }
+        return $x;
+    }
+
+    /** Preço por litro para um campo do formulário, sem separador de milhar. */
+    public static function unit(int $ml, int $cents, string $currency): string
+    {
+        $x = round($cents * 1000 / $ml / 10 ** Currency::digits($currency), 3);
+        return $x > 0 ? number_format($x, 3, Lang::point(), '') : '';
+    }
+
+    /**
+     * Litros e valor de um combustível, com dois dos três campos preenchidos. Com os três, o preço precisa bater com os
+     * outros dois, a menos do arredondamento. A tela já faz esta conta (assets/app.js); aqui ela vale também sem JavaScript.
+     *
+     * @return array{int,int} mililitros e centavos
+     */
+    private static function fuelValues(int $i, string $currency): array
+    {
+        [$liters, $unit, $value] = [Request::text("liters$i"), Request::text("unit$i"), Request::text("value$i")];
+        if (count(array_filter([$liters, $unit, $value], static fn (string $s): bool => $s !== '')) < 2) {
+            throw new UserError('Preencha dois destes campos: litros, preço por litro e valor total.');
+        }
+        $ml = $liters === '' ? null : self::volume($liters);
+        $price = $unit === '' ? null : self::price($unit, $currency);
+        $cents = $value === '' ? null : Money::parse($value, $currency);
+        // Centavos de um mililitro que custa um milésimo por litro.
+        $scale = 10 ** Currency::digits($currency) / 1_000_000;
+        if ($ml === null) {
+            $n = (int) round($cents / $scale / $price);
+            $ml = self::volume(sprintf('%d.%03d', intdiv($n, 1000), $n % 1000));
+        } elseif ($cents === null) {
+            $cents = Money::parse(Money::plain((int) round($ml * $price * $scale), $currency), $currency);
+        } elseif ($price !== null && abs($ml * $price * $scale - $cents) > ($ml + $price) * $scale + 1) {
+            throw new UserError('Litros, preço por litro e valor total não combinam. Confira os três ou deixe um deles vazio.');
+        }
+        return [$ml, $cents];
+    }
+
     /** Quilômetros inteiros, com ou sem separador de milhar. */
     public static function odometer(string $s): int
     {
@@ -429,7 +474,7 @@ final class Vehicles
         $out = [];
         for ($i = 1; $i <= self::MAX_FUELS; $i++) {
             $fuel = Request::text("fuel$i");
-            if ($i > 1 && $fuel === '' && Request::text("liters$i") === '' && Request::text("value$i") === '') {
+            if ($i > 1 && $fuel === '' && Request::text("liters$i") . Request::text("unit$i") . Request::text("value$i") === '') {
                 continue;
             }
             if (!isset(self::FUELS[$fuel])) {
@@ -438,7 +483,8 @@ final class Vehicles
             if (isset($out[$fuel])) {
                 throw new UserError('O mesmo combustível está duas vezes. Junte os litros e os valores.');
             }
-            $out[$fuel] = ['fuel' => $fuel, 'volume_ml' => self::volume(Request::text("liters$i")), 'amount_cents' => Money::parse(Request::text("value$i"), $v['currency'])];
+            [$ml, $cents] = self::fuelValues($i, $v['currency']);
+            $out[$fuel] = ['fuel' => $fuel, 'volume_ml' => $ml, 'amount_cents' => $cents];
         }
         // A folga cobre o gargalo do tanque, que sempre aceita um pouco mais do que a capacidade informada.
         if (array_sum(array_column($out, 'volume_ml')) > $v['tank_ml'] * 1.2) {

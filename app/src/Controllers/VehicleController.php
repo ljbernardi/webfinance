@@ -153,7 +153,7 @@ final class VehicleController
             'missed' => (string) $l['missed'], 'total' => Money::plain($l['amount_cents'], $currency), 'outside' => $l['entries'] ? '' : '1', 'paid' => '1', 'parts' => '1', 'person' => (string) Session::userId()];
         foreach ($l['fuels'] as $i => $f) {
             $n = $i + 1;
-            $x += ["fuel$n" => $f['fuel'], "liters$n" => self::liters($f['volume_ml']), "value$n" => Money::plain($f['amount_cents'], $currency)];
+            $x += ["fuel$n" => $f['fuel'], "liters$n" => self::liters($f['volume_ml']), "unit$n" => Vehicles::unit($f['volume_ml'], $f['amount_cents'], $currency), "value$n" => Money::plain($f['amount_cents'], $currency)];
         }
         $x += $this->itemValues($l['kind'], $l['items'], $currency);
         if ($e = $l['entries'][0] ?? null) {
