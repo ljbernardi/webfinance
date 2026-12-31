@@ -12,6 +12,7 @@
 <div class="pair"><?= str_replace('f-amount', 'f-amount2', field('amount', 'Valor', 'text', 'required')) ?><?= field('date', 'Data', 'date', 'required', '', Gf\Month::today()) ?></div>
 <button class="btn"><?= h('Registrar') ?></button></form><?php endif ?>
 <h2><?= h('Movimentos') ?></h2>
+<?= pdfButton() ?>
 <?php require __DIR__ . '/moves.php' ?>
 <?php if ($values): ?><h2><?= h('Valores informados') ?></h2>
 <div class="scroll"><table><tbody><?php foreach ($values as $v): ?><tr><td><?= day($v['date']) ?></td><td class="num inv"><?= money($v['value_cents'], $i['currency']) ?></td></tr><?php endforeach ?></tbody></table></div><?php endif ?>

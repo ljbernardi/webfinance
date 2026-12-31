@@ -9,6 +9,7 @@
 <div class="pair"><?= field('amount', 'Valor', 'text', 'required') ?><?= field('interest', 'Quanto disso é juros', 'text', '', 'Opcional. Juros não abatem a dívida.') ?><?= field('date', 'Data', 'date', 'required', '', Gf\Month::today()) ?></div>
 <button class="btn"><?= h('Registrar') ?></button></form><?php endif ?>
 <h2><?= h('Movimentos') ?></h2>
+<?= pdfButton() ?>
 <?php require __DIR__ . '/moves.php' ?>
 <?php if ($canEdit): ?><h2><?= h('Dados') ?></h2>
 <form method="post" action="<?= u('emprestimo.salvar') ?>" class="form inline"><?= csrf() ?><?= hidden('e', $w['id']) ?><?= hidden('id', $l['id']) ?><?= hidden('version', $l['version']) ?><?= field('name', 'Com quem', 'text', 'required maxlength="60"', '', $l['name']) ?><?= field('note', 'Observação', 'text', 'maxlength="200"', '', $l['note']) ?><button class="btn alt"><?= h('Salvar dados') ?></button></form><?php endif ?>

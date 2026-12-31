@@ -21,8 +21,14 @@ final class Categories
     /** Nome padrão que corresponde ao texto, escrito em qualquer um dos idiomas, ou null se for personalizada. */
     public static function standard(string $type, string $name): ?string
     {
+        return self::match(self::names($type), $name);
+    }
+
+    /** O item da lista de nomes em português que corresponde ao texto, escrito em qualquer um dos idiomas. @param list<string> $names */
+    public static function match(array $names, string $name): ?string
+    {
         $k = self::fold($name);
-        foreach (self::names($type) as $n) {
+        foreach ($names as $n) {
             foreach (array_keys(Lang::NAMES) as $lang) {
                 if (self::fold(Lang::in($lang, $n)) === $k) {
                     return $n;

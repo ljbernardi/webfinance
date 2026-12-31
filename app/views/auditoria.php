@@ -29,7 +29,7 @@
 <?php if ($o): ?><?= select('espaco', 'Espaço', [0 => t('Todos')] + $choices['spaces'], (string) $f['espaco']) ?><?php endif ?>
 <?= field('de', 'De', 'date', '', '', $f['de']) ?><?= field('ate', 'Até', 'date', '', '', $f['ate']) ?>
 <button class="btn alt"><?= h('Filtrar') ?></button><?php if ($q): ?> <a href="<?= u('organizacao.auditoria', ['o' => $id]) ?>"><?= h('Limpar') ?></a><?php endif ?></form>
-<?php if ($rows): ?><p><a href="<?= u('organizacao.csv', ['o' => $id] + $q) ?>"><?= h('Baixar CSV') ?></a> <span class="hint"><?= h('Todos os registros do filtro, com o código de cada um.') ?></span></p><?php endif ?>
+<?php if ($rows): ?><?= pdfButton() ?><p><a href="<?= u('organizacao.csv', ['o' => $id] + $q) ?>"><?= h('Baixar CSV') ?></a> <span class="hint"><?= h('Todos os registros do filtro, com o código de cada um.') ?></span></p><?php endif ?>
 <?php if (!$full): ?><p class="hint"><?= h('Valores e descrições de lançamentos aparecem só para quem administra a organização.') ?></p><?php endif ?>
 <?php if ($rows): ?>
 <div class="scroll"><table class="stack"><thead><tr><th class="num"><?= h('Nº') ?></th><th><?= h('Quando') ?></th><th><?= h('Quem') ?></th><?php if ($o): ?><th><?= h('Espaço') ?></th><?php endif ?><th><?= h('O que fez') ?></th><th><?= h('Detalhe') ?></th><th><?= h('Endereço IP') ?></th></tr></thead><tbody>

@@ -42,6 +42,9 @@
 <form method="post" class="save" action="<?= u('administracao.backup-agora') ?>"><?= csrf() ?><button class="btn alt"><?= h('Fazer backup de todos agora') ?></button></form>
 <p class="hint"><?= h('Quando passa do limite, o mais antigo é apagado. Quem administra cada organização escolhe a frequência na página dela.') ?></p>
 
+<h2><?= h('Veículos') ?></h2>
+<p><?= h('Os tipos de serviço de manutenção valem para todas as organizações e espaços.') ?> <a href="<?= u('administracao.servicos') ?>"><?= h('Ver e criar tipos') ?></a></p>
+
 <h2><?= h('Carimbo de tempo da auditoria') ?></h2>
 <p><?= h('Uma vez por dia, o sistema manda à DigiCert, um serviço externo, um código que resume cada auditoria que mudou. Ela devolve esse código assinado com a data. Nenhum nome, valor ou descrição é enviado.') ?></p>
 <?php if ($stamp && $stampError !== ''): ?><p class="note bad"><?= h('A última tentativa falhou.') ?> <?= e(t($stampError)) ?> <?= h('O sistema tenta de novo a cada hora. Se continuar, peça à hospedagem para liberar o acesso a timestamp.digicert.com.') ?></p><?php endif ?>

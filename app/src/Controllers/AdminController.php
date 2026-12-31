@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Audit, Auth, AutoBackup, Crypto, Db, HttpError, Quotes, RateLimit, Request, SealMail, Session, Settings, Stamp, UserError, View};
+use Gf\{App, Audit, Auth, AutoBackup, Crypto, Db, HttpError, Quotes, RateLimit, Reminders, Request, SealMail, Session, Settings, Stamp, UserError, Vehicles, View};
 
 /** Painel de quem instalou o sistema. Ele não dá acesso aos espaços nem aos dados financeiros das organizações. */
 final class AdminController
@@ -77,6 +77,27 @@ final class AdminController
             }
             return t('Backup automático salvo.');
         });
+    }
+
+    /** Tipos de serviço dos veículos, que valem para todas as organizações. */
+    public function services(): void
+    {
+        self::admin();
+        $list = Vehicles::types(true);
+        $id = Request::int('editar');
+        View::show('servicos', t('Tipos de serviço dos veículos'), ['list' => $list, 'edit' => $id ? array_find($list, static fn (array $s): bool => $s['id'] === $id) ?? throw HttpError::notFound() : null]);
+    }
+
+    public function saveService(): void
+    {
+        self::admin();
+        try {
+            Db::tx(static fn () => Vehicles::saveType(Request::int('id'), Request::int('version'), Request::raw('toggle') === '1' && Request::int('id') ? null : Request::name('name', 'o nome', 60)));
+            Session::flash('ok', t('Tipo de serviço salvo.'));
+        } catch (UserError $e) {
+            Session::flash('erro', $e->getMessage());
+        }
+        App::redirect('administracao.servicos');
     }
 
     /** Liga ou desliga o carimbo de tempo da auditoria. */
@@ -184,6 +205,7 @@ final class AdminController
         AutoBackup::runDue(100);
         Stamp::run(100);
         SealMail::run(100);
+        Reminders::run(100);
         if (Db::value("SELECT 1 FROM gf_accounts WHERE kind = 'cripto' LIMIT 1")) {
             Quotes::refresh();
         }

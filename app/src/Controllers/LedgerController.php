@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Backup, Currency, Db, HttpError, Ledger, Money, Month, RateLimit, Request, Session, UserError, View, Voucher, Workspaces};
+use Gf\{App, Backup, Currency, Db, HttpError, Ledger, Money, Month, RateLimit, Reminders, Request, Session, Sheet, UserError, View, Voucher, Workspaces};
 
 final class LedgerController
 {
@@ -83,7 +83,7 @@ final class LedgerController
         if ($undo) {
             Session::set('undo', null);
         }
-        View::show('month', $w['name'], [
+        Sheet::show('month', $w['name'], [
             'w' => $w, 'tab' => 'mes', 'm' => $m, 'canEdit' => $w['role'] !== 'leitor',
             'cur' => $main, 'sum' => $figures[$main], 'past' => $m < $now,
             'more' => array_filter($figures, static fn (array $x, string $c): bool => $c !== $main && (array_filter($x) || in_array($c, array_diff_key($of, $vouchers), true)), ARRAY_FILTER_USE_BOTH),
@@ -93,10 +93,11 @@ final class LedgerController
             'late' => $m === $now ? Ledger::overdue($w['id']) : [],
             'rows' => Ledger::month($w['id'], $m, $f['conta'], $f['categoria'], $f['pessoa']),
             'accounts' => $accounts, 'categories' => Ledger::items('categoria', $w['id']), 'people' => Workspaces::people($w['id']), 'f' => $f,
+            'alerts' => Reminders::alerts($w['id']),
             'undo' => is_array($undo) && $undo[0] === $w['id'] ? $undo[1] : null,
             'oldBackup' => $w['role'] === 'admin' && $m === $now && Backup::overdue($w['id']),
             'empty' => !array_filter($accounts, static fn (array $a): bool => !$a['archived']),
-        ]);
+        ], ucfirst(Month::label($m)));
     }
 
     /** @param array<string,mixed> $v @param array<string,mixed> $x */
@@ -163,6 +164,10 @@ final class LedgerController
     {
         $w = $this->space('editor');
         $e = $this->editable($w['id']);
+        if ($e['vehicle_log_id'] !== null) {
+            App::redirect('veiculo.registro', ['e' => $w['id'], 'id' => $e['vehicle_log_id']]);
+            return;
+        }
         $this->form($w, $e['type'], $this->values($e), ['old' => $e, 'version' => $e['version']]);
     }
 
@@ -236,6 +241,8 @@ final class LedgerController
             Session::flash('ok', t('Lançamento restaurado.'));
         } catch (UserError $e) {
             Session::flash('erro', $e->getMessage());
+            App::redirect('mes', ['e' => $w['id']]);
+            return;
         }
         $this->goTo($w['id'], Ledger::entry($w['id'], Request::int('id')));
     }
@@ -261,10 +268,10 @@ final class LedgerController
         $m = Month::parse(Request::query('mes')) ?? Month::invoice(Month::today(), $card['closing_day'], $card['due_day']);
         Ledger::generate($w['id'], $m);
         $inv = Ledger::invoices($w['id'], $m, $m, $card['id'])[0] ?? ['total' => 0, 'paid' => 0, 'open' => 0, 'due' => Month::day($m, $card['due_day'])];
-        View::show('invoice', $card['name'], [
+        Sheet::show('invoice', $card['name'], [
             'w' => $w, 'tab' => 'cartoes', 'card' => $card, 'm' => $m, 'inv' => $inv, 'rows' => Ledger::invoiceEntries($w['id'], $card['id'], $m),
             'accounts' => Ledger::accountsIn($w['id'], $card['currency']), 'canEdit' => $w['role'] !== 'leitor',
-        ]);
+        ], t('Fatura {cartao}, {mes}', ['cartao' => $card['name'], 'mes' => Month::label($m)]));
     }
 
     public function pay(): void

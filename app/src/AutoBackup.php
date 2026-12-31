@@ -36,7 +36,7 @@ final class AutoBackup
     {
         return Db::value("SELECT w.id FROM gf_workspaces w WHERE w.backup_every <> 'nao' AND " . self::FREE . "
             AND (w.backup_at IS NULL OR w.backup_at < CASE w.backup_every WHEN 'dia' THEN ? WHEN 'semana' THEN ? ELSE ? END)
-            AND EXISTS (SELECT 1 FROM gf_entries e WHERE e.workspace_id = w.id)
+            AND (EXISTS (SELECT 1 FROM gf_entries e WHERE e.workspace_id = w.id) OR EXISTS (SELECT 1 FROM gf_vehicles v WHERE v.workspace_id = w.id))
             AND EXISTS (SELECT 1 FROM gf_orgs o WHERE o.id = w.org_id AND o.suspended_at IS NULL) ORDER BY w.id LIMIT 1", self::limits());
     }
 
@@ -56,7 +56,7 @@ final class AutoBackup
     public static function runAll(): array
     {
         $out = [0, 0];
-        foreach (Db::all('SELECT w.id FROM gf_workspaces w WHERE EXISTS (SELECT 1 FROM gf_entries e WHERE e.workspace_id = w.id) ORDER BY w.id') as $w) {
+        foreach (Db::all('SELECT w.id FROM gf_workspaces w WHERE (EXISTS (SELECT 1 FROM gf_entries e WHERE e.workspace_id = w.id) OR EXISTS (SELECT 1 FROM gf_vehicles v WHERE v.workspace_id = w.id)) ORDER BY w.id') as $w) {
             Db::run('UPDATE gf_workspaces SET backup_tried_at = UTC_TIMESTAMP() WHERE id = ?', [$w['id']]);
             $out[self::make($w['id']) ? 0 : 1]++;
         }
@@ -264,7 +264,8 @@ final class AutoBackup
     {
         $mail = SealMail::due();
         $stamp = Stamp::due() !== null;
-        if (!$mail && !$stamp && self::next() === null) {
+        $remind = Reminders::due() !== null;
+        if (!$mail && !$stamp && !$remind && self::next() === null) {
             return;
         }
         ignore_user_abort(true);
@@ -279,6 +280,9 @@ final class AutoBackup
         self::runDue(1);
         if ($stamp) {
             Stamp::run(3);
+        }
+        if ($remind) {
+            Reminders::run(1);
         }
         if ($mail) {
             SealMail::run(1);

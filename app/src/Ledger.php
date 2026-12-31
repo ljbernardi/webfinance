@@ -17,7 +17,8 @@ final class Ledger
         ],
     ];
 
-    private const array ITEM_TABLES = ['conta' => 'gf_accounts', 'cartao' => 'gf_cards', 'categoria' => 'gf_categories', 'fixa' => 'gf_recurring', 'emprestimo' => 'gf_loans', 'investimento' => 'gf_investments'];
+    private const array ITEM_TABLES = ['conta' => 'gf_accounts', 'cartao' => 'gf_cards', 'categoria' => 'gf_categories', 'fixa' => 'gf_recurring', 'emprestimo' => 'gf_loans', 'investimento' => 'gf_investments',
+        'veiculo' => 'gf_vehicles'];
     /** Contas que aparecem em Carteiras. A moeda e o tipo delas não mudam. */
     public const array WALLETS = ['carteira', 'cripto'];
     /** Tipos que aumentam o saldo da conta. */
@@ -382,9 +383,18 @@ final class Ledger
         return $parts - $first + 1;
     }
 
+    /** O gasto de um veículo muda só no registro dele, para o valor ser sempre o mesmo nos dois lugares. */
+    private static function notFromVehicle(array $e): void
+    {
+        if ($e['vehicle_log_id'] !== null) {
+            throw new UserError('Este lançamento é de um veículo. Altere ou exclua o registro em Veículos.');
+        }
+    }
+
     /** @return bool falso se outra pessoa salvou antes */
     public static function update(int $ws, array $old, int $version): bool
     {
+        self::notFromVehicle($old);
         $d = self::read($ws, $old['type'], $old);
         $next = $old['group_key'] !== null && Request::text('scope') === 'proximas';
         if ($next && self::currency($d) !== $old['currency']) {
@@ -411,6 +421,7 @@ final class Ledger
 
     public static function delete(int $ws, array $e, int $version): void
     {
+        self::notFromVehicle($e);
         Db::tx(static function () use ($ws, $e, $version): void {
             if (Db::run('UPDATE gf_entries SET deleted_at = UTC_TIMESTAMP(), updated_by = ?, updated_at = UTC_TIMESTAMP(), version = version + 1 WHERE id = ? AND workspace_id = ? AND version = ? AND deleted_at IS NULL',
                 [Session::userId(), $e['id'], $ws, $version])->rowCount() !== 1) {
@@ -430,6 +441,7 @@ final class Ledger
     {
         Db::tx(static function () use ($ws, $id): void {
             $e = self::entry($ws, $id, true);
+            self::notFromVehicle($e);
             if (!in_array($e['type'], ['receita', 'despesa', 'transferencia'], true)) {
                 throw new UserError('Registre este movimento de novo.');
             }
@@ -445,6 +457,10 @@ final class Ledger
         if (Db::run('UPDATE gf_entries SET paid = 1, date = LEAST(date, ?), updated_by = ?, updated_at = UTC_TIMESTAMP(), version = version + 1 WHERE id = ? AND workspace_id = ? AND version = ? AND paid = 0 AND deleted_at IS NULL',
             [Month::today(), Session::userId(), $e['id'], $ws, $version])->rowCount() !== 1) {
             throw new UserError('Outra pessoa já alterou este lançamento. Confira a situação atual.');
+        }
+        if ($e['vehicle_log_id'] !== null) {
+            // Quem estiver com o registro do veículo aberto não desfaz o pagamento sem perceber.
+            Db::run('UPDATE gf_vehicle_logs SET version = version + 1 WHERE id = ?', [$e['vehicle_log_id']]);
         }
         Audit::log('lancamento.pago', Auth::user(), $ws, self::describe($e));
     }

@@ -226,6 +226,37 @@ if (form) {
   }
 }
 
+// Registro de veículo: mostra só os campos do cartão ou da conta, e nenhum deles quando o gasto fica fora das contas.
+const log = document.getElementById('registro');
+if (log?.elements.outside) {
+  const { outside, where } = log.elements;
+  const sync = () => {
+    const isCard = where.value.startsWith('k');
+    log.querySelector('[data-contas]').hidden = outside.checked;
+    log.querySelector('[data-card]').hidden = !isCard;
+    log.querySelector('[data-account]').hidden = isCard;
+    where.required = !outside.checked;
+  };
+  for (const el of [outside, where]) el.addEventListener('change', sync);
+  const { expense } = log.elements;
+  if (expense) {
+    const name = () => {
+      log.querySelector('[data-outra]').hidden = expense.value !== 'outra';
+      log.elements.expense_name.required = expense.value === 'outra';
+    };
+    expense.addEventListener('change', name);
+    name();
+  }
+  // Manutenção sem custo não tem conta.
+  log.elements.total?.addEventListener('input', (ev) => {
+    if (/^0+([.,]0*)?$/.test(ev.target.value.trim()) && !outside.checked) {
+      outside.checked = true;
+      sync();
+    }
+  });
+  sync();
+}
+
 // Carteira nova: a lista de criptomoedas só aparece com a caixa marcada.
 const wallet = document.getElementById('carteira');
 if (wallet?.elements.cripto) {
@@ -307,6 +338,14 @@ if (amount && window.matchMedia('(pointer: coarse)').matches) {
     amount.setRangeText('+', amount.selectionStart, amount.selectionEnd, 'end');
     amount.focus();
   });
+}
+
+// Passar ou tocar no gráfico mostra os valores do período embaixo dele.
+for (const g of document.querySelectorAll('[data-grafico]')) {
+  const out = g.querySelector('output');
+  const last = out.textContent;
+  g.addEventListener('pointerover', (e) => { if (e.target.dataset.t) out.textContent = e.target.dataset.t; });
+  g.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') out.textContent = last; });
 }
 
 // O sistema instalado abre sem a barra do navegador. O service worker só mostra a página "sem internet".

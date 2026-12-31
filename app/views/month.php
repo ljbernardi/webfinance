@@ -10,6 +10,7 @@ $card = static fn (array $i): string => u('fatura', ['e' => $w['id'], 'cartao' =
 <div class="head"><h1><?= e(ucfirst(Month::label($m))) ?></h1>
 <?php if ($canEdit && !$empty): ?><p class="row"><?php foreach (['despesa' => 'Nova despesa', 'receita' => 'Nova receita', 'transferencia' => 'Transferir'] as $k => $n): ?><a class="btn<?= $k === 'despesa' ? '' : ' alt' ?>" href="<?= u('lancamento.novo', ['e' => $w['id'], 'tipo' => $k, 'mes' => substr($m, 0, 7)]) ?>"><?= h($n) ?></a><?php endforeach ?></p><?php endif ?>
 </div>
+<?php require __DIR__ . '/alertas.php' ?>
 <?= yearbar($m, $q, 'Mês', Month::add(Month::current(), 12)) ?>
 <?php if ($empty && $canEdit): ?>
 <p class="note ok"><?= h('Comece cadastrando uma conta com o saldo de hoje.') ?> <a href="<?= u('contas', ['e' => $w['id']]) ?>"><?= h('Cadastrar conta') ?></a></p>
@@ -78,6 +79,7 @@ $part = $f['categoria'] || $f['pessoa']; ['start' => $start, 'end' => $end, 'in'
   <?= select('pessoa', 'Pessoa', options($people, 'Todas'), (string) $f['pessoa']) ?>
   <button class="btn alt"><?= h('Filtrar') ?></button>
 </form>
+<?php if (!$empty): ?><?= pdfButton() ?><?php endif ?>
 <?php if ($rows): ?>
 <div class="scroll"><table class="entries"><thead><tr><th><?= h('Data') ?></th><th><?= h('Descrição') ?></th><th><?= h('Categoria') ?></th><th><?= h('Onde') ?></th><th><?= h('Pessoa') ?></th><th class="num"><?= h('Valor') ?></th><th><?= h('Situação') ?></th></tr></thead><tbody>
 <?php foreach ($rows as $r): ?>

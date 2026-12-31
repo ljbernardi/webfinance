@@ -67,10 +67,10 @@ final class Workspaces
             ' . self::PEOPLE . ' AND w.org_id = ? AND g.user_id = ? ORDER BY w.name, w.id', [$orgId, Session::userId()]);
     }
 
-    /** Todos os que entram no espaço. @return list<array{id:int,name:string,email:string,role:string,org_admin:int}> */
+    /** Todos os que entram no espaço. @return list<array{id:int,name:string,email:string,lang:string,role:string,org_admin:int}> */
     public static function people(int $id): array
     {
-        return Db::all('SELECT u.id, u.name, u.email, x.role, x.org_admin FROM (SELECT g.user_id, g.admin AS org_admin, ' . self::ROLE . ' ' . self::PEOPLE . ' AND w.id = ?) x
+        return Db::all('SELECT u.id, u.name, u.email, u.lang, x.role, x.org_admin FROM (SELECT g.user_id, g.admin AS org_admin, ' . self::ROLE . ' ' . self::PEOPLE . ' AND w.id = ?) x
             JOIN gf_users u ON u.id = x.user_id ORDER BY u.name, u.id', [$id]);
     }
 

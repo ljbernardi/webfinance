@@ -10,6 +10,7 @@ Money management for a home or a small business, for two or more people at the s
 - Cash and cryptocurrency wallets, and accounts in any official currency, without mixing totals.
 - Cards with statements, installments and limits, and meal allowances with a monthly deposit.
 - Loans you gave or took, and investments.
+- Vehicles: refueling, maintenance, other expenses, average consumption, cost per km and reminders, linked to the accounts.
 - Reports with filters, CSV and PDF export and a summary for the Brazilian income tax (IRPF).
 - Import from a monthly Excel spreadsheet, with preview and undo.
 - Automatic backup for each space (daily, weekly or monthly), manual backup with a password, and restore.

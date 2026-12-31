@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Audit, Auth, AutoBackup, Confirm, Db, HttpError, Log, Orgs, RateLimit, Request, Session, UserError, View, Workspaces};
+use Gf\{App, Audit, Auth, AutoBackup, Confirm, Db, HttpError, Lang, Log, Orgs, RateLimit, Reminders, Request, Session, Sheet, UserError, View, Workspaces};
 
 final class WorkspaceController
 {
@@ -14,7 +14,7 @@ final class WorkspaceController
     {
         $org = Orgs::pick(Request::int('o'));
         $list = $org ? Workspaces::mine($org['id']) : [];
-        View::show('home', $org ? t('Meus espaços') : t('Organizações'), ['org' => $org, 'orgs' => $org ? [] : Orgs::mine(), 'list' => $list, 'invites' => InviteController::forEmail(Auth::user()['email'])]);
+        View::show('home', $org ? t('Meus espaços') : t('Organizações'), ['org' => $org, 'orgs' => $org ? [] : Orgs::mine(), 'list' => $list, 'invites' => InviteController::forEmail(Auth::user()['email']), 'alerts' => Reminders::alerts()]);
     }
 
     public function create(): void
@@ -189,8 +189,16 @@ final class WorkspaceController
     {
         $w = Workspaces::access(Request::int('id'), 'admin');
         $before = Request::int('antes') ?: PHP_INT_MAX;
-        $rows = Db::all('SELECT id, user_name, action, details, ip, created_at FROM gf_audit WHERE org_id = ? AND workspace_id = ? AND id < ? ORDER BY id DESC LIMIT 51', [$w['org_id'], $w['id'], $before]);
-        View::show('audit', t('Registro de alterações'), ['w' => $w, 'rows' => array_slice($rows, 0, 50), 'more' => count($rows) > 50 ? $rows[49]['id'] : null]);
+        // O PDF leva todos os registros, e a tela, 50 por vez.
+        $pdf = Request::query('formato') === 'pdf';
+        $size = $pdf ? Sheet::MAX : 50;
+        $rows = Db::all('SELECT id, user_name, action, details, ip, created_at FROM gf_audit WHERE org_id = ? AND workspace_id = ? AND id < ? ORDER BY id DESC LIMIT ' . ($size + 1), [$w['org_id'], $w['id'], $pdf ? PHP_INT_MAX : $before]);
+        if ($pdf && count($rows) > $size) {
+            Session::flash('erro', t('São mais de {n} registros. Escolha um período menor.', ['n' => Lang::number($size)]));
+            App::redirect('espaco.registro', ['id' => $w['id']]);
+            return;
+        }
+        Sheet::show('audit', t('Registro de alterações'), ['w' => $w, 'rows' => array_slice($rows, 0, $size), 'more' => count($rows) > $size ? $rows[$size - 1]['id'] : null]);
     }
 
     private static function deletePhrase(array $w): string

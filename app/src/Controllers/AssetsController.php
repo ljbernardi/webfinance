@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Assets, Audit, Auth, Currency, Db, HttpError, Ledger, RateLimit, Request, Session, UserError, View, Workspaces};
+use Gf\{App, Assets, Audit, Auth, Currency, Db, HttpError, Ledger, RateLimit, Request, Session, Sheet, UserError, Workspaces};
 
 final class AssetsController
 {
@@ -34,14 +34,14 @@ final class AssetsController
     public function loans(): void
     {
         $w = $this->space('leitor');
-        View::show('emprestimos', t('Empréstimos'), ['w' => $w, 'canEdit' => $w['role'] !== 'leitor', 'list' => Assets::loans($w['id']), 'accounts' => Ledger::accountsIn($w['id'])]);
+        Sheet::show('emprestimos', t('Empréstimos'), ['w' => $w, 'canEdit' => $w['role'] !== 'leitor', 'list' => Assets::loans($w['id']), 'accounts' => Ledger::accountsIn($w['id'])]);
     }
 
     public function loan(): void
     {
         $w = $this->space('leitor');
         $l = Assets::loans($w['id'], Request::int('id') ?: -1)[0] ?? throw HttpError::notFound();
-        View::show('emprestimo', $l['name'], ['w' => $w, 'canEdit' => $w['role'] !== 'leitor', 'l' => $l, 'moves' => Assets::moves($w['id'], 'loan_id', $l['id']), 'accounts' => Ledger::accountsIn($w['id'], $l['currency'])]);
+        Sheet::show('emprestimo', $l['name'], ['w' => $w, 'canEdit' => $w['role'] !== 'leitor', 'l' => $l, 'moves' => Assets::moves($w['id'], 'loan_id', $l['id']), 'accounts' => Ledger::accountsIn($w['id'], $l['currency'])]);
     }
 
     public function createLoan(): void
@@ -70,14 +70,14 @@ final class AssetsController
     public function investments(): void
     {
         $w = $this->space('leitor');
-        View::show('investimentos', t('Investimentos'), ['w' => $w, 'canEdit' => $w['role'] !== 'leitor', 'list' => Assets::investments($w['id'])]);
+        Sheet::show('investimentos', t('Investimentos'), ['w' => $w, 'canEdit' => $w['role'] !== 'leitor', 'list' => Assets::investments($w['id'])]);
     }
 
     public function investment(): void
     {
         $w = $this->space('leitor');
         $i = Assets::investments($w['id'], Request::int('id') ?: -1)[0] ?? throw HttpError::notFound();
-        View::show('investimento', $i['name'], ['w' => $w, 'canEdit' => $w['role'] !== 'leitor', 'i' => $i, 'moves' => Assets::moves($w['id'], 'investment_id', $i['id']),
+        Sheet::show('investimento', $i['name'], ['w' => $w, 'canEdit' => $w['role'] !== 'leitor', 'i' => $i, 'moves' => Assets::moves($w['id'], 'investment_id', $i['id']),
             'values' => Db::all('SELECT date, value_cents FROM gf_investment_values WHERE investment_id = ? ORDER BY date DESC LIMIT 24', [$i['id']]), 'accounts' => Ledger::accountsIn($w['id'], $i['currency'])]);
     }
 

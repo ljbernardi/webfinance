@@ -81,9 +81,34 @@ The principal doesn't count as money in or out, only interest does. For investme
 
 For a loan, click its name and use "Record transaction" at each payment, entering how much of it is interest. For something old, choose "Don't change account balances".
 
+### Vehicles
+
+In Vehicles, add each car or motorcycle with its name, make, model, plate and tank capacity. If you have more than one, choose which to see at the top of the page.
+
+- **Refueling:** enter the date, the odometer, the fuel, the liters and the amount paid. If you used more than one fuel, open "Another fuel in the same refueling" (up to three). Check "I filled the tank" when you fill it up.
+- **Maintenance:** check one or more services from the same invoice. The amount of each one is optional, the total is enough. For a service that is not on the list, type its name in "Other service": it applies to that invoice only. The types on the list are the same across the whole system, and the [system administrator](#system-administration) creates, renames and archives them.
+- **Other expense:** IPVA (vehicle tax), registration renewal, insurance, traffic fine, toll, parking or another name you type.
+- **Odometer:** use "Record odometer" to save the mileage without an expense. The number has to fit between the earlier and later records.
+
+**Accounts:** every vehicle expense appears in the accounts with the name Vehicles, in the Vehicle category, and the details stay only here. It goes to the account or card you choose, in installments if it is on a card, and counts only once in the month and in the reports. To correct or delete it, open the vehicle record (clicking the entry on the month page takes you there). Check "Do not add to the accounts" for an old expense or one already added in another way.
+
+**Average:** it is calculated between two full tanks, dividing the kilometers by the liters added after the first one. Partial refuelings add to the stretch. If you forgot to record a refueling, check that on the next one: only that stretch has no average. The average of each fuel uses only the stretches in which at least 95% of what was burned was that fuel, based on what was in the tank. That is why the first stretch after switching fuels is usually left out.
+
+**Cost per km:** in the year summary, it is the sum of all expenses divided by the kilometers driven. "Fuel per km", at the top, counts only fuel.
+
+**Ethanol or gasoline:** when the vehicle has an average for both, the page shows how far ethanol goes compared with gasoline in it and says which one pays off at the latest prices you paid.
+
+**Charts:** in "Over time", see fuel spending, all expenses, fuel economy and the price per liter of each fuel by month, for the last 12 or 24 months or since the beginning (by year when it is more than three years). Hover over or tap the chart to read the values.
+
+**PDF:** "Download PDF" includes the averages, the charts, the reminders and the records of the chosen year. With "All", it has the whole history.
+
+**Reminders:** in "Create reminder", choose the service and enter the date, the odometer or both (whichever comes first counts). It can repeat every so many months or kilometers. The notice appears 15 days or 500 km before, whenever someone in the space enters the system, and becomes "Maintenance overdue" after the day or the mileage. "Record maintenance", in the notice itself, opens the form for that vehicle with the service checked. When you save, the reminder ends or moves to the next time. Those who can add entries in the space also get an email when the maintenance is coming up and another if it becomes overdue, if [email](#email-optional) is set up. The mileage notice depends on the odometer readings you record.
+
 ### Reports
 
 Filter by period, type, category, account, person or text, and download as CSV or PDF. The summary for the Brazilian income tax (IRPF) uses only income and expenses in reais, shows assets in other currencies unconverted, and lists cryptocurrencies at their cost in reais, with the group 08 code. It is only an aid: the official income statements and receipts prevail.
+
+These also have "Download PDF": the month (with the chosen filters), the card bill, loans and investments (the list and each one), the cost and sales of cryptocurrencies, vehicles, the space's change log and the organization's audit log.
 
 ### Currencies
 
@@ -204,7 +229,7 @@ There are two kinds of session. The **system administrator** is whoever installe
 
 ### System administration
 
-The Administration screen only appears for whoever installed the system. It has the [organizations](#organizations) and the system audit log, the [length of the users' session](#sessions), how many [automatic backups](#automatic) to keep and their schedule, the [invitations](#invitations) without email and the system users.
+The Administration screen only appears for whoever installed the system. It has the [organizations](#organizations) and the system audit log, the [length of the users' session](#sessions), how many [automatic backups](#automatic) to keep and their schedule, the [invitations](#invitations) without email, the service types for [vehicles](#vehicles) and the system users.
 
 Administering the system doesn't give access to financial data. To enter an organization, the system administrator must be added to it. They can add themselves, with their password, and that stays in the organization's audit log, visible to its administrators.
 
