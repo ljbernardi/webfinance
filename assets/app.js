@@ -247,14 +247,109 @@ if (log?.elements.outside) {
     expense.addEventListener('change', name);
     name();
   }
-  // Manutenção sem custo não tem conta.
-  log.elements.total?.addEventListener('input', (ev) => {
-    if (/^0+([.,]0*)?$/.test(ev.target.value.trim()) && !outside.checked) {
-      outside.checked = true;
-      sync();
-    }
-  });
+  // Manutenção sem custo não tem conta. Se o total deixar de ser zero, a marca que entrou sozinha sai.
+  let auto = false;
+  const free = (ev) => {
+    const zero = /^0+([.,]0*)?$/.test(ev.target.value.trim());
+    if (zero === outside.checked || (!zero && !auto)) return;
+    outside.checked = auto = zero;
+    sync();
+  };
+  outside.addEventListener('change', () => { auto = false; });
+  for (const type of ['input', 'change']) log.elements.total?.addEventListener(type, free);
   sync();
+}
+if (log) autoValues(log);
+
+// Contas do registro de veículo: o terceiro valor de cada combustível e o total da nota de manutenção.
+function autoValues(f) {
+  const digits = Number(f.dataset.casas);
+  const point = f.dataset.ponto;
+  const group = point === ',' ? '.' : ',';
+  const cents = 10 ** digits;
+  // Lê como o servidor (Money::parse e Vehicles::volume). null: vazio ou ainda sem sentido.
+  const decimal = (s) => (/^\d+([.,]\d{1,3})?$/.test(s) ? Number(s.replace(',', '.')) : null);
+  const money = (s) => {
+    let sum = 0;
+    for (let p of s.split('+')) {
+      if (new RegExp(`^[1-9]\\d{0,2}(\\${group}\\d{3})+(\\${point}\\d+)?$`).test(p)) {
+        if (digits >= 3 && !p.includes(point)) return null;
+        p = p.replaceAll(group, '');
+      }
+      p = p.replace(',', '.');
+      if (!/^\d+(\.\d+)?$/.test(p) || (p.split('.')[1] ?? '').length > digits) return null;
+      sum += Math.round(Number(p) * cents);
+    }
+    return sum;
+  };
+  const read = (el, parse, text = el.value) => parse(text.replace(/US\$|R\$|€|£|\s|[.,]$/g, ''));
+  const plain = (n) => {
+    const [a, b] = (n / cents).toFixed(digits).split('.');
+    return a.replace(/\B(?=(\d{3})+$)/g, group) + (b ? point + b : '');
+  };
+
+  for (let i = 1; f.elements[`unit${i}`]; i++) {
+    const [liters, unit, value] = ['liters', 'unit', 'value'].map((n) => f.elements[n + i]);
+    const all = [liters, unit, value];
+    // Num registro pronto, o preço é o calculado: os litros e o total são os da nota.
+    let result = all.every((el) => el.value) ? unit : null;
+    const fill = () => {
+      const l = read(liters, decimal);
+      const u = read(unit, decimal);
+      const v = read(value, money);
+      let out = '';
+      if (result === value && l && u) out = plain(Math.round((Math.round(l * 1000) * Math.round(u * 1000) * cents) / 1e6));
+      if (result === unit && l && v) out = (v / cents / l).toFixed(3).replace('.', point);
+      if (result === liters && u && v) out = (v / cents / u).toFixed(3).replace(/\.?0+$/, '').replace('.', point);
+      result.value = out;
+    };
+    for (const el of all) {
+      el.addEventListener('input', () => {
+        if (result === el) {
+          // A pessoa apagou o valor calculado: espera ela digitar outro.
+          if (!el.value) return;
+          result = el === unit ? liters : unit;
+        } else {
+          const others = all.filter((o) => o !== result && o.value);
+          // Sem dois valores digitados, o que foi calculado deixa de valer.
+          if (result && others.length < 2) {
+            result.value = '';
+            result = null;
+          }
+          if (!result) {
+            if (others.length < 2) return;
+            result = all.find((o) => !others.includes(o)) ?? unit;
+          }
+        }
+        fill();
+      });
+    }
+  }
+
+  const { total } = f.elements;
+  const prices = [...f.elements].filter((el) => /^(other_)?price\d+$/.test(el.name));
+  if (!total || !prices.length) return;
+  // O serviço de cada valor: a caixa marcada na lista ou o nome digitado.
+  const pair = (el) => f.elements[el.name.replace('other_price', 'other').replace(/^price/, 'service')];
+  const listed = () => prices.filter((el) => (pair(el).type === 'checkbox' ? pair(el).checked : pair(el).value.trim() || el.value));
+  const add = () => listed().reduce((s, el) => s + (read(el, money) ?? 0), 0);
+  // O total digitado só fica enquanto algum serviço está sem valor e a soma cabe nele; nos outros casos vale a soma.
+  let typed = total.value;
+  const refresh = () => {
+    const used = listed();
+    const sum = add();
+    const hand = read(total, money, typed);
+    const open = !used.length || used.some((el) => !el.value.trim());
+    if (hand !== null && open && hand >= sum) total.value = typed;
+    else total.value = used.some((el) => el.value.trim()) ? plain(sum) : '';
+  };
+  total.addEventListener('input', () => { typed = total.value; });
+  for (const el of prices) {
+    el.addEventListener('input', refresh);
+    pair(el).addEventListener('input', refresh);
+    // Só ao sair do campo, porque "0" pode ser o começo de "0,50".
+    el.addEventListener('change', () => total.dispatchEvent(new Event('change')));
+  }
 }
 
 // Carteira nova: a lista de criptomoedas só aparece com a caixa marcada.

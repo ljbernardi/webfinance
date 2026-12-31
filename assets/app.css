@@ -139,7 +139,7 @@ legend{font-weight:650;font-size:1.0625rem;padding:0;margin-bottom:.6rem}
 .filters .field:has([type=date]){flex-basis:10rem}
 .fields{display:grid;gap:1rem;width:100%;min-width:0}
 details.wide{width:100%;margin:0}
-details.wide .pair{margin-top:.75rem}
+details.wide .pair,details.wide>.field{margin-top:.75rem}
 .services{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,20rem),1fr));gap:0 1.5rem}
 .services>div{display:flex;gap:.75rem;align-items:center;justify-content:space-between;min-height:2.75rem;border-bottom:1px solid var(--line)}
 .services .check{flex:1;align-self:stretch}
