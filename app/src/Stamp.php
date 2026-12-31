@@ -189,7 +189,8 @@ final class Stamp
                 return 'errado';
             }
             $root = (string) (Config::get('carimbo')['raiz'] ?? dirname(__DIR__) . self::ROOT);
-            if (@openssl_x509_checkpurpose($x, X509_PURPOSE_TIMESTAMP_SIGN, [$root], $file(implode("\n", $all))) === true) {
+            // Sem uma pasta na lista, o PHP aceitaria também as raízes do servidor. A do certificado não tem outras.
+            if (@openssl_x509_checkpurpose($x, X509_PURPOSE_TIMESTAMP_SIGN, [$root, dirname($root)], $file(implode("\n", $all))) === true) {
                 return 'ok';
             }
             return (openssl_x509_parse($x)['validTo_time_t'] ?? PHP_INT_MAX) < time() ? 'vencido' : 'errado';
