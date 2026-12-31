@@ -163,6 +163,19 @@ final class Stamp
         return $first ? ['first' => $first, 'last' => $one('DESC')] : null;
     }
 
+    /** O carimbo mais novo, com o selo que ele assinou. @return array{seq:int,at:string,token:string,seal:string}|null */
+    public static function last(int $org): ?array
+    {
+        $r = self::rows($org, 's.seq < ?', PHP_INT_MAX, 'DESC', 1)[0] ?? null;
+        return $r && $r['hash'] !== null ? ['seq' => $r['seq'], 'at' => $r['at'], 'token' => $r['token'], 'seal' => "$org.{$r['seq']}.{$r['hash']}"] : null;
+    }
+
+    /** @return array{name:string,type:string,body:string} */
+    public static function file(int $org, int $seq, string $token): array
+    {
+        return ['name' => "carimbo-$org-$seq.tst", 'type' => 'application/timestamp-reply', 'body' => $token];
+    }
+
     public static function token(int $org, int $seq): ?string
     {
         return Db::value('SELECT token FROM gf_audit_stamps WHERE org_id = ? AND seq = ?', [$org, $seq]);

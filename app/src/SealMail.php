@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf;
 
-/** Manda toda semana o selo da auditoria a quem administra cada organização, para haver uma cópia fora do servidor. */
+/** Manda toda semana o selo da auditoria a quem administra cada organização, com o carimbo de tempo mais novo em anexo, para haver uma cópia fora do servidor. */
 final class SealMail
 {
     private const string DUE = 'o.seal_mail = 1 AND o.suspended_at IS NULL AND o.deleted_at IS NULL AND (o.seal_at IS NULL OR o.seal_at < UTC_TIMESTAMP() - INTERVAL 7 DAY)';
@@ -15,6 +15,7 @@ final class SealMail
 
     public static function run(int $max): void
     {
+        require_once dirname(__DIR__) . '/views/helpers.php';
         $lang = Lang::now();
         for ($n = 0; $n < $max && ($id = self::due()) !== null; $n++) {
             // Dois pedidos ao mesmo tempo não mandam em dobro.
@@ -22,6 +23,8 @@ final class SealMail
                 continue;
             }
             $v = Audit::verify($id);
+            $s = $v['ok'] ? Stamp::last($id) : null;
+            $file = $s ? Stamp::file($id, $s['seq'], $s['token']) : null;
             $name = Db::value('SELECT name FROM gf_orgs WHERE id = ?', [$id]);
             foreach (Db::all('SELECT u.email, u.lang FROM gf_users u JOIN gf_org_members g ON g.user_id = u.id WHERE g.org_id = ? AND g.admin = 1', [$id]) as $u) {
                 Lang::use($u['lang']);
@@ -30,7 +33,10 @@ final class SealMail
                         t('Para conferir no futuro, abra Organização > Auditoria e cole o código em "Conferir um selo". Se algum registro até aqui for alterado ou apagado, ele deixa de bater.')]
                     : [t('A verificação da auditoria de "{nome}" encontrou um problema no registro nº {n}: {motivo}', ['nome' => $name, 'n' => $v['broken'] ?? '?', 'motivo' => t($v['reason'])]),
                         t('Abra Organização > Auditoria para ver os detalhes e compare com os selos que você já recebeu.')];
-                Mailer::send($u['email'], $v['ok'] ? t('Selo da auditoria') : t('Problema na auditoria'), implode("\n\n", [...$text, t('Para não receber mais, desligue o envio na página da organização.')]));
+                if ($s) {
+                    array_push($text, t('Em anexo vai o carimbo de tempo de {data}, assinado por um serviço externo. Ele prova que os registros até o nº {n} já existiam assim nesse dia. Guarde o arquivo junto com o código que ele assinou:', ['data' => when($s['at']), 'n' => Lang::number($s['seq'])]), $s['seal']);
+                }
+                Mailer::send($u['email'], $v['ok'] ? t('Selo da auditoria') : t('Problema na auditoria'), implode("\n\n", [...$text, t('Para não receber mais, desligue o envio na página da organização.')]), $file);
             }
         }
         Lang::use($lang);

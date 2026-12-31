@@ -12,7 +12,8 @@ final class Mailer
         return (Config::get('smtp')['host'] ?? '') !== '';
     }
 
-    public static function send(string $to, string $subject, string $text): bool
+    /** @param array{name:string,type:string,body:string}|null $file anexo */
+    public static function send(string $to, string $subject, string $text, ?array $file = null): bool
     {
         if (!self::enabled()) {
             return false;
@@ -38,6 +39,9 @@ final class Mailer
             $m->addAddress($to);
             $m->Subject = $subject;
             $m->Body = $text;
+            if ($file) {
+                $m->addStringAttachment($file['body'], $file['name'], PHPMailer::ENCODING_BASE64, $file['type']);
+            }
             $m->send();
             return true;
         } catch (\Throwable $e) {

@@ -54,7 +54,7 @@
 
 <?php if ($admin && !$o['suspended_at']): ?>
 <h2><?= h('Selo da auditoria por e-mail') ?></h2>
-<p><?= h('Toda semana, quem administra a organização recebe um código que prova como a auditoria estava naquele dia. Guardado fora do servidor, ele mostra se alguém mexeu nos registros depois.') ?></p>
+<p><?= h('Toda semana, quem administra a organização recebe um código que prova como a auditoria estava naquele dia. Guardado fora do servidor, ele mostra se alguém mexeu nos registros depois. Se houver carimbo de tempo, o arquivo do mais novo vai em anexo.') ?></p>
 <form method="post" action="<?= u('organizacao.selo') ?>"><?= csrf() ?><?= $org ?><?= $o['seal_mail'] ? '' : hidden('ligar', 1) ?>
 <p><?= $o['seal_mail'] ? h('O envio está ligado.') : h('O envio está desligado.') ?> <button class="link"><?= $o['seal_mail'] ? h('Desligar') : h('Ligar') ?></button></p></form>
 <?php if (!$mail): ?><p class="hint"><?= h('O envio de e-mail não está configurado neste sistema, então nada é enviado. Copie o selo na página de auditoria de vez em quando.') ?></p><?php endif ?>

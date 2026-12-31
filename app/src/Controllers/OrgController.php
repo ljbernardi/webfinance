@@ -316,7 +316,8 @@ final class OrgController
     {
         [$id] = self::auditOf();
         $seq = Request::int('n');
-        Download::send("carimbo-$id-$seq.tst", 'application/timestamp-reply', Stamp::token($id, $seq) ?? throw HttpError::notFound());
+        $f = Stamp::file($id, $seq, Stamp::token($id, $seq) ?? throw HttpError::notFound());
+        Download::send($f['name'], $f['type'], $f['body']);
     }
 
     public function checkSeal(): void
