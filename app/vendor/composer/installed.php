@@ -38,9 +38,9 @@
             'dev_requirement' => false,
         ),
         'phpmailer/phpmailer' => array(
-            'pretty_version' => 'v7.5.0',
-            'version' => '7.5.0.0',
-            'reference' => '1e4667f4341d9c084a5ab1f1cb8399f99f5a6741',
+            'pretty_version' => 'v7.5.3',
+            'version' => '7.5.3.0',
+            'reference' => '8329e383f55ed60ac0b877fcc8d319ac0c7ceb44',
             'type' => 'library',
             'install_path' => __DIR__ . '/../phpmailer/phpmailer',
             'aliases' => array(),
