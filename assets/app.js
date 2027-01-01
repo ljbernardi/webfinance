@@ -144,6 +144,13 @@ const TEXTS = JSON.parse(document.body.dataset.textos);
   else start();
 })();
 
+// A pasta app precisa estar fechada para a web. Se um arquivo dela abre, a página avisa.
+for (const el of document.querySelectorAll('[data-aberta]')) {
+  fetch(el.dataset.aberta, { cache: 'no-store', redirect: 'manual' })
+    .then(async (r) => { if (r.ok && (await r.text()).includes('BEGIN CERTIFICATE')) el.hidden = false; })
+    .catch(() => {});
+}
+
 // Lista obrigatória deixada em branco: mostra o texto próprio dela no lugar do aviso padrão do navegador.
 document.addEventListener('invalid', (ev) => {
   if (ev.target.dataset.missing && ev.target.validity.valueMissing) ev.target.setCustomValidity(ev.target.dataset.missing);

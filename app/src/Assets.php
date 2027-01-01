@@ -46,6 +46,47 @@ final class Assets
         return $rows;
     }
 
+    /**
+     * Custo de cada investimento no fim do dia, para a ficha Bens e Direitos. A aplicação soma; o resgate leva a parte
+     * proporcional do custo, pelo último valor informado mais o que entrou e saiu depois dele. Sem valor informado,
+     * o resgate inteiro sai do custo. Nunca fica negativo.
+     *
+     * @return array<int,int> investimento => custo
+     */
+    public static function costs(int $ws, string $until): array
+    {
+        $days = [];
+        foreach (Db::all("SELECT investment_id AS id, date, type, amount_cents FROM gf_entries WHERE workspace_id = ? AND investment_id IS NOT NULL AND type IN ('aplicacao', 'resgate')
+            AND deleted_at IS NULL AND paid = 1 AND date <= ? ORDER BY date, id", [$ws, $until]) as $e) {
+            $days[$e['id']][$e['date']]['moves'][] = $e['type'] === 'aplicacao' ? $e['amount_cents'] : -$e['amount_cents'];
+        }
+        foreach (Db::all('SELECT v.investment_id AS id, v.date, v.value_cents FROM gf_investment_values v JOIN gf_investments i ON i.id = v.investment_id WHERE i.workspace_id = ? AND v.date <= ?', [$ws, $until]) as $v) {
+            $days[$v['id']][$v['date']]['value'] = $v['value_cents'];
+        }
+        $out = [];
+        foreach ($days as $id => $list) {
+            ksort($list);
+            $cost = 0;
+            $worth = null;
+            foreach ($list as $day) {
+                $moves = $day['moves'] ?? [];
+                // O valor informado é o do fim do dia, então o do começo desconta o que entrou e saiu nele.
+                $worth = isset($day['value']) ? max(0, $day['value'] - array_sum($moves)) : $worth;
+                foreach ($moves as $m) {
+                    if ($m < 0) {
+                        $cost -= $worth === null ? min($cost, -$m) : (-$m >= $worth ? $cost : CoinCost::share($cost, -$m, $worth));
+                    } else {
+                        $cost += $m;
+                    }
+                    $worth = $worth === null ? null : max(0, $worth + $m);
+                }
+                $worth = $day['value'] ?? $worth;
+            }
+            $out[$id] = $cost;
+        }
+        return $out;
+    }
+
     /** @return list<array<string,mixed>> */
     public static function moves(int $ws, string $column, int $id): array
     {
@@ -140,7 +181,9 @@ final class Assets
             throw new UserError('A data não pode ser no futuro.');
         }
         $v = Money::parse(Request::text('amount'), $i['currency'], false, true);
-        Db::run('INSERT INTO gf_investment_values VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE value_cents = VALUES(value_cents)', [$id, $date, $v]);
-        Audit::log('investimento.valor', Auth::user(), $ws, "{$i['name']}: " . Money::format($v, $i['currency']) . ', ' . Lang::date($date));
+        Db::tx(static function () use ($ws, $id, $i, $date, $v): void {
+            Db::run('INSERT INTO gf_investment_values VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE value_cents = VALUES(value_cents)', [$id, $date, $v]);
+            Audit::log('investimento.valor', Auth::user(), $ws, "{$i['name']}: " . Money::format($v, $i['currency']) . ', ' . Lang::date($date));
+        });
     }
 }

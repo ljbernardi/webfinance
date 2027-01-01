@@ -47,7 +47,7 @@ Escolha despesa, receita ou transferência. O valor aceita somas, como `70+138,5
 
 Clique no lançamento, na tela do mês ou na fatura, mude o que precisar e salve. Em compra parcelada, escolha se a mudança vale só para aquela parcela ou também para as próximas. Data, cartão e mês da fatura mudam só na parcela aberta.
 
-Para apagar, use "Excluir lançamento". Se foi sem querer, clique em "Desfazer", que aparece logo depois. Ele não aparece quando você exclui também as próximas parcelas.
+Para apagar, use "Excluir lançamento". Se foi sem querer, clique em "Desfazer", que aparece logo depois. Ele não aparece quando você exclui também as próximas parcelas. Se a conta foi arquivada ou passou a começar depois dele, o sistema pede para acertar a conta antes de desfazer.
 
 Se outra pessoa salvar o mesmo lançamento enquanto você edita, o sistema avisa, mostra o que está salvo e só troca pelos seus valores se você salvar de novo.
 
@@ -77,9 +77,9 @@ Conta, carteira, cartão, categoria, empréstimo ou investimento que você não 
 
 ### Empréstimos e investimentos
 
-O valor principal não conta como entrada nem saída, só os juros contam. Nos investimentos, informe o valor atual de vez em quando para ver o resultado.
+O valor principal não conta como entrada nem saída, só os juros contam. Nos investimentos, informe o valor atual de vez em quando para ver o resultado. No resumo do IRPF, o investimento aparece pelo custo: cada resgate leva a parte proporcional dele, pelo último valor informado, então informe o valor antes de resgatar.
 
-Em um empréstimo, clique no nome e use "Registrar movimento" a cada pagamento, informando quanto dele é juros. Para algo antigo, escolha "Não mexer no saldo das contas".
+Em um empréstimo, clique no nome e use "Registrar movimento" a cada pagamento, informando quanto dele é juros. Para algo antigo, escolha "Não mexer no saldo das contas". O valor emprestado só pode ser excluído depois dos pagamentos que dependem dele.
 
 ### Veículos
 
@@ -215,6 +215,8 @@ Se esquecer a senha, clique em "Esqueci minha senha" na tela de entrada. O link 
 
 Em Segurança você troca a senha (pelo menos 12 caracteres) e gera novos códigos de recuperação. As duas ações pedem a senha atual e um código do aplicativo. Trocar a senha encerra os outros acessos, e gerar códigos novos cancela os anteriores. A mesma tela mostra os acessos abertos e a atividade recente da sua conta.
 
+Na mesma tela você troca o e-mail da conta, com a senha atual e um código do aplicativo. O sistema manda um link para o endereço novo, que vale 1 hora e precisa ser aberto com a sua conta conectada. A troca só acontece depois dessa confirmação, encerra os outros acessos e avisa o endereço antigo. Ela depende do [e-mail](#e-mail-opcional) configurado.
+
 ### Sessões
 
 Há dois tipos de sessão. **Administrador do sistema** é quem instalou. **Usuários** são todas as outras pessoas, inclusive quem administra uma organização ou um espaço.
@@ -233,11 +235,13 @@ A tela Administração só aparece para quem instalou o sistema. Nela ficam as [
 
 Administrar o sistema não dá acesso aos dados financeiros. Para entrar em uma organização, o administrador do sistema precisa ser adicionado a ela. Ele mesmo pode se adicionar, com a senha, e isso fica na auditoria da organização, à vista de quem a administra.
 
+Em "Usuários do sistema", o administrador do sistema exclui a conta de uma pessoa, com a senha e uma frase. Ela sai de todas as organizações e espaços na hora, e isso não tem volta. Os lançamentos ficam, sem responsável. O nome na auditoria e o e-mail nos backups já feitos também ficam: a auditoria é encadeada e não pode ser alterada, e os backups somem conforme são substituídos ou excluídos. Quem é o único administrador de uma organização só pode ser excluído depois que outra pessoa assumir.
+
 ## 4. Backup
 
 ### Automático
 
-Quem administra a organização escolhe a frequência de cada espaço na página dela: desligado, todo dia, toda semana (padrão) ou todo mês. O sistema guarda os 10 mais recentes de cada espaço, e o administrador do sistema pode mudar esse número (de 1 a 60) em Administração > Backup automático.
+Quem administra a organização escolhe a frequência de cada espaço na página dela: desligado, todo dia, toda semana (padrão) ou todo mês. O sistema guarda os 10 mais recentes de cada espaço, e o administrador do sistema pode mudar esse número (de 1 a 60) em Administração > Backup automático. Diminuir o número apaga na hora os backups que passam dele, em todas as organizações. Por isso pede a senha e fica na auditoria do sistema.
 
 O backup é feito no primeiro acesso depois do prazo. Se ninguém entrar, nada acontece. Para fazer mesmo sem acesso, agende no cPanel:
 
@@ -257,7 +261,7 @@ No espaço, abra Pessoas > Fazer backup (só administrador), digite a sua senha 
 
 ### Restaurar
 
-Abra Espaços > "Restaurar um backup" (só quem administra a organização). A tela lista os backups guardados no servidor, dos espaços da organização, e aceita também um arquivo do computador. Escolha um, digite a sua senha de acesso e escreva "restaurar backup" para confirmar. Se o backup tiver senha, a tela pede também a dele. O backup vira um espaço novo, com "_restaurado" no fim do nome, e nada do que existe muda. Dê acesso às outras pessoas de novo. O arquivo funciona também em outra instalação.
+Abra Espaços > "Restaurar um backup" (só quem administra a organização). A tela lista os backups guardados no servidor, dos espaços da organização, e aceita também um arquivo do computador. Escolha um, digite a sua senha de acesso e escreva "restaurar backup" para confirmar. Se o backup tiver senha, a tela pede também a dele. O backup vira um espaço novo, com "_restaurado" no fim do nome, e nada do que existe muda. Dê acesso às outras pessoas de novo. O arquivo funciona também em outra instalação. Backup com senha deixa o espaço novo com a mesma senha nos backups automáticos. Um backup aberto, guardado no servidor, segue a senha atual do espaço de onde saiu. A frequência dos automáticos também é mantida.
 
 ### Copiar o sistema inteiro
 
@@ -298,6 +302,25 @@ Sem ele, a recuperação de senha fica desligada e o sistema não entrega convit
 ```php
 'smtp' => ['host' => 'mail.seudominio.com', 'port' => 465, 'security' => 'ssl',
            'user' => 'conta@seudominio.com', 'pass' => 'senha', 'from' => 'conta@seudominio.com'],
+```
+
+### Nginx e outros servidores
+
+No Apache e no LiteSpeed, que são os do cPanel, o arquivo `.htaccess` fecha as pastas internas para a web. O Nginx ignora esse arquivo. Nele, inclua estas linhas antes do bloco que passa os arquivos `.php` para o PHP, com o caminho da sua instalação, e recarregue o servidor:
+
+```nginx
+location ~ ^/financeiro/(app|tests|tools)(/|$) { deny all; }
+location ~ ^/financeiro/(.*/)?(\.|error_log$|[^/]*\.(md|json|lock|sql|log|txt|dist)$) { deny all; }
+```
+
+O instalador e a tela Administração mostram um aviso se a pasta `app` estiver aberta.
+
+### Atrás de um proxy ou CDN (opcional)
+
+Se o site passa por um proxy (Cloudflare, por exemplo), o sistema enxerga o endereço do proxy no lugar do endereço de cada pessoa, e os limites de tentativas de login passam a valer para todos juntos. Informe em `app/config/config.php` os endereços ou as faixas do proxy, e só os dele:
+
+```php
+'proxy' => ['10.0.0.5', '173.245.48.0/20'],
 ```
 
 ## 6. Atualizar

@@ -70,7 +70,7 @@ final class Backup
     /** Conteúdo do espaço. Chame dentro de Db::tx, para ser um retrato único. @return array<string,mixed> */
     private static function snapshot(array $w): array
     {
-        $d = ['name' => $w['name'], 'kind' => $w['kind'], 'app' => App::VERSION, 'date' => gmdate('c'), 'sums' => self::sums($w['id']),
+        $d = ['name' => $w['name'], 'kind' => $w['kind'], 'app' => App::VERSION, 'date' => gmdate('c'), 'every' => Db::value('SELECT backup_every FROM gf_workspaces WHERE id = ?', [$w['id']]), 'sums' => self::sums($w['id']),
             'people' => array_column(Db::all('SELECT DISTINCT u.id, u.email FROM gf_users u JOIN gf_entries e ON e.person_id = u.id WHERE e.workspace_id = ?
                 UNION SELECT u.id, u.email FROM gf_users u JOIN gf_recurring r ON r.person_id = u.id WHERE r.workspace_id = ?', [$w['id'], $w['id']]), 'email', 'id'), 'tables' => []];
         foreach (self::TABLES as $t => [$cols, $refs]) {
@@ -207,12 +207,42 @@ final class Backup
      *
      * @param array<int,string> $members pessoa => papel, só de quem está na organização
      * @param bool $ours o arquivo saiu do próprio servidor, e não de um envio
+     * @param int $from espaço que fez o backup, se ele ainda existe
      * @return int id do espaço
      */
-    public static function restore(string $raw, #[\SensitiveParameter] string $secret, array $user, int $orgId, array $members = [], bool $ours = false): int
+    public static function restore(string $raw, #[\SensitiveParameter] string $secret, array $user, int $orgId, array $members = [], bool $ours = false, int $from = 0): int
     {
         $d = self::open($raw, $secret);
-        return self::guard(static fn (): int => Db::tx(static fn (): int => self::fill($d, $user, $orgId, $members, $ours)));
+        $keys = self::keys($raw, $secret, $from);
+        return self::guard(static fn (): int => Db::tx(static function () use ($d, $user, $orgId, $members, $ours, $keys): int {
+            $ws = self::fill($d, $user, $orgId, $members, $ours);
+            if (is_string($d['every'] ?? null) && isset(AutoBackup::EVERY[$d['every']])) {
+                Db::run('UPDATE gf_workspaces SET backup_every = ? WHERE id = ?', [$d['every'], $ws]);
+            }
+            if ($keys !== null) {
+                Db::run('UPDATE gf_workspaces SET backup_public = ?, backup_private = ? WHERE id = ?', [...$keys, $ws]);
+            }
+            return $ws;
+        }));
+    }
+
+    /**
+     * Chaves dos próximos backups automáticos do espaço restaurado. Backup com senha continua com ela; backup aberto
+     * segue o espaço de onde saiu. Sem isso, um espaço protegido voltaria a gravar arquivos abertos sem ninguém notar.
+     *
+     * @return array{string,string}|null
+     */
+    private static function keys(string $raw, #[\SensitiveParameter] string $secret, int $from): ?array
+    {
+        $body = substr($raw, strlen(self::MAGIC));
+        if (str_starts_with($body, "chave\n")) {
+            return BackupKey::pair(substr($body, 6), $secret) ?? BackupKey::create($secret);
+        }
+        if (str_starts_with($body, "cifrado\n")) {
+            return BackupKey::create($secret);
+        }
+        $w = $from ? Db::one('SELECT backup_public, backup_private FROM gf_workspaces WHERE id = ? AND backup_public IS NOT NULL', [$from]) : null;
+        return $w ? [$w['backup_public'], $w['backup_private']] : null;
     }
 
     /**

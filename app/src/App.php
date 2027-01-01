@@ -11,9 +11,9 @@ final class App
     public const string AUTHOR_URL = 'https://carreira.bernardi.inf.br/';
     public const string LICENSE = 'GPL-3.0';
     public const string LICENSE_URL = 'https://github.com/ljbernardi/webfinance/blob/main/LICENSE';
-    public const string VERSION = '0.13.2';
+    public const string VERSION = '0.14.0';
     /** Data desta versão, mostrada no rodapé. */
-    public const string RELEASED = '2026-12-31';
+    public const string RELEASED = '2027-01-01';
 
     /** Sem uma destas, o sistema não abre. A mbstring tem substituta em app/vendor/symfony, que usa a iconv. */
     public const array EXTENSIONS = ['pdo_mysql', 'openssl', 'mbstring', 'ctype', 'filter', 'json'];
@@ -66,6 +66,8 @@ final class App
         'administracao.servico' => ['POST', AdminController::class, 'saveService', 'user'],
         'administracao.convite' => ['POST', AdminController::class, 'inviteLink', 'user'],
         'administracao.encerrar' => ['POST', AdminController::class, 'endSessions', 'user'],
+        'administracao.usuario' => ['GET', AdminController::class, 'userForm', 'user'],
+        'administracao.usuario-excluir' => ['POST', AdminController::class, 'deleteUser', 'user'],
         'tarefas' => ['GET', AdminController::class, 'cron', 'public'],
         'organizacao' => ['GET', OrgController::class, 'show', 'user'],
         'organizacao.criar' => ['POST', OrgController::class, 'create', 'user'],
@@ -158,6 +160,9 @@ final class App
         'importar.desfazer' => ['POST', ImportController::class, 'undo', 'user'],
         'seguranca' => ['GET', AccountController::class, 'show', 'user'],
         'seguranca.senha' => ['POST', AccountController::class, 'password', 'user'],
+        'seguranca.email' => ['POST', AccountController::class, 'email', 'user'],
+        'seguranca.email-confirmar' => ['GET', AccountController::class, 'emailForm', 'user'],
+        'seguranca.email-trocar' => ['POST', AccountController::class, 'changeEmail', 'user'],
         'seguranca.codigos' => ['POST', AccountController::class, 'codes', 'user'],
         'seguranca.encerrar' => ['POST', AccountController::class, 'endSessions', 'user'],
     ];

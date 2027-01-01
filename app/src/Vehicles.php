@@ -617,6 +617,9 @@ final class Vehicles
             if ($l['odometer'] !== null) {
                 self::checkOdometer($v['id'], $id, $l['date'], $l['odometer']);
             }
+            foreach (Db::all('SELECT account_id, to_account_id, date FROM gf_entries WHERE workspace_id = ? AND vehicle_log_id = ? AND deleted_at IS NOT NULL', [$ws, $id]) as $e) {
+                Ledger::ready($ws, $e);
+            }
             Db::run('UPDATE gf_vehicle_logs SET deleted_at = NULL, updated_by = ?, updated_at = UTC_TIMESTAMP(), version = version + 1 WHERE id = ?', [Session::userId(), $id]);
             Db::run('UPDATE gf_entries SET deleted_at = NULL, updated_by = ?, updated_at = UTC_TIMESTAMP(), version = version + 1 WHERE workspace_id = ? AND vehicle_log_id = ? AND deleted_at IS NOT NULL', [Session::userId(), $ws, $id]);
             Reminders::settle($ws, $v['id'], $id, $l['date'], $l['odometer'], Db::all('SELECT name, std FROM gf_vehicle_items WHERE log_id = ?', [$id]), 0);

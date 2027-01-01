@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Audit, Auth, AutoBackup, Crypto, Db, HttpError, Quotes, RateLimit, Reminders, Request, SealMail, Session, Settings, Stamp, UserError, Vehicles, View};
+use Gf\{App, Audit, Auth, AutoBackup, Confirm, Crypto, Db, HttpError, Lang, Quotes, RateLimit, Reminders, Request, SealMail, Session, Settings, Stamp, UserError, Vehicles, View};
 
 /** Painel de quem instalou o sistema. Ele não dá acesso aos espaços nem aos dados financeiros das organizações. */
 final class AdminController
@@ -56,22 +56,35 @@ final class AdminController
             if ($hours < 1 || $hours > Settings::SESSION_MAX) {
                 throw new UserError('A duração da sessão precisa ser de 1 hora a 42 dias.');
             }
-            Settings::set('sessao_horas', (string) $hours);
-            Session::shorten($hours);
-            Audit::log('sistema.sessao', $u, null, $unit === 24 ? t('{n} dias', ['n' => $hours / 24]) : t('{n} horas', ['n' => $hours]));
+            Db::tx(static function () use ($u, $hours, $unit): void {
+                Settings::set('sessao_horas', (string) $hours);
+                Session::shorten($hours);
+                Audit::log('sistema.sessao', $u, null, $unit === 24 ? t('{n} dias', ['n' => $hours / 24]) : t('{n} horas', ['n' => $hours]));
+            });
             return t('Duração da sessão salva.');
         });
     }
 
     public function backups(): void
     {
-        self::admin();
-        $this->act(static function (): string {
-            $keep = Request::int('guardar');
+        $u = self::admin();
+        $keep = Request::int('guardar');
+        $old = Settings::keep();
+        // Um limite menor apaga backups de todas as organizações na hora, e isso não tem volta.
+        if ($keep >= 1 && $keep < $old && !Confirm::password(t('Guardar menos backups'), t('Cada espaço vai ficar só com os {n} backups automáticos mais novos. Backups apagados agora: {apagados}, somando todas as organizações. Isso não tem volta. Para confirmar, digite a sua senha.', ['n' => $keep, 'apagados' => Lang::number(AutoBackup::excess($keep))]),
+            t('Guardar menos backups'), 'administracao.backups', ['guardar' => $keep], App::url('administracao'))) {
+            return;
+        }
+        $this->act(static function () use ($u, $keep, $old): string {
             if ($keep < 1 || $keep > Settings::KEEP_MAX) {
                 throw new UserError('Guarde de 1 a 60 backups por espaço.');
             }
-            Settings::set('backups_guardados', (string) $keep);
+            if ($keep !== $old) {
+                Db::tx(static function () use ($u, $keep, $old): void {
+                    Settings::set('backups_guardados', (string) $keep);
+                    Audit::log('sistema.backups_guardados', $u, null, "$old → $keep");
+                });
+            }
             foreach (Db::all('SELECT DISTINCT workspace_id FROM gf_backups') as $b) {
                 AutoBackup::trim($b['workspace_id']);
             }
@@ -107,9 +120,11 @@ final class AdminController
         $on = Request::raw('ligar') === '1';
         $this->act(static function () use ($u, $on): string {
             if (Stamp::enabled() !== $on) {
-                Settings::set('carimbo', $on ? '1' : '0');
-                Settings::set('carimbo_falha', '');
-                Audit::log($on ? 'sistema.carimbo_ligado' : 'sistema.carimbo_desligado', $u);
+                Db::tx(static function () use ($u, $on): void {
+                    Settings::set('carimbo', $on ? '1' : '0');
+                    Settings::set('carimbo_falha', '');
+                    Audit::log($on ? 'sistema.carimbo_ligado' : 'sistema.carimbo_desligado', $u);
+                });
             }
             return $on ? t('Carimbo de tempo ligado.') : t('Carimbo de tempo desligado.');
         });
@@ -171,8 +186,10 @@ final class AdminController
         $u = self::admin();
         $i = array_find(InviteController::undelivered(), static fn (array $i): bool => $i['id'] === Request::int('id')) ?? throw HttpError::notFound();
         $t = Crypto::token();
-        Db::run('UPDATE gf_invites SET token_hash = ? WHERE id = ?', [Crypto::mac($t, 'invite'), $i['id']]);
-        Audit::log('convite.link', $u, $i['workspace_id'], $i['email'], $i['org_id']);
+        Db::tx(static function () use ($u, $i, $t): void {
+            Db::run('UPDATE gf_invites SET token_hash = ? WHERE id = ?', [Crypto::mac($t, 'invite'), $i['id']]);
+            Audit::log('convite.link', $u, $i['workspace_id'], $i['email'], $i['org_id']);
+        });
         Session::set('admin_link', [$i['email'], App::fullUrl('convite', ['t' => $t])]);
         App::redirect('administracao');
     }
@@ -183,10 +200,48 @@ final class AdminController
         $u = self::admin();
         $this->act(static function () use ($u): string {
             $p = Auth::find(Request::int('user')) ?? throw HttpError::notFound();
-            Session::endAll($p['id'], Session::idHash());
-            Audit::log('login.encerrados_por_admin', $u, null, $p['name']);
+            Db::tx(static function () use ($u, $p): void {
+                Session::endAll($p['id'], Session::idHash());
+                Audit::log('login.encerrados_por_admin', $u, null, $p['name']);
+            });
             return t('Os acessos de {pessoa} foram encerrados.', ['pessoa' => $p['name']]);
         });
+    }
+
+    private static function target(): array
+    {
+        $p = Auth::find(Request::int('o')) ?? throw HttpError::notFound();
+        return $p['admin'] ? throw HttpError::notFound() : $p;
+    }
+
+    private static function userPhrase(array $p): string
+    {
+        return t('confirmo que quero excluir o usuário {nome}', ['nome' => $p['name']]);
+    }
+
+    public function userForm(): void
+    {
+        self::admin();
+        $p = self::target();
+        View::show('frase', t('Excluir usuário'), ['title' => t('Excluir usuário'), 'text' => [
+            t('Você vai excluir a conta de {nome} ({email}). A pessoa sai de todas as organizações e espaços na hora e não consegue mais entrar. Isso não tem volta.', ['nome' => $p['name'], 'email' => $p['email']]),
+            t('Os lançamentos continuam, sem o nome dela como responsável. O nome na auditoria e o e-mail nos backups já feitos também ficam, porque esses registros não podem ser alterados.'),
+        ], 'phrase' => self::userPhrase($p), 'route' => 'administracao.usuario-excluir', 'id' => $p['id'], 'back' => App::url('administracao'), 'danger' => true]);
+    }
+
+    public function deleteUser(): void
+    {
+        self::admin();
+        $p = self::target();
+        try {
+            Auth::confirm(self::userPhrase($p));
+            Auth::remove($p['id']);
+            Session::flash('ok', t('Usuário {nome} excluído.', ['nome' => $p['name']]));
+            App::redirect('administracao');
+        } catch (UserError $e) {
+            Session::flash('erro', $e->getMessage());
+            App::redirect('administracao.usuario', ['o' => $p['id']]);
+        }
     }
 
     /** Endereço chamado pelo agendamento do cPanel. */

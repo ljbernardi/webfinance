@@ -175,6 +175,25 @@ return [
     'Já existe uma conta com este e-mail. Entre com ela.' => ['There is already an account with this email. Sign in with it.', 'Ya existe una cuenta con este correo. Entra con ella.'],
 
     // Segurança da conta
+    'E-mail da conta' => ['Account email', 'Correo de la cuenta'],
+    'Hoje é {email}. Ele serve para entrar, recuperar a senha e receber convites.' => ['It is now {email}. You use it to sign in, recover your password and receive invitations.', 'Hoy es {email}. Sirve para entrar, recuperar la contraseña y recibir invitaciones.'],
+    'Trocar e-mail' => ['Change email', 'Cambiar correo'],
+    'Novo e-mail' => ['New email', 'Nuevo correo'],
+    'Você recebe um link nele, e a troca só vale depois da confirmação.' => ['You get a link there, and the change only takes effect after you confirm it.', 'Recibes un enlace en él, y el cambio solo vale después de la confirmación.'],
+    'Para trocar, o envio de e-mail precisa estar configurado no sistema.' => ['To change it, the system needs email sending set up.', 'Para cambiarlo, el envío de correo tiene que estar configurado en el sistema.'],
+    'O envio de e-mail não está configurado neste sistema, e sem ele não dá para confirmar o endereço novo.' => ['Email sending is not set up on this system, and without it the new address cannot be confirmed.', 'El envío de correo no está configurado en este sistema, y sin él no se puede confirmar la dirección nueva.'],
+    'Este já é o e-mail da sua conta.' => ['This is already your account email.', 'Este ya es el correo de tu cuenta.'],
+    'Alguém pediu para usar este e-mail em outra conta do sistema, mas ele já tem uma. Nada mudou. Se não foi você, ignore esta mensagem.' => ['Someone asked to use this email on another account in the system, but it already has one. Nothing changed. If it was not you, ignore this message.', 'Alguien pidió usar este correo en otra cuenta del sistema, pero ya tiene una. Nada cambió. Si no fuiste tú, ignora este mensaje.'],
+    'Para usar este e-mail na sua conta, entre no sistema e abra o link abaixo no mesmo navegador, em até 1 hora:' => ['To use this email on your account, sign in and open the link below in the same browser within 1 hour:', 'Para usar este correo en tu cuenta, entra en el sistema y abre el enlace de abajo en el mismo navegador, en un plazo de 1 hora:'],
+    'Se não foi você, ignore esta mensagem. Nada muda.' => ['If it was not you, ignore this message. Nothing changes.', 'Si no fuiste tú, ignora este mensaje. Nada cambia.'],
+    'Confirmar o novo e-mail' => ['Confirm the new email', 'Confirmar el nuevo correo'],
+    'Mandamos um link para {email}. O e-mail da conta só muda depois que você abrir o link e confirmar.' => ['We sent a link to {email}. The account email only changes after you open the link and confirm.', 'Enviamos un enlace a {email}. El correo de la cuenta solo cambia después de que abras el enlace y confirmes.'],
+    'Este link venceu, já foi usado ou é de outra conta. Peça outro em Segurança.' => ['This link has expired, was already used or belongs to another account. Request another one in Security.', 'Este enlace venció, ya se usó o es de otra cuenta. Pide otro en Seguridad.'],
+    'O e-mail da sua conta vai passar de <strong>{antigo}</strong> para <strong>{novo}</strong>. Use o novo no próximo login. Os outros acessos abertos serão encerrados.' => ['Your account email will change from <strong>{antigo}</strong> to <strong>{novo}</strong>. Use the new one next time you sign in. Other open sessions will be ended.', 'El correo de tu cuenta pasará de <strong>{antigo}</strong> a <strong>{novo}</strong>. Usa el nuevo la próxima vez que entres. Los otros accesos abiertos se cerrarán.'],
+    'Não foi possível usar este e-mail. Escolha outro.' => ['This email could not be used. Choose another one.', 'No se pudo usar este correo. Elige otro.'],
+    'O e-mail da sua conta mudou' => ['Your account email has changed', 'El correo de tu cuenta cambió'],
+    'O e-mail da sua conta agora é {email}. Se não foi você, fale com quem administra o sistema.' => ['Your account email is now {email}. If it was not you, talk to the system administrator.', 'El correo de tu cuenta ahora es {email}. Si no fuiste tú, habla con quien administra el sistema.'],
+    'E-mail trocado. Use {email} no próximo login.' => ['Email changed. Use {email} next time you sign in.', 'Correo cambiado. Usa {email} la próxima vez que entres.'],
     'Segurança da conta' => ['Account security', 'Seguridad de la cuenta'],
     'Trocar senha' => ['Change password', 'Cambiar contraseña'],
     'Senha atual' => ['Current password', 'Contraseña actual'],
@@ -286,6 +305,10 @@ return [
     'Convite aceito.' => ['Invitation accepted.', 'Invitación aceptada.'],
 
     // Registro de alterações
+    'Excluiu um usuário' => ['Deleted a user', 'Eliminó un usuario'],
+    'Mudou quantos backups guardar' => ['Changed how many backups to keep', 'Cambió cuántas copias guardar'],
+    'Pediu a troca do e-mail' => ['Requested an email change', 'Pidió el cambio de correo'],
+    'Trocou o e-mail da conta' => ['Changed the account email', 'Cambió el correo de la cuenta'],
     'Quem' => ['Who', 'Quién'],
     'O que fez' => ['What they did', 'Qué hizo'],
     'Detalhe' => ['Detail', 'Detalle'],
@@ -343,6 +366,7 @@ return [
     'Saiu do espaço' => ['Left the space', 'Salió del espacio'],
 
     // Backup
+    'Os backups automáticos dele continuam com senha.' => ['Its automatic backups are still password-protected.', 'Sus copias automáticas siguen con contraseña.'],
     'Backup' => ['Backup', 'Copia de seguridad'],
     'Baixe uma cópia de tudo o que está neste espaço.' => ['Download a copy of everything in this space.', 'Descarga una copia de todo lo que hay en este espacio.'],
     'Fazer backup' => ['Back up', 'Hacer copia de seguridad'],
@@ -400,6 +424,7 @@ return [
     'Fazer backup agora' => ['Back up now', 'Hacer copia ahora'],
 
     // Mês e lançamentos
+    'O lançamento é de {data}, e a conta {conta} agora começa em {inicio}. Mude a data de início da conta antes de restaurar.' => ['The entry is from {data}, and the account {conta} now starts on {inicio}. Change the account start date before restoring.', 'El movimiento es del {data}, y la cuenta {conta} ahora empieza el {inicio}. Cambia la fecha de inicio de la cuenta antes de restaurar.'],
     'Receita' => ['Income', 'Ingreso'],
     'Despesa' => ['Expense', 'Gasto'],
     'Transferência' => ['Transfer', 'Transferencia'],
@@ -622,6 +647,7 @@ return [
     'Confira a conta e a data. O pagamento não pode ser no futuro nem antes do início da conta.' => ['Check the account and the date. The payment can\'t be in the future or before the account starts.', 'Revisa la cuenta y la fecha. El pago no puede ser en el futuro ni antes del inicio de la cuenta.'],
 
     // Empréstimos e investimentos
+    'Este empréstimo já tem pagamentos que passam do que sobraria. Exclua antes os pagamentos.' => ['This loan already has payments that exceed what would be left. Delete the payments first.', 'Este préstamo ya tiene pagos que superan lo que quedaría. Elimina antes los pagos.'],
     'Empréstimo' => ['Loan', 'Préstamo'],
     'Investimento' => ['Investment', 'Inversión'],
     'Ajuste' => ['Adjustment', 'Ajuste'],
@@ -779,7 +805,7 @@ return [
     'Nem todo gasto daqui pode ser deduzido. Remédio de farmácia e curso livre, por exemplo, ficam fora.' => ['Not every expense here is deductible. Pharmacy medicine and non-degree courses, for example, are not.', 'No todo gasto de aquí se puede deducir. Los remedios de farmacia y los cursos libres, por ejemplo, quedan fuera.'],
     'Bens e direitos' => ['Assets', 'Bienes y derechos'],
     'Dívidas' => ['Debts', 'Deudas'],
-    'Investimentos aparecem pelo valor aplicado menos os resgates, sem o rendimento.' => ['Investments are shown as the amount invested minus withdrawals, without earnings.', 'Las inversiones aparecen por el importe invertido menos los rescates, sin el rendimiento.'],
+    'Investimentos aparecem pelo custo, sem o rendimento. O resgate leva a parte proporcional dele, pelo último valor informado. Sem valor informado, o resgate inteiro sai do custo.' => ['Investments are shown at cost, without earnings. A withdrawal takes its proportional share of the cost, based on the last value entered. With no value entered, the whole withdrawal comes out of the cost.', 'Las inversiones aparecen por el costo, sin el rendimiento. El rescate se lleva la parte proporcional, según el último valor informado. Sin un valor informado, el rescate entero sale del costo.'],
     'Valor informado em {data}: {valor}' => ['Value entered on {data}: {valor}', 'Valor informado el {data}: {valor}'],
 
     // Importação de planilha
@@ -938,6 +964,17 @@ return [
     'Confira o servidor e a segurança do e-mail.' => ['Check the email server and security.', 'Revisa el servidor y la seguridad del correo.'],
 
     // Administração e backup automático
+    'Guardar menos backups' => ['Keep fewer backups', 'Guardar menos copias'],
+    'Cada espaço vai ficar só com os {n} backups automáticos mais novos. Backups apagados agora: {apagados}, somando todas as organizações. Isso não tem volta. Para confirmar, digite a sua senha.' => ['Each space will keep only its {n} most recent automatic backups. Backups deleted now: {apagados}, across all organizations. This cannot be undone. To confirm, enter your password.', 'Cada espacio se quedará solo con las {n} copias automáticas más nuevas. Copias eliminadas ahora: {apagados}, sumando todas las organizaciones. Esto no tiene vuelta atrás. Para confirmar, escribe tu contraseña.'],
+    '<strong>A pasta app está aberta para a web.</strong> Este servidor ignora o arquivo .htaccess, então os backups em app/storage podem ser baixados por quem descobrir o nome. Feche a pasta na configuração do servidor. O manual mostra como, em Instalar > Nginx e outros servidores.' => ['<strong>The app folder is open to the web.</strong> This server ignores the .htaccess file, so anyone who finds out the name can download the backups in app/storage. Close the folder in the server settings. The manual shows how, in Install > Nginx and other servers.', '<strong>La carpeta app está abierta a la web.</strong> Este servidor ignora el archivo .htaccess, así que quien descubra el nombre puede descargar las copias de app/storage. Cierra la carpeta en la configuración del servidor. El manual muestra cómo, en Instalar > Nginx y otros servidores.'],
+    'Excluir {nome}' => ['Delete {nome}', 'Eliminar {nome}'],
+    'Excluir usuário' => ['Delete user', 'Eliminar usuario'],
+    'confirmo que quero excluir o usuário {nome}' => ['I confirm that I want to delete the user {nome}', 'confirmo que quiero eliminar al usuario {nome}'],
+    'Você vai excluir a conta de {nome} ({email}). A pessoa sai de todas as organizações e espaços na hora e não consegue mais entrar. Isso não tem volta.' => ['You are about to delete the account of {nome} ({email}). The person leaves all organizations and spaces right away and can no longer sign in. This cannot be undone.', 'Vas a eliminar la cuenta de {nome} ({email}). La persona sale de todas las organizaciones y espacios al instante y ya no puede entrar. Esto no tiene vuelta atrás.'],
+    'Os lançamentos continuam, sem o nome dela como responsável. O nome na auditoria e o e-mail nos backups já feitos também ficam, porque esses registros não podem ser alterados.' => ['Entries stay, without this person assigned to them. The name in the audit log and the email in existing backups also stay, because those records cannot be changed.', 'Los movimientos siguen, sin su nombre como responsable. El nombre en la auditoría y el correo en las copias ya hechas también quedan, porque esos registros no se pueden modificar.'],
+    'Usuário {nome} excluído.' => ['User {nome} deleted.', 'Usuario {nome} eliminado.'],
+    'Quem administra o sistema não pode ser excluído.' => ['The system administrator cannot be deleted.', 'No se puede eliminar a quien administra el sistema.'],
+    '{pessoa} é a única pessoa que administra a organização {nome}. Promova outra antes, ou exclua a organização.' => ['{pessoa} is the only administrator of the organization {nome}. Promote someone else first, or delete the organization.', '{pessoa} es la única persona que administra la organización {nome}. Promueve a otra antes, o elimina la organización.'],
     'automático' => ['automatic', 'automática'],
     'Administração' => ['Administration', 'Administración'],
     'A duração da sessão precisa ser de 1 hora a 42 dias.' => ['The session length must be from 1 hour to 42 days.', 'La duración de la sesión debe ser de 1 hora a 42 días.'],

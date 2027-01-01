@@ -8,6 +8,17 @@
   <?= field('code', 'Código do aplicativo', 'text', 'required inputmode="numeric" autocomplete="one-time-code" maxlength="7"') ?>
   <button class="btn"><?= h('Trocar senha') ?></button>
 </form>
+<h2><?= h('E-mail da conta') ?></h2>
+<p><?= h('Hoje é {email}. Ele serve para entrar, recuperar a senha e receber convites.', ['email' => '<strong class="break">' . e($email) . '</strong>']) ?></p>
+<?php if ($mail): ?><details><summary><?= h('Trocar e-mail') ?></summary>
+<form method="post" action="<?= u('seguranca.email') ?>" class="form">
+  <?= csrf() ?>
+  <?= field('email', 'Novo e-mail', 'email', 'required maxlength="190" autocomplete="off"', 'Você recebe um link nele, e a troca só vale depois da confirmação.') ?>
+  <div class="field"><label for="e2"><?= h('Senha atual') ?></label><input id="e2" name="current" type="password" required autocomplete="current-password"></div>
+  <div class="field"><label for="e3"><?= h('Código do aplicativo') ?></label><input id="e3" name="code" required inputmode="numeric" autocomplete="one-time-code" maxlength="7"></div>
+  <button class="btn"><?= h('Enviar link') ?></button>
+</form></details>
+<?php else: ?><p class="hint"><?= h('Para trocar, o envio de e-mail precisa estar configurado no sistema.') ?></p><?php endif ?>
 <h2><?= h('Códigos de recuperação') ?></h2>
 <p><?= h($left === 1 ? 'Resta 1 código sem uso.' : 'Restam {n} códigos sem uso.', ['n' => $left]) ?> <?= h('Gerar novos cancela os anteriores.') ?></p>
 <details><summary><?= h('Gerar novos códigos') ?></summary>

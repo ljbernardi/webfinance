@@ -21,7 +21,8 @@ final class AuthController
     {
         $email = mb_strtolower(Request::text('email'));
         $pw = Request::raw('password');
-        $pair = 'login:' . Request::ip() . ':' . $email;
+        // Em IPv6, quem ataca costuma ter uma faixa /48 inteira, e por ela esgotaria sozinho o limite geral da conta.
+        $pair = 'login:' . Request::network(48) . ':' . $email;
         $u = strlen($pw) <= 1000 ? Auth::byEmail($email) : null;
         $device = Device::known($u);
         if ($device !== null) {
@@ -30,7 +31,7 @@ final class AuthController
             RateLimit::hit($pair, 10, 900);
         } else {
             // O limite geral da conta vem por último, para um único endereço não o esgotar.
-            RateLimit::hit('login-ip:' . Request::ip(), 50, 900);
+            RateLimit::hit('login-ip:' . Request::network(), 50, 900);
             RateLimit::hit($pair, 5, 900);
             RateLimit::hit('login-conta:' . $email, 100, 3600);
         }
@@ -164,7 +165,7 @@ final class AuthController
     public function forgot(): void
     {
         $email = mb_strtolower(Request::text('email'));
-        RateLimit::hit('esqueci-ip:' . Request::ip(), 10, 3600);
+        RateLimit::hit('esqueci-ip:' . Request::network(), 10, 3600);
         RateLimit::hit('esqueci:' . $email, 3, 3600);
         Session::flash('ok', t('Se houver uma conta com este e-mail, o link chega em alguns minutos e vale por 1 hora.'));
         App::redirect('entrar');
@@ -210,7 +211,7 @@ final class AuthController
 
     public function reset(): void
     {
-        RateLimit::hit('redefinir-ip:' . Request::ip(), 30, 3600);
+        RateLimit::hit('redefinir-ip:' . Request::network(), 30, 3600);
         $t = Request::raw('t');
         $u = $this->resetUser($t);
         try {

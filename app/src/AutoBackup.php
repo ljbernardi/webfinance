@@ -213,6 +213,18 @@ final class AutoBackup
         Db::run('UPDATE gf_workspaces SET backup_public = ?, backup_private = ? WHERE id = ?', [...($secret === '' ? [null, null] : BackupKey::create($secret)), $id]);
     }
 
+    /** Os próximos backups automáticos do espaço saem com senha? */
+    public static function locked(int $id): bool
+    {
+        return (bool) Db::value('SELECT backup_public IS NOT NULL FROM gf_workspaces WHERE id = ?', [$id]);
+    }
+
+    /** Quantos backups guardados seriam apagados com este limite, em todas as organizações. */
+    public static function excess(int $keep): int
+    {
+        return (int) Db::value('SELECT COALESCE(SUM(n - ?), 0) FROM (SELECT COUNT(*) AS n FROM gf_backups GROUP BY workspace_id HAVING n > ?) x', [$keep, $keep]);
+    }
+
     /** Fecha com a senha atual os backups do espaço que ainda estão abertos. @return int quantos */
     public static function lockStored(int $id): int
     {

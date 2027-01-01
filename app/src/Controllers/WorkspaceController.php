@@ -124,11 +124,11 @@ final class WorkspaceController
     {
         $id = Request::int('id');
         Workspaces::access($id, 'admin');
-        $this->act(static function () use ($id): void {
-            $inv = Db::one('SELECT id, email FROM gf_invites WHERE id = ? AND workspace_id = ?', [Request::int('invite'), $id]) ?? throw HttpError::notFound();
+        $this->act(static fn () => Db::tx(static function () use ($id): void {
+            $inv = Db::one('SELECT id, email FROM gf_invites WHERE id = ? AND workspace_id = ? FOR UPDATE', [Request::int('invite'), $id]) ?? throw HttpError::notFound();
             Db::run('DELETE FROM gf_invites WHERE id = ?', [$inv['id']]);
             Audit::log('convite.cancelado', Auth::user(), $id, $inv['email']);
-        }, t('Convite cancelado.'), 'espaco', ['id' => $id]);
+        }), t('Convite cancelado.'), 'espaco', ['id' => $id]);
     }
 
     /** Papel dado no próprio espaço. O de quem administra a organização só muda nela. @return array<string,mixed> */

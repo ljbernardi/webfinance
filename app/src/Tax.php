@@ -75,10 +75,7 @@ final class Tax
             }
             $assets[] = ['group' => t(in_array($a['kind'], Ledger::WALLETS, true) ? 'Carteira' : 'Conta'), 'currency' => $a['currency'], 'name' => $a['name'], 'before' => $b0[$a['id']] ?? 0, 'now' => $b1[$a['id']] ?? 0, 'note' => ''];
         }
-        $at = static fn (string $col, string $plus, string $date): array => array_column(Db::all(
-            "SELECT $col AS id, CAST(SUM(IF(type = '$plus', amount_cents, interest_cents - amount_cents)) AS SIGNED) AS v FROM gf_entries
-             WHERE workspace_id = ? AND $col IS NOT NULL AND deleted_at IS NULL AND paid = 1 AND date <= ? GROUP BY $col", [$ws, $date]), 'v', 'id');
-        [$i0, $i1] = [$at('investment_id', 'aplicacao', $ends[0]), $at('investment_id', 'aplicacao', $ends[1])];
+        [$i0, $i1] = [Assets::costs($ws, $ends[0]), Assets::costs($ws, $ends[1])];
         foreach (Ledger::items('investimento', $ws) as $i) {
             $v = Db::one('SELECT date, value_cents FROM gf_investment_values WHERE investment_id = ? AND date <= ? ORDER BY date DESC LIMIT 1', [$i['id'], $ends[1]]);
             $assets[] = ['group' => t('Investimento'), 'currency' => $i['currency'], 'invested' => true, 'name' => $i['name'], 'before' => $i0[$i['id']] ?? 0, 'now' => $i1[$i['id']] ?? 0,

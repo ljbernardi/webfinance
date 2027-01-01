@@ -130,16 +130,6 @@ final class OrgController
         return array_find(Orgs::people($org), static fn (array $p): bool => $p['id'] === $user) ?? throw HttpError::notFound();
     }
 
-    /** Os convites que a pessoa deixou de poder fazer perdem o valor. */
-    private static function dropInvites(int $org, int $user): void
-    {
-        foreach (Db::all("SELECT i.id, i.email, i.workspace_id FROM gf_invites i LEFT JOIN gf_members m ON m.workspace_id = i.workspace_id AND m.user_id = i.invited_by AND m.role = 'admin'
-            WHERE i.org_id = ? AND i.invited_by = ? AND m.user_id IS NULL", [$org, $user]) as $i) {
-            Db::run('DELETE FROM gf_invites WHERE id = ?', [$i['id']]);
-            Audit::log('convite.cancelado', Auth::user(), $i['workspace_id'], $i['email'], $org);
-        }
-    }
-
     public function changeRole(): void
     {
         $id = Orgs::manage(Request::int('o'))['id'];
@@ -163,7 +153,7 @@ final class OrgController
                 }
                 Db::run('UPDATE gf_org_members SET admin = ? WHERE org_id = ? AND user_id = ?', [(int) ($role === 'admin'), $id, $user]);
                 if ($role !== 'admin') {
-                    self::dropInvites($id, $user);
+                    Orgs::dropInvites($id, $user);
                 }
                 Audit::log('organizacao.papel', Auth::user(), null, "{$p['name']}: $was → $role", $id);
             });
@@ -184,12 +174,7 @@ final class OrgController
                 if ($p['admin']) {
                     Orgs::ensureOtherAdmin($id, $user);
                 }
-                Db::run('DELETE m FROM gf_members m JOIN gf_workspaces w ON w.id = m.workspace_id WHERE w.org_id = ? AND m.user_id = ?', [$id, $user]);
-                Db::run('DELETE FROM gf_org_members WHERE org_id = ? AND user_id = ?', [$id, $user]);
-                self::dropInvites($id, $user);
-                // Um convite antigo não pode trazer a pessoa de volta.
-                Db::run('DELETE FROM gf_invites WHERE org_id = ? AND email = ?', [$id, $p['email']]);
-                Audit::log($self ? 'organizacao.saiu' : 'organizacao.removeu', Auth::user(), null, $p['name'], $id);
+                Orgs::dismiss($id, $p, $self ? 'organizacao.saiu' : 'organizacao.removeu');
             });
         }, $self ? t('Você saiu da organização.') : t('Pessoa removida.'), $self ? 'inicio' : 'organizacao', $self ? [] : ['o' => $id]);
     }

@@ -50,14 +50,36 @@ final class BackupKey
         return $head . $iv . $tag . $ct;
     }
 
+    /**
+     * O par de chaves de um arquivo fechado com seal(), para o espaço restaurado continuar com a mesma senha.
+     *
+     * @return array{string,string}|null chave pública e chave privada cifrada, como em create()
+     */
+    public static function pair(string $b, #[\SensitiveParameter] string $secret): ?array
+    {
+        $private = explode("\n", $b, 3)[1] ?? '';
+        $pem = self::openPrivate($private, $secret);
+        $k = $pem === null ? false : openssl_pkey_get_private($pem);
+        $d = $k === false ? false : openssl_pkey_get_details($k);
+        // A chave vem do arquivo, que pode ter sido montado por alguém. Uma fraca não serve para fechar os próximos.
+        return $d !== false && $d['type'] === OPENSSL_KEYTYPE_RSA && $d['bits'] >= 2048 ? [$d['key'], $private] : null;
+    }
+
+    /** A chave privada em texto. O OpenSSL também aceita "file://...", e o arquivo não pode escolher um arquivo do servidor. */
+    private static function openPrivate(string $packed, #[\SensitiveParameter] string $secret): ?string
+    {
+        $pem = strlen($packed) > 20_000 ? null : self::decrypt((string) base64_decode($packed, true), $secret, self::PRIVATE);
+        return $pem !== null && str_starts_with($pem, '-----BEGIN ') ? $pem : null;
+    }
+
     /** Devolve null se a senha não abre ou se o arquivo mudou. */
     public static function unseal(string $b, #[\SensitiveParameter] string $secret): ?string
     {
         $p = explode("\n", $b, 3);
-        if (count($p) !== 3 || strlen($p[2]) < 29 || strlen($p[1]) > 20_000) {
+        if (count($p) !== 3 || strlen($p[2]) < 29) {
             return null;
         }
-        $pem = self::decrypt((string) base64_decode($p[1], true), $secret, self::PRIVATE);
+        $pem = self::openPrivate($p[1], $secret);
         $key = '';
         if ($pem === null || !@openssl_private_decrypt((string) base64_decode($p[0], true), $key, $pem, OPENSSL_PKCS1_OAEP_PADDING)) {
             return null;
