@@ -169,7 +169,7 @@ In the space, open People > Import spreadsheet (administrators only). The file g
 
 The organization's administrators can delete one, on the space's People page, under "Delete this space". The screen shows who loses access and asks for your password and the phrase "I confirm that I want to delete the space" followed by its name. The entries and the automatic backups of that space are gone. The organization's audit log stays, without the space's financial details, which don't come back even if it is restored.
 
-Before that, the system stores one last backup in `app/storage/backups`, and if it fails, nothing is deleted. That backup appears in Spaces > "Restore a backup", for the organization's administrators and for the system administrator. Only the system administrator can delete it, with the password and a phrase, and that cannot be undone. If the space is restored, it goes back to the people who were in it and are still in the organization, with the same roles.
+Before that, the system stores one last backup in `app/storage/backups` and tests restoring it. If anything fails, nothing is deleted. In a space with many entries, this can take about a minute. That backup appears in Spaces > "Restore a backup", for the organization's administrators and for the system administrator. Only the system administrator can delete it, with the password and a phrase, and that cannot be undone. If the space is restored, it goes back to the people who were in it and are still in the organization, with the same roles.
 
 ### Suspending or deleting an organization
 

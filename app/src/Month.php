@@ -57,6 +57,13 @@ final class Month
         return $s;
     }
 
+    /** Mês da fatura de uma parcela, contada a partir da primeira. As telas e os relatórios vão até 2099. */
+    public static function installment(string $first, int $n): string
+    {
+        $m = self::add($first, $n);
+        return $m <= '2099-12-01' ? $m : throw new UserError('A fatura cairia em {mes}. Confira o ano e o número de parcelas.', ['mes' => self::label($m)]);
+    }
+
     public static function label(string $month): string
     {
         return Lang::month($month);

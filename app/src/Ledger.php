@@ -327,8 +327,8 @@ final class Ledger
                 $d['card_id'] = $k['id'];
                 $currency = $k['currency'];
                 $inv = Request::text('invoice');
-                $d['invoice_month'] = $inv === '' ? Month::invoice($d['date'], $k['closing_day'], $k['due_day'])
-                    : (Month::parse($inv) ?? throw new UserError('Informe o mês da fatura como 03/2026.'));
+                $d['invoice_month'] = Month::installment($inv === '' ? Month::invoice($d['date'], $k['closing_day'], $k['due_day'])
+                    : (Month::parse($inv) ?? throw new UserError('Informe o mês da fatura como 03/2026.')), 0);
             }
         }
         $d['amount_cents'] = Money::parse(Request::text('amount'), $currency);
@@ -377,7 +377,7 @@ final class Ledger
         $values = Request::text('amount_is') === 'parcela' ? array_fill(0, $parts, $d['amount_cents']) : Money::split($d['amount_cents'], $parts);
         $group = bin2hex(random_bytes(8));
         for ($i = $first; $i <= $parts; $i++) {
-            self::insert($ws, ['amount_cents' => $values[$i - 1], 'invoice_month' => Month::add($d['invoice_month'], $i - $first), 'group_key' => $group, 'part' => $i, 'parts' => $parts] + $d);
+            self::insert($ws, ['amount_cents' => $values[$i - 1], 'invoice_month' => Month::installment($d['invoice_month'], $i - $first), 'group_key' => $group, 'part' => $i, 'parts' => $parts] + $d);
         }
         Audit::log('lancamento.criado', Auth::user(), $ws, t('{descricao}, parcelas {de} a {ate} de {valor}', ['descricao' => $d['description'], 'de' => $first, 'ate' => $parts, 'valor' => Money::format($values[$first - 1], self::currency($d))]));
         return $parts - $first + 1;
@@ -652,10 +652,14 @@ final class Ledger
         });
     }
 
-    public static function toggleRecurring(int $ws, int $id): void
+    /** Encerra ou reativa. Recebe a situação desejada, para dois cliques seguidos não desfazerem o primeiro. */
+    public static function toggleRecurring(int $ws, int $id, bool $active): void
     {
-        Db::tx(static function () use ($ws, $id): void {
+        Db::tx(static function () use ($ws, $id, $active): void {
             $r = self::item('fixa', $ws, $id, true);
+            if ((bool) $r['active'] === $active) {
+                return;
+            }
             if ($r['active']) {
                 self::dropFuture($id);
             } else {

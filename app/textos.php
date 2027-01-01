@@ -522,6 +522,7 @@ return [
     'Escolha duas contas diferentes.' => ['Choose two different accounts.', 'Elige dos cuentas diferentes.'],
     'Escolha uma conta ou um cartão.' => ['Choose an account or a card.', 'Elige una cuenta o una tarjeta.'],
     'Informe o mês da fatura como 03/2026.' => ['Enter the statement month like 03/2026.', 'Escribe el mes del estado de cuenta como 03/2026.'],
+    'A fatura cairia em {mes}. Confira o ano e o número de parcelas.' => ['The statement would fall in {mes}. Check the year and the number of installments.', 'El estado de cuenta caería en {mes}. Revisa el año y el número de cuotas.'],
     'A conta {conta} começa em {data}. Use uma data a partir desse dia.' => ['The account {conta} starts on {data}. Use that date or a later one.', 'La cuenta {conta} empieza el {data}. Usa una fecha a partir de ese día.'],
     'A conta {conta} só começa em {data}. Para marcar antes disso, mude a data de início dela.' => ['The account {conta} only starts on {data}. To mark it before then, change the account start date.', 'La cuenta {conta} solo empieza el {data}. Para marcarlo antes, cambia la fecha de inicio de la cuenta.'],
     'A conta {conta} começa em {data}. Use uma data a partir desse dia ou deixe sem conta.' => ['The account {conta} starts on {data}. Use that date or a later one, or leave the account empty.', 'La cuenta {conta} empieza el {data}. Usa una fecha a partir de ese día o déjalo sin cuenta.'],
@@ -1073,6 +1074,7 @@ return [
     'A que valia para os backups automáticos do espaço quando este foi feito.' => ['The one in use for the space\'s automatic backups when this one was made.', 'La que valía para las copias automáticas del espacio cuando se hizo esta.'],
     'Este backup é grande demais para a memória da hospedagem.' => ['This backup is too big for the hosting\'s memory.', 'Esta copia es demasiado grande para la memoria del hosting.'],
     'Este espaço é grande demais para um backup, que aceita até {n} registros.' => ['This space is too large for a backup, which accepts up to {n} records.', 'Este espacio es demasiado grande para una copia de seguridad, que acepta hasta {n} registros.'],
+    'O último backup do espaço {nome} não passou no teste de restauração, então nada foi apagado. O motivo está em app/storage/logs.' => ['The last backup of the space {nome} did not pass the restore test, so nothing was deleted. The reason is in app/storage/logs.', 'La última copia de seguridad del espacio {nome} no pasó la prueba de restauración, así que no se eliminó nada. El motivo está en app/storage/logs.'],
 
     // Moedas
     'Idioma, moeda e aparência' => ['Language, currency and appearance', 'Idioma, moneda y apariencia'],

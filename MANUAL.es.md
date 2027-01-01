@@ -169,7 +169,7 @@ En el espacio, abre Personas > Importar planilla (solo administradores). El arch
 
 Quien administra la organización puede borrarlo, en la página Personas del espacio, en "Borrar este espacio". La pantalla muestra quién pierde el acceso y pide tu contraseña y la frase "confirmo que quiero borrar el espacio" seguida del nombre. Los movimientos y las copias automáticas de ese espacio desaparecen. La auditoría de la organización sigue, sin sus detalles financieros, que no vuelven ni con la restauración.
 
-Antes, el sistema guarda una última copia en `app/storage/backups` y, si falla, no se borra nada. Esa copia aparece en Espacios > "Restaurar una copia de seguridad", para quien administra la organización y para el administrador del sistema. Solo el administrador del sistema puede eliminarla, con la contraseña y una frase, y no se puede deshacer. Si el espacio se restaura, vuelve a las personas que participaban y siguen en la organización, con los mismos roles.
+Antes, el sistema guarda una última copia en `app/storage/backups` y prueba a restaurarla. Si algo falla, no se borra nada. En un espacio con muchos movimientos, esto puede tardar cerca de un minuto. Esa copia aparece en Espacios > "Restaurar una copia de seguridad", para quien administra la organización y para el administrador del sistema. Solo el administrador del sistema puede eliminarla, con la contraseña y una frase, y no se puede deshacer. Si el espacio se restaura, vuelve a las personas que participaban y siguen en la organización, con los mismos roles.
 
 ### Suspender o eliminar una organización
 

@@ -138,7 +138,7 @@ final class Backup
     }
 
     /** Apaga tudo o que é do espaço e devolve antes o último backup, já conferido. Chame dentro de Db::tx. */
-    public static function takeOut(array $w): string
+    public static function takeOut(array $w, array $user): string
     {
         // Trava o conteúdo antes do retrato, para nada mudar entre a cópia e a exclusão.
         $own = array_filter(array_keys(self::TABLES), static fn (string $t): bool => !isset(self::CHILDREN[$t]));
@@ -150,11 +150,18 @@ final class Backup
         }
         Memory::raise();
         [$raw, $sum] = self::pack($w);
-        // Se não daria para restaurar, o aviso chega à pessoa e nada é apagado.
-        self::open($raw, '');
-        if (!hash_equals($sum, hash('sha256', (string) gzdecode(substr($raw, strlen(self::MAGIC . "aberto\n")))))) {
+        $check = hash_init('sha256');
+        $unzip = inflate_init(ZLIB_ENCODING_GZIP);
+        for ($i = strlen(self::MAGIC . "aberto\n"), $end = strlen($raw); $i < $end; $i += 32_768) {
+            hash_update($check, (string) inflate_add($unzip, substr($raw, $i, 32_768)));
+        }
+        if (!hash_equals($sum, hash_final($check)) || inflate_get_status($unzip) !== ZLIB_STREAM_END) {
             throw new \RuntimeException('O último backup não confere com o espaço.');
         }
+        // Se não cabe na memória, o aviso chega à pessoa e nada é apagado.
+        $data = self::open($raw, '');
+        self::rehearse($data, $w, $user);
+        unset($data);
         // Os lançamentos apontam para as contas e categorias, então a ordem é a inversa da criação.
         foreach (array_reverse($own) as $t) {
             Db::run("DELETE FROM $t WHERE workspace_id = ?", [$w['id']]);
@@ -163,6 +170,19 @@ final class Backup
         Audit::erase($w['id']);
         Db::run('DELETE FROM gf_workspaces WHERE id = ?', [$w['id']]);
         return self::lock($raw, $w);
+    }
+
+    /** Restaura de verdade em um espaço provisório, confere e desfaz. Só então é seguro apagar o original. Chame dentro de Db::tx. */
+    private static function rehearse(array $data, array $w, array $user): void
+    {
+        Db::pdo()->exec('SAVEPOINT ensaio');
+        try {
+            self::guard(static fn (): int => self::fill($data, $user, $w['org_id'], [], true));
+        } catch (UserError $e) {
+            Log::error($e);
+            throw new UserError('O último backup do espaço {nome} não passou no teste de restauração, então nada foi apagado. O motivo está em app/storage/logs.', ['nome' => $w['name']]);
+        }
+        Db::pdo()->exec('ROLLBACK TO SAVEPOINT ensaio');
     }
 
     /** @return array<string,mixed> */
@@ -324,8 +344,9 @@ final class Backup
                     if ($c === 'currency' && (!is_string($x) || !Currency::exists($x) || ($t === 'gf_accounts' && Currency::isCrypto($x) !== ($row['kind'] === 'cripto')))) {
                         throw $bad;
                     }
+                    // Até a 0.14.1, uma parcela podia cair depois de 2099, e esse backup também precisa abrir.
                     $date = in_array($c, ['date', 'opening_date', 'due_date', 'created_on', 'invoice_month', 'generated_until', 'recurring_month'], true);
-                    if (!($x === null || is_int($x) || is_string($x)) || ($date && $x !== null && !preg_match('/^20\d\d-\d\d-\d\d$/D', (string) $x)) || (in_array($c, ['invoice_month', 'recurring_month'], true) && $x !== null && !str_ends_with((string) $x, '-01'))) {
+                    if (!($x === null || is_int($x) || is_string($x)) || ($date && $x !== null && !preg_match('/^2[01]\d\d-\d\d-\d\d$/D', (string) $x)) || (in_array($c, ['invoice_month', 'recurring_month'], true) && $x !== null && !str_ends_with((string) $x, '-01'))) {
                         throw $bad;
                     }
                     $v[] = $x;

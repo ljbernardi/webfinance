@@ -107,7 +107,7 @@ final class AutoBackup
                 $old = array_column(Db::all('SELECT file FROM gf_backups WHERE workspace_id = ? FOR UPDATE', [$id]), 'file');
                 // Se o espaço for restaurado, volta para as mesmas pessoas.
                 $members = array_column(Db::all('SELECT user_id, role FROM gf_members WHERE workspace_id = ?', [$id]), 'role', 'user_id');
-                $body = Backup::takeOut($w);
+                $body = Backup::takeOut($w, $user);
                 $file = self::write("apagado-$id", $body);
                 Db::run('INSERT INTO gf_deleted_workspaces (org_id, name, file, bytes, user_id, locked, members, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP())',
                     [$w['org_id'], $w['name'], $file, strlen($body), $user['id'], (int) ($w['backup_public'] !== null), json_encode((object) $members, JSON_THROW_ON_ERROR)]);

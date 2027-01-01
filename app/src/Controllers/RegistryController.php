@@ -281,7 +281,7 @@ final class RegistryController
     {
         $w = $this->space('editor');
         $id = $this->fixed($w['id']);
-        $this->act(static fn () => Ledger::toggleRecurring($w['id'], $id), $w['id'], 'fixas', t('Situação alterada.'));
+        $this->act(static fn () => Ledger::toggleRecurring($w['id'], $id, Request::raw('ativa') === '1'), $w['id'], 'fixas', t('Situação alterada.'));
     }
 
     public function categories(): void

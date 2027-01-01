@@ -568,7 +568,7 @@ final class Vehicles
             }
             $group = $parts > 1 ? $old[0]['group_key'] ?? bin2hex(random_bytes(8)) : null;
             foreach (Money::split($cents, $parts) as $i => $x) {
-                $rows[] = ['amount_cents' => $x, 'invoice_month' => $d['invoice_month'] === null ? null : Month::add($d['invoice_month'], $i),
+                $rows[] = ['amount_cents' => $x, 'invoice_month' => $d['invoice_month'] === null ? null : Month::installment($d['invoice_month'], $i),
                     'group_key' => $group, 'part' => $group ? $i + 1 : null, 'parts' => $group ? $parts : null] + $d;
             }
         }

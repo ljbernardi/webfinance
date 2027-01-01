@@ -169,7 +169,7 @@ No espaço, abra Pessoas > Importar planilha (só administrador). O arquivo vai 
 
 Quem administra a organização apaga, na página Pessoas do espaço, em "Apagar este espaço". A tela mostra quem perde o acesso e pede a sua senha e a frase "confirmo que quero apagar o espaço" seguida do nome. Os lançamentos e os backups automáticos do espaço somem. A auditoria da organização continua, sem os detalhes financeiros dele, que não voltam nem com a restauração.
 
-Antes, o sistema guarda um último backup em `app/storage/backups` e, se ele falhar, nada é apagado. Esse backup aparece em Espaços > "Restaurar um backup", para quem administra a organização e para o administrador do sistema. Só o administrador do sistema pode excluí-lo, com a senha e uma frase, e isso não tem volta. Se o espaço for restaurado, ele volta para as pessoas que participavam e continuam na organização, com os mesmos papéis.
+Antes, o sistema guarda um último backup em `app/storage/backups` e testa a restauração dele. Se algo falhar, nada é apagado. Em um espaço com muitos lançamentos, isso pode levar cerca de um minuto. Esse backup aparece em Espaços > "Restaurar um backup", para quem administra a organização e para o administrador do sistema. Só o administrador do sistema pode excluí-lo, com a senha e uma frase, e isso não tem volta. Se o espaço for restaurado, ele volta para as pessoas que participavam e continuam na organização, com os mesmos papéis.
 
 ### Suspender ou excluir uma organização
 

@@ -37,14 +37,14 @@ final class OrgBackup
                 $file = AutoBackup::newName("organizacao-$id", 'gforg');
                 $path = AutoBackup::dir() . "/$file";
                 $old = [];
-                $parts = static function () use ($id, $o, &$old): \Generator {
+                $parts = static function () use ($id, $o, $user, &$old): \Generator {
                     yield ['type' => 'org', 'id' => $id, 'name' => $o['name'], 'app' => App::VERSION, 'date' => gmdate('c'),
                         'people' => Db::all('SELECT g.user_id AS id, u.email, u.created_at AS since, g.admin FROM gf_org_members g JOIN gf_users u ON u.id = g.user_id WHERE g.org_id = ?', [$id])] => '';
                     foreach (Db::all('SELECT * FROM gf_workspaces WHERE org_id = ? ORDER BY id FOR UPDATE', [$id]) as $w) {
                         array_push($old, ...array_column(Db::all('SELECT file FROM gf_backups WHERE workspace_id = ? FOR UPDATE', [$w['id']]), 'file'));
                         $head = ['type' => 'space', 'id' => $w['id'], 'name' => $w['name'], 'locked' => (int) ($w['backup_public'] !== null), 'every' => $w['backup_every'],
                             'members' => (object) array_column(Db::all('SELECT user_id, role FROM gf_members WHERE workspace_id = ?', [$w['id']]), 'role', 'user_id')];
-                        yield $head => Backup::takeOut($w);
+                        yield $head => Backup::takeOut($w, $user);
                     }
                     foreach (Db::all('SELECT * FROM gf_deleted_workspaces WHERE org_id = ? ORDER BY id FOR UPDATE', [$id]) as $d) {
                         $body = @file_get_contents(AutoBackup::dir() . '/' . basename($d['file']));
