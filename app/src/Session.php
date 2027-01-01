@@ -9,10 +9,11 @@ final class Session
     /**
      * O administrador do sistema tem 8 horas a partir do login, com ou sem uso, e sai ao fechar a última aba.
      * Os usuários têm o prazo definido no painel e continuam conectados depois de fechar. Perto do fim, cada
-     * renovação soma 2 horas.
+     * renovação soma 2 horas, até 24 horas além do prazo. Assim um cookie roubado não vale para sempre.
      */
     private const int TTL = 28800;
     private const int RENEWAL = 7200;
+    private const int MAX_RENEWAL = 86400;
     /** O aviso aparece faltando 10 minutos. O servidor aceita renovar um pouco antes, por causa de relógios diferentes. */
     public const int WARNING = 600;
     private const int RENEW_WINDOW = 660;
@@ -204,15 +205,28 @@ final class Session
         return (int) (self::$row['seconds_left'] ?? 0);
     }
 
-    /** Soma 2 horas ao fim atual. A condição no próprio UPDATE impede que duas abas renovem em dobro. */
+    /** Duração máxima desta sessão, contada do login e já com as renovações. */
+    private static function limit(): int
+    {
+        return (self::stays() ? Settings::sessionHours() * 3600 : self::TTL) + self::MAX_RENEWAL;
+    }
+
+    /** Ainda dá para renovar? */
+    public static function renewable(): bool
+    {
+        $r = self::$row;
+        return !isset($r['created_at'], $r['expires_at']) || strtotime($r['expires_at'] . ' UTC') - strtotime($r['created_at'] . ' UTC') < self::limit();
+    }
+
+    /** Soma 2 horas ao fim atual, sem passar do limite. A condição no próprio UPDATE impede que duas abas renovem em dobro. */
     public static function extend(): void
     {
         Db::run(
-            'UPDATE gf_sessions SET expires_at = expires_at + INTERVAL ? SECOND
+            'UPDATE gf_sessions SET expires_at = GREATEST(expires_at, LEAST(expires_at + INTERVAL ? SECOND, created_at + INTERVAL ? SECOND))
              WHERE id_hash = ? AND expires_at > UTC_TIMESTAMP() AND expires_at <= UTC_TIMESTAMP() + INTERVAL ? SECOND',
-            [self::RENEWAL, self::idHash(), self::RENEW_WINDOW]
+            [self::RENEWAL, self::limit(), self::idHash(), self::RENEW_WINDOW]
         );
-        self::$row['seconds_left'] = Db::value('SELECT TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), expires_at) FROM gf_sessions WHERE id_hash = ?', [self::idHash()]);
+        self::$row = (Db::one('SELECT expires_at, TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), expires_at) AS seconds_left FROM gf_sessions WHERE id_hash = ?', [self::idHash()]) ?? ['seconds_left' => 0]) + self::$row;
         if (self::stays()) {
             self::sendCookie($_COOKIE[self::cookie()]);
         }

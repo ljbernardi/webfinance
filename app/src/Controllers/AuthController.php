@@ -164,8 +164,14 @@ final class AuthController
 
     public function forgot(): void
     {
-        $email = mb_strtolower(Request::text('email'));
         RateLimit::hit('esqueci-ip:' . Request::network(), 10, 3600);
+        try {
+            $email = Request::email('email');
+        } catch (UserError $e) {
+            Session::flash('erro', $e->getMessage());
+            App::redirect('esqueci');
+            return;
+        }
         RateLimit::hit('esqueci:' . $email, 3, 3600);
         Session::flash('ok', t('Se houver uma conta com este e-mail, o link chega em alguns minutos e vale por 1 hora.'));
         App::redirect('entrar');
@@ -187,7 +193,7 @@ final class AuthController
             Db::run('INSERT INTO gf_password_resets VALUES (?, ?, UTC_TIMESTAMP() + INTERVAL 1 HOUR)', [Crypto::mac($t, 'reset'), $u['id']]);
             Audit::log('senha.recuperacao_pedida', $u);
             Lang::use($u['lang']);
-            Mailer::send($email, t('Recuperação de senha'), implode("\n\n", [t('Olá, {nome}.', ['nome' => $u['name']]), t('Para criar uma nova senha, abra o link abaixo em até 1 hora:'),
+            Mailer::send($u['email'], t('Recuperação de senha'), implode("\n\n", [t('Olá, {nome}.', ['nome' => $u['name']]), t('Para criar uma nova senha, abra o link abaixo em até 1 hora:'),
                 App::fullUrl('redefinir', ['t' => $t]), t('Se não foi você, ignore esta mensagem. Sua senha atual continua valendo.')]));
         }
         if (!$async) {

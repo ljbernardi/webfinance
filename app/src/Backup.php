@@ -11,8 +11,8 @@ final class Backup
 {
     private const string MAGIC = "GERENCIADOR-FINANCEIRO-BACKUP 1 ";
     private const int MAX_FILE = 20_000_000;
-    private const int MAX_JSON = 60_000_000;
-    private const int MAX_ROWS = 100_000;
+    private const int MAX_JSON = 200_000_000;
+    private const int MAX_ROWS = 400_000;
 
     /** tabela => [colunas copiadas, colunas que apontam para outra tabela], na ordem em que são recriadas. */
     private const array TABLES = [
@@ -67,26 +67,65 @@ final class Backup
             'lancamentos' => (int) Db::value('SELECT COUNT(*) FROM gf_entries WHERE workspace_id = ? AND deleted_at IS NULL', [$ws])];
     }
 
-    /** Conteúdo do espaço. Chame dentro de Db::tx, para ser um retrato único. @return array<string,mixed> */
-    private static function snapshot(array $w): array
+    /**
+     * Arquivo aberto com o conteúdo do espaço. Chame dentro de Db::tx, para ser um retrato único. Os registros são lidos
+     * e comprimidos um a um, para um espaço grande não esgotar a memória da hospedagem e parar os backups dos outros.
+     *
+     * @return array{string,string} arquivo e resumo do conteúdo antes de comprimir
+     */
+    private static function pack(array $w): array
     {
-        $d = ['name' => $w['name'], 'kind' => $w['kind'], 'app' => App::VERSION, 'date' => gmdate('c'), 'every' => Db::value('SELECT backup_every FROM gf_workspaces WHERE id = ?', [$w['id']]), 'sums' => self::sums($w['id']),
+        $head = ['name' => $w['name'], 'kind' => $w['kind'], 'app' => App::VERSION, 'date' => gmdate('c'), 'every' => Db::value('SELECT backup_every FROM gf_workspaces WHERE id = ?', [$w['id']]), 'sums' => self::sums($w['id']),
             'people' => array_column(Db::all('SELECT DISTINCT u.id, u.email FROM gf_users u JOIN gf_entries e ON e.person_id = u.id WHERE e.workspace_id = ?
-                UNION SELECT u.id, u.email FROM gf_users u JOIN gf_recurring r ON r.person_id = u.id WHERE r.workspace_id = ?', [$w['id'], $w['id']]), 'email', 'id'), 'tables' => []];
+                UNION SELECT u.id, u.email FROM gf_users u JOIN gf_recurring r ON r.person_id = u.id WHERE r.workspace_id = ?', [$w['id'], $w['id']]), 'email', 'id')];
+        $zip = deflate_init(ZLIB_ENCODING_GZIP, ['level' => 6]);
+        $sum = hash_init('sha256');
+        $out = self::MAGIC . "aberto\n";
+        $rows = $bytes = 0;
+        $put = static function (string $s, int $mode = ZLIB_NO_FLUSH) use ($zip, $sum, &$out, &$bytes): void {
+            hash_update($sum, $s);
+            $out .= deflate_add($zip, $s, $mode);
+            if (($bytes += strlen($s)) > self::MAX_JSON || strlen($out) > self::MAX_FILE) {
+                throw self::tooBig();
+            }
+        };
+        $json = static fn (array $x): string => json_encode($x, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+        $put(substr($json($head), 0, -1) . ',"tables":{');
+        $first = true;
         foreach (self::TABLES as $t => [$cols, $refs]) {
             $list = implode(', ', array_map(static fn (string $c): string => "t.$c", [...(isset(self::CHILDREN[$t]) ? [] : ['id']), ...$cols, ...array_keys($refs)]));
             [$parent, $key, $order] = self::CHILDREN[$t] ?? [$t, 'id', ''];
             $live = in_array($parent, ['gf_entries', 'gf_vehicle_logs'], true) ? ' AND p.deleted_at IS NULL' : '';
-            $d['tables'][$t] = Db::all("SELECT $list FROM $t t" . ($parent === $t ? str_replace('p.', 't.', " WHERE p.workspace_id = ?$live ORDER BY p.id") : " JOIN $parent p ON p.id = t.$key WHERE p.workspace_id = ?$live ORDER BY p.id, $order"), [$w['id']]);
+            $st = Db::run("SELECT $list FROM $t t" . ($parent === $t ? str_replace('p.', 't.', " WHERE p.workspace_id = ?$live ORDER BY p.id") : " JOIN $parent p ON p.id = t.$key WHERE p.workspace_id = ?$live ORDER BY p.id, $order"), [$w['id']]);
+            $put(($first ? '' : ',') . "\"$t\":[");
+            $first = false;
+            for ($n = 0, $part = ''; $row = $st->fetch(); $n++) {
+                $part .= ($n ? ',' : '') . $json($row);
+                if (++$rows > self::MAX_ROWS) {
+                    throw self::tooBig();
+                }
+                if (strlen($part) > 65_536) {
+                    $put($part);
+                    $part = '';
+                }
+            }
+            $put($part . ']');
         }
-        return $d;
+        $put('}}', ZLIB_FINISH);
+        return [$out, hash_final($sum)];
+    }
+
+    private static function tooBig(): UserError
+    {
+        return new UserError('Este espaço é grande demais para um backup, que aceita até {n} registros.', ['n' => Lang::number(self::MAX_ROWS)]);
     }
 
     /** Com senha digitada, cifra com ela. Sem senha, o arquivo fica aberto. */
     public static function make(array $w, #[\SensitiveParameter] string $secret): string
     {
+        Memory::raise();
         // A transação garante um retrato único, mesmo com outra pessoa lançando ao mesmo tempo.
-        $body = self::pack(Db::tx(static fn (): array => self::snapshot($w)));
+        $body = Db::tx(static fn (): array => self::pack($w))[0];
         return $secret === '' ? $body : self::MAGIC . "cifrado\n" . BackupKey::encrypt(substr($body, strlen(self::MAGIC . "aberto\n")), $secret, self::MAGIC);
     }
 
@@ -109,10 +148,11 @@ final class Backup
         foreach (self::CHILDREN as $t => [$parent, $key]) {
             Db::run("SELECT t.$key FROM $t t JOIN $parent p ON p.id = t.$key WHERE p.workspace_id = ? FOR UPDATE", [$w['id']])->fetchAll();
         }
-        $data = self::snapshot($w);
-        $raw = self::pack($data);
+        Memory::raise();
+        [$raw, $sum] = self::pack($w);
         try {
-            $same = self::open($raw, '')['tables'] == $data['tables'];
+            self::open($raw, '');
+            $same = hash_equals($sum, hash('sha256', (string) gzdecode(substr($raw, strlen(self::MAGIC . "aberto\n")))));
         } catch (UserError $e) {
             throw new \RuntimeException('O último backup passa do tamanho que dá para restaurar.', 0, $e);
         }
@@ -127,11 +167,6 @@ final class Backup
         Audit::erase($w['id']);
         Db::run('DELETE FROM gf_workspaces WHERE id = ?', [$w['id']]);
         return self::lock($raw, $w);
-    }
-
-    private static function pack(array $data): string
-    {
-        return self::MAGIC . "aberto\n" . gzencode(json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), 6);
     }
 
     /** @return array<string,mixed> */

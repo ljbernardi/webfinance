@@ -31,13 +31,13 @@ final class AutoBackup
         return [$f('today'), $f('today -6 days'), $f('first day of this month midnight')];
     }
 
-    /** Próximo espaço com backup vencido. Espaço sem lançamentos ou de organização suspensa não entra. */
+    /** Próximo espaço com backup vencido. Os que falharam na última vez ficam por último, para não atrapalhar os outros. Espaço sem lançamentos ou de organização suspensa não entra. */
     private static function next(): ?int
     {
         return Db::value("SELECT w.id FROM gf_workspaces w WHERE w.backup_every <> 'nao' AND " . self::FREE . "
             AND (w.backup_at IS NULL OR w.backup_at < CASE w.backup_every WHEN 'dia' THEN ? WHEN 'semana' THEN ? ELSE ? END)
             AND (EXISTS (SELECT 1 FROM gf_entries e WHERE e.workspace_id = w.id) OR EXISTS (SELECT 1 FROM gf_vehicles v WHERE v.workspace_id = w.id))
-            AND EXISTS (SELECT 1 FROM gf_orgs o WHERE o.id = w.org_id AND o.suspended_at IS NULL) ORDER BY w.id LIMIT 1", self::limits());
+            AND EXISTS (SELECT 1 FROM gf_orgs o WHERE o.id = w.org_id AND o.suspended_at IS NULL) ORDER BY w.backup_failed, w.id LIMIT 1", self::limits());
     }
 
     /** Faz os backups vencidos. @return int quantos foram feitos */
@@ -128,6 +128,8 @@ final class AutoBackup
     private static function make(int $id): bool
     {
         $file = null;
+        // Se o PHP parar no meio, sem memória ou sem tempo, a falha já está anotada.
+        Db::run('UPDATE gf_workspaces SET backup_failed = 1 WHERE id = ?', [$id]);
         try {
             $w = Db::one('SELECT id, name, kind, backup_public, backup_private FROM gf_workspaces WHERE id = ?', [$id]);
             $body = Backup::lock(Backup::make($w, ''), $w);
@@ -142,7 +144,6 @@ final class AutoBackup
                 @unlink(self::dir() . "/$file");
             }
             Log::error($e);
-            Db::run('UPDATE gf_workspaces SET backup_failed = 1 WHERE id = ?', [$id]);
             return false;
         }
     }

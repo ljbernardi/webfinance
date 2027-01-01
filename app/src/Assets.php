@@ -24,6 +24,18 @@ final class Assets
         return $rows;
     }
 
+    /** O menor valor que faltava pagar de um empréstimo, do dia pedido em diante. Negativo se algum pagamento veio antes do dinheiro. */
+    public static function lowest(int $ws, int $id, string $from): int
+    {
+        $sum = $low = 0;
+        foreach (Db::all("SELECT e.date, CAST(SUM(IF((l.direction = 'fornecido') = (e.type = 'emp_sai'), e.amount_cents, e.interest_cents - e.amount_cents)) AS SIGNED) AS v
+            FROM gf_entries e JOIN gf_loans l ON l.id = e.loan_id WHERE e.workspace_id = ? AND e.loan_id = ? AND e.deleted_at IS NULL GROUP BY e.date ORDER BY e.date", [$ws, $id]) as $d) {
+            $sum += $d['v'];
+            $low = $d['date'] <= $from ? $sum : min($low, $sum);
+        }
+        return $low;
+    }
+
     /** Investimentos com aplicado, resgatado e valor atual (último informado mais os movimentos posteriores a ele). */
     public static function investments(int $ws, int $id = 0): array
     {
@@ -155,6 +167,10 @@ final class Assets
                 }
                 if ($d['amount_cents'] - $d['interest_cents'] > $open) {
                     throw new UserError('Falta pagar só {valor}. Se o resto for juros, informe no campo de juros.', ['valor' => Money::format(max(0, $open), $l['currency'])]);
+                }
+                $then = max(0, self::lowest($ws, $id, $d['date']));
+                if ($d['amount_cents'] - $d['interest_cents'] > $then) {
+                    throw new UserError('Em {data}, o que dava para pagar deste empréstimo era {valor}. Confira a data do pagamento.', ['data' => Lang::date($d['date']), 'valor' => Money::format($then, $l['currency'])]);
                 }
             }
             Ledger::insert($ws, $d + ['type' => $type, 'loan_id' => $id, 'description' => $text]);

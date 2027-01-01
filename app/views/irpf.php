@@ -4,7 +4,8 @@
 <h1><?= h('Resumo de {ano} para o IRPF', ['ano' => $y]) ?></h1>
 <p class="note"><?= h('É um apoio para preencher a declaração. Valem os informes de rendimentos e os recibos: o salário lançado aqui costuma ser o líquido.') ?></p>
 <form method="get" action="index.php" class="filters"><?= hidden('r', 'irpf') ?><?= hidden('e', $w['id']) ?><?= select('ano', 'Ano', array_combine($years, $years), (string) $y) ?><button class="btn alt"><?= h('Ver ano') ?></button><a class="btn alt" href="<?= u('irpf.pdf', ['e' => $w['id'], 'ano' => $y]) ?>"><?= h('Baixar PDF') ?></a></form>
-<p class="hint"><?= h('Só entra o que foi marcado como pago ou recebido. Compras no cartão contam no vencimento da fatura.') ?></p>
+<p class="hint"><?= h('Só entra o que foi marcado como pago ou recebido. Compras no cartão contam no vencimento da fatura, depois que ela foi paga por inteiro.') ?></p>
+<?php if ($waiting): ?><p class="note"><?= h('Gastos com saúde e educação em faturas do cartão com valor em aberto: {valor}. Eles ficam fora até a fatura ser paga por inteiro.', ['valor' => money($waiting, 'BRL')]) ?></p><?php endif ?>
 <?php if ($foreign): ?><p class="note"><?= h('Receitas e gastos em outras moedas não entram aqui, e os bens e as dívidas nelas aparecem sem conversão. Converta para reais pela regra da Receita Federal. As criptomoedas têm uma tabela própria, com o custo em reais.') ?></p><?php endif ?>
 <?php if ($voucher): ?><p class="note"><?= h(Gf\Tax::VOUCHER, ['valor' => money($voucher, 'BRL')]) ?></p><?php endif ?>
 

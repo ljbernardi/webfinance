@@ -59,12 +59,13 @@ final class BackupController
         try {
             $secret = self::newSecret();
             Auth::password();
+            self::moreTime();
+            $file = Backup::make($w, $secret);
         } catch (UserError $x) {
             Session::flash('erro', $x->getMessage());
             App::redirect('backup', ['e' => $w['id']]);
             return;
         }
-        $file = Backup::make($w, $secret);
         Audit::log('backup.baixado', Auth::user(), $w['id'], t($secret === '' ? 'sem senha' : 'com senha'));
         Download::send('backup-' . $w['id'] . '-' . date('Y-m-d-Hi') . '.gfbackup', 'application/octet-stream', $file);
     }

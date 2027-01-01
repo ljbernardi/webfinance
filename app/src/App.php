@@ -11,7 +11,7 @@ final class App
     public const string AUTHOR_URL = 'https://carreira.bernardi.inf.br/';
     public const string LICENSE = 'GPL-3.0';
     public const string LICENSE_URL = 'https://github.com/ljbernardi/webfinance/blob/main/LICENSE';
-    public const string VERSION = '0.14.0';
+    public const string VERSION = '0.14.1';
     /** Data desta versão, mostrada no rodapé. */
     public const string RELEASED = '2027-01-01';
 
@@ -249,6 +249,9 @@ final class App
             throw new HttpError(405, 'Método não permitido.');
         }
         if ($method === 'POST') {
+            if (Request::tooLarge()) {
+                throw new HttpError(413, 'O envio passa do tamanho que a hospedagem aceita. Quem cuida dela pode aumentar post_max_size e upload_max_filesize nas opções do PHP.');
+            }
             Session::checkCsrf();
         }
         if ($access === 'user' && Session::userId() === null) {

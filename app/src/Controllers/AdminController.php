@@ -257,12 +257,13 @@ final class AdminController
             @set_time_limit(300);
         }
         Settings::set('agendamento_em', gmdate('Y-m-d H:i:s'));
-        AutoBackup::runDue(100);
         Stamp::run(100);
         SealMail::run(100);
         Reminders::run(100);
         if (Db::value("SELECT 1 FROM gf_accounts WHERE kind = 'cripto' LIMIT 1")) {
             Quotes::refresh();
         }
+        // Por último, porque é a parte mais demorada.
+        AutoBackup::runDue(100);
     }
 }

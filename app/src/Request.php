@@ -61,9 +61,19 @@ final class Request
 
     public static function https(): bool
     {
+        // Com os proxies informados em config.php, o cabeçalho só vale se veio de um deles, como em ip().
+        $trusted = (array) Config::get('proxy', []);
+        $proxy = !$trusted || self::within(self::address((string) ($_SERVER['REMOTE_ADDR'] ?? '')) ?? '0.0.0.0', $trusted);
         return (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
             || ($_SERVER['SERVER_PORT'] ?? '') === '443'
-            || strtolower($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https';
+            || ($proxy && strtolower($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    }
+
+    /** O PHP descarta, sem avisar, todos os campos de um envio maior que post_max_size. */
+    public static function tooLarge(): bool
+    {
+        $max = ini_parse_quantity((string) ini_get('post_max_size'));
+        return $max > 0 && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > $max && !$_POST && !$_FILES;
     }
 
     public static function basePath(): string

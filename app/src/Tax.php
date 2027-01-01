@@ -4,7 +4,8 @@ declare(strict_types=1);
 namespace Gf;
 
 /**
- * Números de um ano para apoiar a declaração do IRPF. Só entra o que foi pago ou recebido. Receitas e gastos são só
+ * Números de um ano para apoiar a declaração do IRPF. Só entra o que foi pago ou recebido, e a compra no cartão só conta
+ * depois que a fatura foi paga por inteiro. Receitas e gastos são só
  * os em reais; os bens e as dívidas em outra moeda aparecem nela, porque o sistema não converte. As criptomoedas têm
  * uma tabela própria, com o custo de aquisição em reais. O vale-alimentação não é renda tributável, então os depósitos
  * dele só aparecem em um aviso.
@@ -18,8 +19,12 @@ final class Tax
     public static function year(int $ws, int $year): array
     {
         $f = ['de' => "$year-01-01", 'ate' => "$year-12-31", 'tipo' => '', 'categoria' => 0, 'conta' => 0, 'cartaoId' => 0, 'pessoa' => 0, 'texto' => '', 'cartao' => 'fatura', 'moeda' => 'BRL'];
+        // As contas fixas do ano podem ainda não ter virado lançamento, se ninguém abriu os meses.
+        Ledger::generate($ws, min("$year-12-01", Month::current()));
         $months = $income = $deduct = [];
-        $voucher = 0;
+        $voucher = $waiting = 0;
+        $open = array_column(array_filter(array_map(static fn (array $i): array => ['k' => $i['card_id'] . ':' . $i['month']] + $i, Ledger::invoices($ws, '2000-01-01', '2100-12-01')),
+            static fn (array $i): bool => $i['open'] > 0), 'open', 'k');
         foreach (Report::rows($ws, $f, 50_000) as $r) {
             if (!$r['paid']) {
                 continue;
@@ -35,6 +40,10 @@ final class Tax
             } elseif (preg_match('/^(saude|educac|ensino|estudo|medic|dentista|farmac|health|educat|school|dentist|pharmac|salud|ensenan|escuela|colegio)/', Import::key($r['category_std'] ?? $cat))) {
                 $list = &$deduct;
             } else {
+                continue;
+            }
+            if ($r['card_id'] !== null && isset($open["{$r['card_id']}:{$r['invoice_month']}"])) {
+                $waiting += $r['cents'];
                 continue;
             }
             $k = $cat . "\0" . Import::key($r['description']);
@@ -95,7 +104,7 @@ final class Tax
             }
         }
         $used = static fn (array $x): bool => $x['before'] !== 0 || $x['now'] !== 0;
-        return ['cats' => $cats, 'months' => $months, 'income' => array_values($income), 'deduct' => array_values($deduct), 'voucher' => $voucher,
+        return ['cats' => $cats, 'months' => $months, 'income' => array_values($income), 'deduct' => array_values($deduct), 'voucher' => $voucher, 'waiting' => $waiting,
             'crypto' => $crypto, 'missing' => $missing, 'names' => $names,
             'foreign' => array_any([...$assets, ...$debts], static fn (array $x): bool => $x['currency'] !== 'BRL') || Currency::inSpace($ws) !== ['BRL'],
             'assets' => array_values(array_filter($assets, $used)), 'debts' => array_values(array_filter($debts, $used))];

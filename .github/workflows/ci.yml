@@ -21,6 +21,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Avisos de segurança das bibliotecas
+        run: composer audit --locked --no-dev --abandoned=report
       - name: Gerar o ZIP
         run: sh tools/build.sh
       - name: PHP 8.4, 8.5 e 8.6, MariaDB 12.3 e 10.11

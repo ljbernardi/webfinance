@@ -16,7 +16,7 @@ $menu = [...($many ? [['Organizações', 'inicio', [], $route === 'inicio' && !$
     ...($user['admin'] ?? 0 ? [['Administração', 'administracao', [], $route === 'administracao']] : []), ['Manual', 'manual', [], $route === 'manual'], ['Sobre', 'sobre', [], $route === 'sobre']];
 // Textos usados pelo app.js.
 $texts = array_map(t(...), ['ended' => 'Sessão encerrada', 'ending' => 'Sessão acabando', 'over' => 'Sua sessão terminou. O que está nesta tela não será salvo. Copie o que precisar antes de entrar de novo.',
-    'endsAt' => 'Sua sessão termina às {hora}. Renove para continuar sem entrar de novo.', 'failed' => 'Não foi possível renovar agora. Confira a internet e tente de novo.',
+    'endsAt' => 'Sua sessão termina às {hora}. Renove para continuar sem entrar de novo.', 'endsLast' => 'Sua sessão termina às {hora} e não pode mais ser renovada. Salve o que estiver fazendo e entre de novo.', 'failed' => 'Não foi possível renovar agora. Confira a internet e tente de novo.',
     'copied' => 'Copiado', 'selected' => 'Selecionado. Agora copie.', 'plus' => 'Somar outro valor']);
 ?>
 <html lang="<?= e(Lang::TAGS[Lang::now()]) ?>" data-tema="<?= e($theme) ?>">
@@ -36,7 +36,7 @@ $texts = array_map(t(...), ['ended' => 'Sessão encerrada', 'ending' => 'Sessão
 <link rel="stylesheet" href="<?= asset('escuro.css') ?>" id="escuro" media="<?= ['auto' => '(prefers-color-scheme: dark)', 'claro' => 'not all', 'escuro' => 'all'][$mode] ?>">
 <script src="<?= asset('app.js') ?>" defer></script>
 </head>
-<body<?= $user ? ($place ? ' class="placed"' : '') : ' class="door"' ?> data-textos="<?= e(json_encode($texts, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)) ?>"<?= $tab === null ? '' : ' data-aba="' . e($tab) . '"' ?><?php if ($tab): ?> data-resta="<?= e(Session::secondsLeft()) ?>" data-aviso="<?= e(Session::WARNING) ?>"<?= Session::stays() ? ' data-fica' : '' ?><?php endif ?>>
+<body<?= $user ? ($place ? ' class="placed"' : '') : ' class="door"' ?> data-textos="<?= e(json_encode($texts, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)) ?>"<?= $tab === null ? '' : ' data-aba="' . e($tab) . '"' ?><?php if ($tab): ?> data-resta="<?= e(Session::secondsLeft()) ?>" data-aviso="<?= e(Session::WARNING) ?>"<?= Session::stays() ? ' data-fica' : '' ?><?= Session::renewable() ? '' : ' data-ultima' ?><?php endif ?>>
 <a class="skip" href="#conteudo"><?= h('Ir para o conteúdo') ?></a>
 <?php if ($user): ?>
 <header class="side">

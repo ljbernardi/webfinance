@@ -79,7 +79,7 @@ An account, wallet, card, category, loan or investment you no longer use can be 
 
 The principal doesn't count as money in or out, only interest does. For investments, enter the current value from time to time to see the result. In the IRPF summary, an investment is shown at cost: each withdrawal takes its proportional share of it, based on the last value entered, so enter the value before withdrawing.
 
-For a loan, click its name and use "Record transaction" at each payment, entering how much of it is interest. For something old, choose "Don't change account balances". The amount lent can only be deleted after the payments that depend on it.
+For a loan, click its name and use "Record transaction" at each payment, entering how much of it is interest. For something old, choose "Don't change account balances". The amount lent can only be deleted after the payments that depend on it, and a payment can't be dated before the money it pays back.
 
 ### Vehicles
 
@@ -106,7 +106,7 @@ In Vehicles, add each car or motorcycle with its name, make, model, plate and ta
 
 ### Reports
 
-Filter by period, type, category, account, person or text, and download as CSV or PDF. The summary for the Brazilian income tax (IRPF) uses only income and expenses in reais, shows assets in other currencies unconverted, and lists cryptocurrencies at their cost in reais, with the group 08 code. It is only an aid: the official income statements and receipts prevail.
+Filter by period, type, category, account, person or text, and download as CSV or PDF. The summary for the Brazilian income tax (IRPF) uses only income and expenses in reais, counts card purchases once the statement has been paid in full, shows assets in other currencies unconverted, and lists cryptocurrencies at their cost in reais, with the group 08 code. It is only an aid: the official income statements and receipts prevail.
 
 These also have "Download PDF": the month (with the chosen filters), the card bill, loans and investments (the list and each one), the cost and sales of cryptocurrencies, vehicles, the space's change log and the organization's audit log.
 
@@ -223,7 +223,7 @@ There are two kinds of session. The **system administrator** is whoever installe
 
 - **Users:** the session lasts the time set in Administration > Users' session (8 hours by default, at most 42 days) and continues after closing the system or the phone app. On a computer that other people use, click "Sign out" when you finish.
 - **System administrator:** the session lasts 8 hours, whether in use or not, and closing the last tab signs you out. With two tabs open, closing one keeps the other. Going to another site in the same tab also signs you out, after about 30 seconds. On a phone, switching apps doesn't sign you out, but closing the app from the recent apps list does. The iPhone may also close an app left in the background.
-- With 10 minutes left in any session, a notice appears with the button "Renew for 2 hours". It comes back 10 minutes before the end of each renewal, with no limit. Renewing doesn't erase what you are typing.
+- With 10 minutes left in any session, a notice appears with the button "Renew for 2 hours". It comes back 10 minutes before the end of each renewal. Renewals add at most 24 hours beyond the session's time, and after that you need to sign in again. Renewing doesn't erase what you are typing.
 - If someone loses their phone, the system administrator opens Administration > System users and clicks "End sessions".
 - If the browser crashes or the device suddenly turns off, use Security > "End the other sessions".
 - The browser needs JavaScript turned on.
@@ -322,6 +322,8 @@ If the site goes through a proxy (Cloudflare, for example), the system sees the 
 ```php
 'proxy' => ['10.0.0.5', '173.245.48.0/20'],
 ```
+
+With this key set, the secure connection notice (`X-Forwarded-Proto`) also only counts if it comes from one of these addresses. If one is missing, the browser gets stuck in an endless redirect: complete the list or remove the key.
 
 ## 6. Update
 

@@ -18,7 +18,7 @@ final class Report
     private static function source(int $ws, array $f): array
     {
         $due = 'LEAST(LAST_DAY(e.invoice_month), e.invoice_month + INTERVAL k.due_day - 1 DAY)';
-        $sql = "SELECT e.id, e.type, e.date, e.description, e.part, e.parts, e.recurring_id, e.loan_id, e.category_id, e.paid,
+        $sql = "SELECT e.id, e.type, e.date, e.description, e.part, e.parts, e.recurring_id, e.loan_id, e.category_id, e.paid, e.card_id, e.invoice_month,
                 a.name AS account, k.name AS card, COALESCE(a.currency, k.currency) AS currency, COALESCE(a.kind = 'vale', 0) AS voucher, c.name AS category, c.std AS category_std, p.name AS person,
                 " . ($f['cartao'] === 'compra' ? 'e.date' : "IF(e.card_id IS NULL, e.date, $due)") . " AS day,
                 IF(e.type = 'emp_entra' OR (e.type = 'receita' AND e.card_id IS NULL), 'receita', 'despesa') AS kind,

@@ -79,7 +79,7 @@ Conta, carteira, cartão, categoria, empréstimo ou investimento que você não 
 
 O valor principal não conta como entrada nem saída, só os juros contam. Nos investimentos, informe o valor atual de vez em quando para ver o resultado. No resumo do IRPF, o investimento aparece pelo custo: cada resgate leva a parte proporcional dele, pelo último valor informado, então informe o valor antes de resgatar.
 
-Em um empréstimo, clique no nome e use "Registrar movimento" a cada pagamento, informando quanto dele é juros. Para algo antigo, escolha "Não mexer no saldo das contas". O valor emprestado só pode ser excluído depois dos pagamentos que dependem dele.
+Em um empréstimo, clique no nome e use "Registrar movimento" a cada pagamento, informando quanto dele é juros. Para algo antigo, escolha "Não mexer no saldo das contas". O valor emprestado só pode ser excluído depois dos pagamentos que dependem dele, e um pagamento não pode ter data anterior ao dinheiro que ele paga.
 
 ### Veículos
 
@@ -106,7 +106,7 @@ Em Veículos, cadastre cada carro ou moto com o nome, o fabricante, o modelo, a 
 
 ### Relatórios
 
-Filtre por período, tipo, categoria, conta, pessoa ou texto e baixe em CSV ou PDF. O resumo para o IRPF usa só as receitas e os gastos em reais, mostra sem conversão os bens em outra moeda e traz as criptomoedas pelo custo em reais, com o código do grupo 08. Ele é um apoio: valem os informes de rendimentos e os recibos.
+Filtre por período, tipo, categoria, conta, pessoa ou texto e baixe em CSV ou PDF. O resumo para o IRPF usa só as receitas e os gastos em reais, conta as compras do cartão depois que a fatura foi paga por inteiro, mostra sem conversão os bens em outra moeda e traz as criptomoedas pelo custo em reais, com o código do grupo 08. Ele é um apoio: valem os informes de rendimentos e os recibos.
 
 Também têm "Baixar PDF": o mês (com os filtros escolhidos), a fatura do cartão, os empréstimos e os investimentos (a lista e cada um), o custo e as vendas de criptomoedas, os veículos, o registro de alterações do espaço e a auditoria da organização.
 
@@ -223,7 +223,7 @@ Há dois tipos de sessão. **Administrador do sistema** é quem instalou. **Usu�
 
 - **Usuários:** a sessão dura o prazo definido em Administração > Sessão dos usuários (8 horas de padrão, no máximo 42 dias) e continua depois de fechar o sistema ou o app do celular. Em um computador que outras pessoas usam, clique em "Sair" no fim.
 - **Administrador do sistema:** a sessão dura 8 horas, com ou sem uso, e fechar a última aba desconecta. Com duas abas abertas, fechar uma mantém a outra. Ir para outro site na mesma aba também desconecta, depois de uns 30 segundos. No celular, trocar de aplicativo não desconecta, mas fechar o app na lista de recentes sim. O iPhone também pode encerrar sozinho um app que ficou em segundo plano.
-- Faltando 10 minutos para o fim de qualquer sessão, aparece um aviso com o botão "Renovar por 2 horas". Ele volta 10 minutos antes do fim de cada renovação, sem limite de vezes. Renovar não apaga o que você está digitando.
+- Faltando 10 minutos para o fim de qualquer sessão, aparece um aviso com o botão "Renovar por 2 horas". Ele volta 10 minutos antes do fim de cada renovação. As renovações somam no máximo 24 horas além do prazo da sessão, e depois disso é preciso entrar de novo. Renovar não apaga o que você está digitando.
 - Se alguém perder o celular, o administrador do sistema abre Administração > Usuários do sistema e clica em "Encerrar acessos".
 - Se o navegador travar ou o aparelho desligar de repente, use Segurança > "Encerrar os outros acessos".
 - O navegador precisa estar com JavaScript ligado.
@@ -322,6 +322,8 @@ Se o site passa por um proxy (Cloudflare, por exemplo), o sistema enxerga o ende
 ```php
 'proxy' => ['10.0.0.5', '173.245.48.0/20'],
 ```
+
+Com essa chave preenchida, o aviso de conexão segura (`X-Forwarded-Proto`) também só vale se vier de um desses endereços. Se faltar algum, o navegador fica em um redirecionamento sem fim: complete a lista ou retire a chave.
 
 ## 6. Atualizar
 

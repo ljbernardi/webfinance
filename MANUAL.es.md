@@ -79,7 +79,7 @@ Una cuenta, billetera, tarjeta, categoría, préstamo o inversión que ya no usa
 
 El capital no cuenta como entrada ni salida, solo los intereses. En las inversiones, informa el valor actual de vez en cuando para ver el resultado. En el resumen del IRPF, la inversión aparece por el costo: cada rescate se lleva la parte proporcional, según el último valor informado, así que informa el valor antes de rescatar.
 
-En un préstamo, haz clic en el nombre y usa "Registrar movimiento" en cada pago, indicando cuánto son intereses. Para algo antiguo, elige "No tocar el saldo de las cuentas". El importe prestado solo se puede eliminar después de los pagos que dependen de él.
+En un préstamo, haz clic en el nombre y usa "Registrar movimiento" en cada pago, indicando cuánto son intereses. Para algo antiguo, elige "No tocar el saldo de las cuentas". El importe prestado solo se puede eliminar después de los pagos que dependen de él, y un pago no puede tener una fecha anterior al dinero que paga.
 
 ### Vehículos
 
@@ -106,7 +106,7 @@ En Vehículos, registra cada auto o moto con el nombre, el fabricante, el modelo
 
 ### Informes
 
-Filtra por período, tipo, categoría, cuenta, persona o texto y descarga en CSV o PDF. El resumen para el impuesto de Brasil (IRPF) usa solo los ingresos y gastos en reales, muestra sin conversión los bienes en otra moneda y trae las criptomonedas por el costo en reales, con el código del grupo 08. Es solo una ayuda: valen los certificados de ingresos y los recibos.
+Filtra por período, tipo, categoría, cuenta, persona o texto y descarga en CSV o PDF. El resumen para el impuesto de Brasil (IRPF) usa solo los ingresos y gastos en reales, cuenta las compras de la tarjeta después de pagar por completo el estado de cuenta, muestra sin conversión los bienes en otra moneda y trae las criptomonedas por el costo en reales, con el código del grupo 08. Es solo una ayuda: valen los certificados de ingresos y los recibos.
 
 También tienen "Descargar PDF": el mes (con los filtros elegidos), la factura de la tarjeta, los préstamos y las inversiones (la lista y cada uno), el costo y las ventas de criptomonedas, los vehículos, el registro de cambios del espacio y la auditoría de la organización.
 
@@ -223,7 +223,7 @@ Hay dos tipos de sesión. El **administrador del sistema** es quien lo instaló.
 
 - **Usuarios:** la sesión dura el plazo definido en Administración > Sesión de los usuarios (8 horas por defecto, 42 días como máximo) y continúa después de cerrar el sistema o la app del celular. En una computadora que usan otras personas, pulsa "Cerrar sesión" al terminar.
 - **Administrador del sistema:** la sesión dura 8 horas, con o sin uso, y termina al cerrar la última pestaña. Con dos pestañas abiertas, cerrar una mantiene la otra. Ir a otro sitio en la misma pestaña también la termina, después de unos 30 segundos. En el celular, cambiar de aplicación no la cierra, pero cerrar la app en la lista de recientes sí. El iPhone también puede cerrar por su cuenta una app que quedó en segundo plano.
-- Cuando faltan 10 minutos para el final de cualquier sesión, aparece un aviso con el botón "Renovar por 2 horas". Vuelve 10 minutos antes del final de cada renovación, sin límite de veces. Renovar no borra lo que estás escribiendo.
+- Cuando faltan 10 minutos para el final de cualquier sesión, aparece un aviso con el botón "Renovar por 2 horas". Vuelve 10 minutos antes del final de cada renovación. Las renovaciones suman como máximo 24 horas más allá del plazo de la sesión, y después hay que volver a entrar. Renovar no borra lo que estás escribiendo.
 - Si alguien pierde el celular, el administrador del sistema abre Administración > Usuarios del sistema y pulsa "Cerrar sesiones".
 - Si el navegador falla o el dispositivo se apaga de repente, usa Seguridad > "Cerrar las otras sesiones".
 - El navegador necesita JavaScript activo.
@@ -322,6 +322,8 @@ Si el sitio pasa por un proxy (Cloudflare, por ejemplo), el sistema ve la direcc
 ```php
 'proxy' => ['10.0.0.5', '173.245.48.0/20'],
 ```
+
+Con esta clave definida, el aviso de conexión segura (`X-Forwarded-Proto`) también vale solo si viene de una de estas direcciones. Si falta alguna, el navegador queda en una redirección sin fin: completa la lista o quita la clave.
 
 ## 6. Actualizar
 

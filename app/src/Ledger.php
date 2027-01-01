@@ -423,15 +423,18 @@ final class Ledger
     {
         self::notFromVehicle($e);
         Db::tx(static function () use ($ws, $e, $version): void {
+            $low = 0;
             if ($e['loan_id'] !== null) {
                 self::item('emprestimo', $ws, $e['loan_id'], true);
+                $low = min(0, Assets::lowest($ws, $e['loan_id'], '2000-01-01'));
             }
             if (Db::run('UPDATE gf_entries SET deleted_at = UTC_TIMESTAMP(), updated_by = ?, updated_at = UTC_TIMESTAMP(), version = version + 1 WHERE id = ? AND workspace_id = ? AND version = ? AND deleted_at IS NULL',
                 [Session::userId(), $e['id'], $ws, $version])->rowCount() !== 1) {
                 throw new UserError('Outra pessoa alterou este lançamento. Confira os valores atuais antes de excluir.');
             }
             // O valor emprestado não pode sair antes dos pagamentos dele, senão a dívida fica negativa.
-            if ($e['loan_id'] !== null && ($e['loan_direction'] === 'fornecido') === ($e['type'] === 'emp_sai') && (Assets::loans($ws, $e['loan_id'])[0]['open'] ?? 0) < 0) {
+            if ($e['loan_id'] !== null && ($e['loan_direction'] === 'fornecido') === ($e['type'] === 'emp_sai') 
+                && ((Assets::loans($ws, $e['loan_id'])[0]['open'] ?? 0) < 0 || Assets::lowest($ws, $e['loan_id'], '2000-01-01') < $low)) {
                 throw new UserError('Este empréstimo já tem pagamentos que passam do que sobraria. Exclua antes os pagamentos.');
             }
             $extra = '';
@@ -444,7 +447,7 @@ final class Ledger
         });
     }
 
-    /** A conta pode ter mudado enquanto o lançamento estava excluído. Ele só volta se ainda couber nela. @param array<string,mixed> $e */
+    /** A conta ou o cartão pode ter mudado enquanto o lançamento estava excluído. Ele só volta se ainda couber nela. @param array<string,mixed> $e */
     public static function ready(int $ws, array $e): void
     {
         foreach (array_filter([$e['account_id'], $e['to_account_id']]) as $id) {
@@ -456,6 +459,9 @@ final class Ledger
                 throw new UserError('O lançamento é de {data}, e a conta {conta} agora começa em {inicio}. Mude a data de início da conta antes de restaurar.',
                     ['data' => Lang::date($e['date']), 'conta' => $a['name'], 'inicio' => Lang::date($a['opening_date'])]);
             }
+        }
+        if ($e['card_id'] !== null && ($k = self::item('cartao', $ws, $e['card_id'], true))['archived']) {
+            throw new UserError('Reative antes {nome}, que está arquivado.', ['nome' => $k['name']]);
         }
     }
 
@@ -478,6 +484,12 @@ final class Ledger
     public static function settle(int $ws, array $e, int $version): void
     {
         Db::tx(static function () use ($ws, $e, $version): void {
+            foreach (array_filter([$e['account_id'], $e['to_account_id']]) as $id) {
+                $a = self::item('conta', $ws, $id, true);
+                if (min($e['date'], Month::today()) < $a['opening_date']) {
+                    throw new UserError('A conta {conta} só começa em {data}. Para marcar antes disso, mude a data de início dela.', ['conta' => $a['name'], 'data' => Lang::date($a['opening_date'])]);
+                }
+            }
             if (Db::run('UPDATE gf_entries SET paid = 1, date = LEAST(date, ?), updated_by = ?, updated_at = UTC_TIMESTAMP(), version = version + 1 WHERE id = ? AND workspace_id = ? AND version = ? AND paid = 0 AND deleted_at IS NULL',
                 [Month::today(), Session::userId(), $e['id'], $ws, $version])->rowCount() !== 1) {
                 throw new UserError('Outra pessoa já alterou este lançamento. Confira a situação atual.');

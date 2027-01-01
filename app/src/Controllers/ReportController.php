@@ -174,6 +174,9 @@ final class ReportController
         $m = static fn (int $c, string $cur = 'BRL'): string => Money::format($c, $cur);
         $pdf = new Pdf(t('Resumo de {ano} para o IRPF', ['ano' => $y]), $w['name']);
         $pdf->paragraph(t('Apoio para preencher a declaração. Valem os informes de rendimentos e os recibos: o salário lançado aqui costuma ser o líquido, e só entra o que foi marcado como pago ou recebido.'));
+        if ($t['waiting']) {
+            $pdf->paragraph(t('Gastos com saúde e educação em faturas do cartão com valor em aberto: {valor}. Eles ficam fora até a fatura ser paga por inteiro.', ['valor' => $m($t['waiting'])]));
+        }
         if ($t['foreign']) {
             $pdf->paragraph(t('Receitas e gastos em outras moedas não entram aqui, e os bens e as dívidas nelas aparecem sem conversão. Converta para reais pela regra da Receita Federal. As criptomoedas têm uma tabela própria, com o custo em reais.'));
         }

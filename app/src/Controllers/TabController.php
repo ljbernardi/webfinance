@@ -23,7 +23,7 @@ final class TabController
     public function time(): void
     {
         header('Content-Type: application/json');
-        echo json_encode(['resta' => Session::secondsLeft()], JSON_THROW_ON_ERROR);
+        echo json_encode(['resta' => Session::secondsLeft(), 'renova' => Session::renewable()], JSON_THROW_ON_ERROR);
     }
 
     public function extend(): void

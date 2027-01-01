@@ -43,11 +43,12 @@ const TEXTS = JSON.parse(document.body.dataset.textos);
   const title = document.title;
   const warnAt = Number(document.body.dataset.aviso) * 1000;
   let deadline = Date.now() + Number(document.body.dataset.resta) * 1000;
+  let renews = !('ultima' in document.body.dataset);
   let checked = 0;
   let timer = null;
   const show = (message, ended) => {
     if (text.textContent !== message) text.textContent = message;
-    renew.hidden = ended;
+    renew.hidden = ended || !renews;
     login.hidden = !ended;
     box.hidden = false;
     document.title = (ended ? TEXTS.ended : TEXTS.ending) + ' · ' + title;
@@ -64,7 +65,7 @@ const TEXTS = JSON.parse(document.body.dataset.textos);
       return;
     }
     const at = new Date(deadline).toLocaleTimeString(document.documentElement.lang, { hour: '2-digit', minute: '2-digit' });
-    show(TEXTS.endsAt.replace('{hora}', at), false);
+    show((renews ? TEXTS.endsAt : TEXTS.endsLast).replace('{hora}', at), false);
   };
   // Devolve falso se o servidor não respondeu.
   const ask = async (route, options) => {
@@ -75,7 +76,9 @@ const TEXTS = JSON.parse(document.body.dataset.textos);
       return true;
     }
     if (!r || !r.ok) return false;
-    deadline = Date.now() + (await r.json()).resta * 1000;
+    const { resta, renova } = await r.json();
+    deadline = Date.now() + resta * 1000;
+    renews = renova;
     paint();
     return true;
   };
@@ -99,7 +102,7 @@ const TEXTS = JSON.parse(document.body.dataset.textos);
     if (!await ask('sessao.renovar', { method: 'POST', body: body('') })) {
       show(TEXTS.failed, false);
     } else if (timer !== null) {
-      channel.postMessage({ fim: deadline });
+      channel.postMessage({ fim: deadline, renova: renews });
     }
     renew.disabled = false;
   });
@@ -132,6 +135,7 @@ const TEXTS = JSON.parse(document.body.dataset.textos);
     if (ev.data === 'sim' && answered) answered();
     if (ev.data.fim && timer !== null) {
       deadline = ev.data.fim;
+      renews = ev.data.renova ?? renews;
       paint();
     }
   });

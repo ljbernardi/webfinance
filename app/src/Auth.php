@@ -29,7 +29,9 @@ final class Auth
     /** @return array<string,mixed>|null */
     public static function byEmail(string $email): ?array
     {
-        return Db::one('SELECT * FROM gf_users WHERE email = ?', [$email]);
+        $u = Db::one('SELECT * FROM gf_users WHERE email = ?', [$email]);
+        // O banco pode tratar "é" e "e" como iguais. Aqui só vale o endereço idêntico, que é o que a pessoa provou ser dela.
+        return $u && $u['email'] === $email ? $u : null;
     }
 
     public static function checkNewPassword(#[\SensitiveParameter] string $pw, string $email, string $name): void
