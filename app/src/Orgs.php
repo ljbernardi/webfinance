@@ -82,6 +82,27 @@ final class Orgs
         Db::run('INSERT INTO gf_org_members (org_id, user_id, admin, created_at) VALUES (?, ?, ?, UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE admin = GREATEST(admin, VALUES(admin))', [$id, $userId, (int) $admin]);
     }
 
+    /** Os convites que a pessoa deixou de poder fazer perdem o valor. */
+    public static function dropInvites(int $org, int $user): void
+    {
+        foreach (Db::all("SELECT i.id, i.email, i.workspace_id FROM gf_invites i LEFT JOIN gf_members m ON m.workspace_id = i.workspace_id AND m.user_id = i.invited_by AND m.role = 'admin'
+            WHERE i.org_id = ? AND i.invited_by = ? AND m.user_id IS NULL", [$org, $user]) as $i) {
+            Db::run('DELETE FROM gf_invites WHERE id = ?', [$i['id']]);
+            Audit::log('convite.cancelado', Auth::user(), $i['workspace_id'], $i['email'], $org);
+        }
+    }
+
+    /** Tira a pessoa da organização e de todos os espaços dela. Chame dentro de Db::tx, com a organização travada. @param array<string,mixed> $p */
+    public static function dismiss(int $id, array $p, string $action): void
+    {
+        Db::run('DELETE m FROM gf_members m JOIN gf_workspaces w ON w.id = m.workspace_id WHERE w.org_id = ? AND m.user_id = ?', [$id, $p['id']]);
+        Db::run('DELETE FROM gf_org_members WHERE org_id = ? AND user_id = ?', [$id, $p['id']]);
+        self::dropInvites($id, $p['id']);
+        // Um convite antigo não pode trazer a pessoa de volta.
+        Db::run('DELETE FROM gf_invites WHERE org_id = ? AND email = ?', [$id, $p['email']]);
+        Audit::log($action, Auth::user(), null, $p['name'], $id);
+    }
+
     public static function ensureOtherAdmin(int $id, int $userId): void
     {
         if (!Db::value('SELECT 1 FROM gf_org_members WHERE org_id = ? AND admin = 1 AND user_id <> ? LIMIT 1', [$id, $userId])) {

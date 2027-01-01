@@ -63,6 +63,7 @@ final class Session
             Db::run('DELETE FROM gf_sessions WHERE NOT (' . self::LIVE . ')');
             Db::run('DELETE FROM gf_rate_limits WHERE reset_at < UTC_TIMESTAMP()');
             Db::run('DELETE FROM gf_password_resets WHERE expires_at < UTC_TIMESTAMP()');
+            Db::run('DELETE FROM gf_email_changes WHERE expires_at < UTC_TIMESTAMP()');
         }
     }
 

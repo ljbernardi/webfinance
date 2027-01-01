@@ -1,5 +1,6 @@
 <?php $old = static fn (string $k, string $d = ''): string => Gf\Request::text($k) ?: $d; ?>
 <h1><?= h('Instalação') ?></h1>
+<?= exposedNote() ?>
 <?php if ($error): ?><p class="note bad" role="alert"><?= e($error) ?></p><?php endif ?>
 <?php if (!$ready): ?>
 <p><?= h('Corrija os itens marcados e atualize a página.') ?></p>

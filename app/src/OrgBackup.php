@@ -39,7 +39,7 @@ final class OrgBackup
                 $old = [];
                 $parts = static function () use ($id, $o, &$old): \Generator {
                     yield ['type' => 'org', 'id' => $id, 'name' => $o['name'], 'app' => App::VERSION, 'date' => gmdate('c'),
-                        'people' => Db::all('SELECT g.user_id AS id, u.email, g.admin FROM gf_org_members g JOIN gf_users u ON u.id = g.user_id WHERE g.org_id = ?', [$id])] => '';
+                        'people' => Db::all('SELECT g.user_id AS id, u.email, u.created_at AS since, g.admin FROM gf_org_members g JOIN gf_users u ON u.id = g.user_id WHERE g.org_id = ?', [$id])] => '';
                     foreach (Db::all('SELECT * FROM gf_workspaces WHERE org_id = ? ORDER BY id FOR UPDATE', [$id]) as $w) {
                         array_push($old, ...array_column(Db::all('SELECT file FROM gf_backups WHERE workspace_id = ? FOR UPDATE', [$w['id']]), 'file'));
                         $head = ['type' => 'space', 'id' => $w['id'], 'name' => $w['name'], 'locked' => (int) ($w['backup_public'] !== null), 'every' => $w['backup_every'],
@@ -107,7 +107,8 @@ final class OrgBackup
                 foreach (self::read($path) as $h => $body) {
                     if ($h['type'] === 'org') {
                         foreach ($h['people'] as $p) {
-                            if (Db::value('SELECT 1 FROM gf_users WHERE id = ? AND email = ?', [$p['id'], $p['email']])) {
+                            // O e-mail pode ter mudado. A data de criação da conta mostra que o número ainda é da mesma pessoa.
+                            if (Db::value('SELECT 1 FROM gf_users WHERE id = ? AND (email = ? OR created_at = ?)', [$p['id'], $p['email'], $p['since'] ?? null])) {
                                 Orgs::join($id, $p['id'], (bool) $p['admin']);
                                 $people[$p['id']] = true;
                             }

@@ -1,5 +1,6 @@
 <?php use Gf\Settings; $days = $hours >= 24 && $hours % 24 === 0; ?>
 <h1><?= h('Administração') ?></h1>
+<?= exposedNote() ?>
 <p><?= h('Estes ajustes valem para o sistema inteiro. Só quem instalou o sistema vê esta página.') ?></p>
 
 <h2 id="organizacoes"><?= h('Organizações') ?></h2>
@@ -69,6 +70,6 @@
 <div class="scroll"><table class="stack"><thead><tr><th><?= h('Nome') ?></th><th><?= h('E-mail') ?></th><th class="num"><?= h('Acessos abertos') ?></th><th><span class="sr"><?= h('Ações') ?></span></th></tr></thead><tbody>
 <?php foreach ($users as $p): ?>
 <tr><td><?= e($p['name']) ?><?= $p['admin'] ? ' <span class="tag">' . h('administra o sistema') . '</span>' : '' ?></td><td><?= e($p['email']) ?></td><td class="num"><?= e($p['sessions']) ?></td>
-<td class="acts"><?php if ($p['sessions'] && !$p['admin']): ?><form method="post" action="<?= u('administracao.encerrar') ?>" data-confirm="<?= h('Encerrar os acessos de {pessoa} em todos os aparelhos?', ['pessoa' => e($p['name'])]) ?>"><?= csrf() ?><?= hidden('user', $p['id']) ?><button class="link danger"><?= h('Encerrar acessos') ?></button></form><?php endif ?></td></tr>
+<td class="acts"><?php if ($p['sessions'] && !$p['admin']): ?><form method="post" action="<?= u('administracao.encerrar') ?>" data-confirm="<?= h('Encerrar os acessos de {pessoa} em todos os aparelhos?', ['pessoa' => e($p['name'])]) ?>"><?= csrf() ?><?= hidden('user', $p['id']) ?><button class="link danger"><?= h('Encerrar acessos') ?></button></form><?php endif ?><?php if (!$p['admin']): ?> <a class="danger" href="<?= u('administracao.usuario', ['o' => $p['id']]) ?>" aria-label="<?= h('Excluir {nome}', ['nome' => e($p['name'])]) ?>"><?= h('Excluir') ?></a><?php endif ?></td></tr>
 <?php endforeach ?></tbody></table></div>
 <p class="hint"><?= h('Se alguém perder o celular, encerre os acessos dessa pessoa. Ela entra de novo com a senha e o código.') ?></p>

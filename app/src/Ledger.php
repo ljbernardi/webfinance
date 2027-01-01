@@ -423,9 +423,16 @@ final class Ledger
     {
         self::notFromVehicle($e);
         Db::tx(static function () use ($ws, $e, $version): void {
+            if ($e['loan_id'] !== null) {
+                self::item('emprestimo', $ws, $e['loan_id'], true);
+            }
             if (Db::run('UPDATE gf_entries SET deleted_at = UTC_TIMESTAMP(), updated_by = ?, updated_at = UTC_TIMESTAMP(), version = version + 1 WHERE id = ? AND workspace_id = ? AND version = ? AND deleted_at IS NULL',
                 [Session::userId(), $e['id'], $ws, $version])->rowCount() !== 1) {
                 throw new UserError('Outra pessoa alterou este lançamento. Confira os valores atuais antes de excluir.');
+            }
+            // O valor emprestado não pode sair antes dos pagamentos dele, senão a dívida fica negativa.
+            if ($e['loan_id'] !== null && ($e['loan_direction'] === 'fornecido') === ($e['type'] === 'emp_sai') && (Assets::loans($ws, $e['loan_id'])[0]['open'] ?? 0) < 0) {
+                throw new UserError('Este empréstimo já tem pagamentos que passam do que sobraria. Exclua antes os pagamentos.');
             }
             $extra = '';
             if ($e['group_key'] !== null && Request::text('scope') === 'proximas') {
@@ -437,6 +444,21 @@ final class Ledger
         });
     }
 
+    /** A conta pode ter mudado enquanto o lançamento estava excluído. Ele só volta se ainda couber nela. @param array<string,mixed> $e */
+    public static function ready(int $ws, array $e): void
+    {
+        foreach (array_filter([$e['account_id'], $e['to_account_id']]) as $id) {
+            $a = self::item('conta', $ws, $id, true);
+            if ($a['archived']) {
+                throw new UserError('Reative antes {nome}, que está arquivado.', ['nome' => $a['name']]);
+            }
+            if ($e['date'] < $a['opening_date']) {
+                throw new UserError('O lançamento é de {data}, e a conta {conta} agora começa em {inicio}. Mude a data de início da conta antes de restaurar.',
+                    ['data' => Lang::date($e['date']), 'conta' => $a['name'], 'inicio' => Lang::date($a['opening_date'])]);
+            }
+        }
+    }
+
     public static function restore(int $ws, int $id): void
     {
         Db::tx(static function () use ($ws, $id): void {
@@ -445,6 +467,7 @@ final class Ledger
             if (!in_array($e['type'], ['receita', 'despesa', 'transferencia'], true)) {
                 throw new UserError('Registre este movimento de novo.');
             }
+            self::ready($ws, $e);
             if (Db::run('UPDATE gf_entries SET deleted_at = NULL, updated_by = ?, updated_at = UTC_TIMESTAMP(), version = version + 1 WHERE id = ? AND deleted_at IS NOT NULL', [Session::userId(), $id])->rowCount() === 1) {
                 Audit::log('lancamento.restaurado', Auth::user(), $ws, self::describe($e));
             }
@@ -454,15 +477,17 @@ final class Ledger
     /** Marca como pago ou recebido. Se a data prevista ainda não chegou, passa a valer a de hoje. */
     public static function settle(int $ws, array $e, int $version): void
     {
-        if (Db::run('UPDATE gf_entries SET paid = 1, date = LEAST(date, ?), updated_by = ?, updated_at = UTC_TIMESTAMP(), version = version + 1 WHERE id = ? AND workspace_id = ? AND version = ? AND paid = 0 AND deleted_at IS NULL',
-            [Month::today(), Session::userId(), $e['id'], $ws, $version])->rowCount() !== 1) {
-            throw new UserError('Outra pessoa já alterou este lançamento. Confira a situação atual.');
-        }
-        if ($e['vehicle_log_id'] !== null) {
-            // Quem estiver com o registro do veículo aberto não desfaz o pagamento sem perceber.
-            Db::run('UPDATE gf_vehicle_logs SET version = version + 1 WHERE id = ?', [$e['vehicle_log_id']]);
-        }
-        Audit::log('lancamento.pago', Auth::user(), $ws, self::describe($e));
+        Db::tx(static function () use ($ws, $e, $version): void {
+            if (Db::run('UPDATE gf_entries SET paid = 1, date = LEAST(date, ?), updated_by = ?, updated_at = UTC_TIMESTAMP(), version = version + 1 WHERE id = ? AND workspace_id = ? AND version = ? AND paid = 0 AND deleted_at IS NULL',
+                [Month::today(), Session::userId(), $e['id'], $ws, $version])->rowCount() !== 1) {
+                throw new UserError('Outra pessoa já alterou este lançamento. Confira a situação atual.');
+            }
+            if ($e['vehicle_log_id'] !== null) {
+                // Quem estiver com o registro do veículo aberto não desfaz o pagamento sem perceber.
+                Db::run('UPDATE gf_vehicle_logs SET version = version + 1 WHERE id = ?', [$e['vehicle_log_id']]);
+            }
+            Audit::log('lancamento.pago', Auth::user(), $ws, self::describe($e));
+        });
     }
 
     public static function payInvoice(int $ws, int $cardId, string $month): void

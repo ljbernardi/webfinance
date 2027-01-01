@@ -47,7 +47,7 @@ Choose expense, income or transfer. The amount accepts sums, like `70+138.50`. C
 
 Click the entry, on the month page or in the statement, change what you need and save. For a purchase in installments, choose whether the change applies only to that installment or also to the next ones. Date, card and statement month change only in the open installment.
 
-To remove it, use "Delete entry". If that was a mistake, click "Undo", which appears right after. It doesn't appear when you also delete the next installments.
+To remove it, use "Delete entry". If that was a mistake, click "Undo", which appears right after. It doesn't appear when you also delete the next installments. If the account was archived or now starts after the entry, the system asks you to fix the account before undoing.
 
 If someone else saves the same entry while you are editing, the system warns you, shows what is saved and only replaces it with your values if you save again.
 
@@ -77,9 +77,9 @@ An account, wallet, card, category, loan or investment you no longer use can be 
 
 ### Loans and investments
 
-The principal doesn't count as money in or out, only interest does. For investments, enter the current value from time to time to see the result.
+The principal doesn't count as money in or out, only interest does. For investments, enter the current value from time to time to see the result. In the IRPF summary, an investment is shown at cost: each withdrawal takes its proportional share of it, based on the last value entered, so enter the value before withdrawing.
 
-For a loan, click its name and use "Record transaction" at each payment, entering how much of it is interest. For something old, choose "Don't change account balances".
+For a loan, click its name and use "Record transaction" at each payment, entering how much of it is interest. For something old, choose "Don't change account balances". The amount lent can only be deleted after the payments that depend on it.
 
 ### Vehicles
 
@@ -215,6 +215,8 @@ If you forget your password, click "I forgot my password" on the sign-in screen.
 
 Under Security you change your password (at least 12 characters) and generate new recovery codes. Both ask for your current password and a code from the app. Changing the password ends your other sessions, and generating new codes cancels the previous ones. The same screen shows your open sessions and your account's recent activity.
 
+On the same screen you change your account email, with your current password and a code from the app. The system sends a link to the new address, which is valid for 1 hour and must be opened while you are signed in. The change only happens after that confirmation, ends your other sessions and notifies the old address. It needs [email](#email-optional) to be set up.
+
 ### Sessions
 
 There are two kinds of session. The **system administrator** is whoever installed it. **Users** are everyone else, including people who administer an organization or a space.
@@ -233,11 +235,13 @@ The Administration screen only appears for whoever installed the system. It has 
 
 Administering the system doesn't give access to financial data. To enter an organization, the system administrator must be added to it. They can add themselves, with their password, and that stays in the organization's audit log, visible to its administrators.
 
+Under "System users", the system administrator deletes a person's account, with their password and a phrase. The person leaves all organizations and spaces right away, and this cannot be undone. Entries stay, with no one assigned. The name in the audit log and the email in existing backups also stay: the audit log is chained and cannot be changed, and backups go away as they are replaced or deleted. The only administrator of an organization can only be deleted after someone else takes over.
+
 ## 4. Backup
 
 ### Automatic
 
-The organization's administrators choose the frequency for each space on its page: off, every day, every week (default) or every month. The system keeps the 10 most recent ones for each space, and the system administrator can change that number (1 to 60) in Administration > Automatic backup.
+The organization's administrators choose the frequency for each space on its page: off, every day, every week (default) or every month. The system keeps the 10 most recent ones for each space, and the system administrator can change that number (1 to 60) in Administration > Automatic backup. Lowering the number immediately deletes the backups above it, in all organizations. That is why it asks for the password and is recorded in the system audit log.
 
 The backup is made on the first visit after it is due. If no one signs in, nothing happens. To make it even without visits, schedule it in cPanel:
 
@@ -257,7 +261,7 @@ In the space, open People > Back up (administrators only), enter your login pass
 
 ### Restore
 
-Open Spaces > "Restore a backup" (the organization's administrators only). The screen lists the backups stored on the server for the organization's spaces, and also accepts a file from your computer. Pick one, enter your login password and type "restore backup" to confirm. If the backup has a password, the screen asks for it too. The backup becomes a new space, with "_restored" at the end of its name, and nothing that exists changes. Give the other people access again. The file also works on another installation.
+Open Spaces > "Restore a backup" (the organization's administrators only). The screen lists the backups stored on the server for the organization's spaces, and also accepts a file from your computer. Pick one, enter your login password and type "restore backup" to confirm. If the backup has a password, the screen asks for it too. The backup becomes a new space, with "_restored" at the end of its name, and nothing that exists changes. Give the other people access again. The file also works on another installation. A backup with a password gives the new space the same password for its automatic backups. An open backup stored on the server follows the current password of the space it came from. The automatic backup frequency is also kept.
 
 ### Copy the whole system
 
@@ -298,6 +302,25 @@ Without it, password reset is off and the system doesn't deliver invitations: th
 ```php
 'smtp' => ['host' => 'mail.yourdomain.com', 'port' => 465, 'security' => 'ssl',
            'user' => 'account@yourdomain.com', 'pass' => 'password', 'from' => 'account@yourdomain.com'],
+```
+
+### Nginx and other servers
+
+On Apache and LiteSpeed, the ones used by cPanel, the `.htaccess` file closes the internal folders to the web. Nginx ignores that file. There, add these lines before the block that passes `.php` files to PHP, with the path of your installation, and reload the server:
+
+```nginx
+location ~ ^/financeiro/(app|tests|tools)(/|$) { deny all; }
+location ~ ^/financeiro/(.*/)?(\.|error_log$|[^/]*\.(md|json|lock|sql|log|txt|dist)$) { deny all; }
+```
+
+The installer and the Administration screen show a warning if the `app` folder is open.
+
+### Behind a proxy or CDN (optional)
+
+If the site goes through a proxy (Cloudflare, for example), the system sees the proxy's address instead of each person's, and the sign-in attempt limits apply to everyone together. In `app/config/config.php`, enter the proxy's addresses or ranges, and only those:
+
+```php
+'proxy' => ['10.0.0.5', '173.245.48.0/20'],
 ```
 
 ## 6. Update

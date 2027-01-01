@@ -202,11 +202,13 @@ final class CoinCost
     {
         $column = self::column($e) ?? throw HttpError::notFound();
         $cost = self::read('cost');
-        if (Db::run("UPDATE gf_entries SET $column = ?, updated_by = ?, updated_at = UTC_TIMESTAMP(), version = version + 1 WHERE id = ? AND workspace_id = ? AND version = ? AND deleted_at IS NULL",
-            [$cost, Session::userId(), $e['id'], $ws, $version])->rowCount() !== 1) {
-            throw new UserError('Outra pessoa já alterou este lançamento. Confira a situação atual.');
-        }
-        Audit::log($column === 'cost_cents' ? 'custo.informado' : 'venda.informada', Auth::user(), $ws, Ledger::describe([$column => $cost] + $e));
+        Db::tx(static function () use ($ws, $e, $version, $column, $cost): void {
+            if (Db::run("UPDATE gf_entries SET $column = ?, updated_by = ?, updated_at = UTC_TIMESTAMP(), version = version + 1 WHERE id = ? AND workspace_id = ? AND version = ? AND deleted_at IS NULL",
+                [$cost, Session::userId(), $e['id'], $ws, $version])->rowCount() !== 1) {
+                throw new UserError('Outra pessoa já alterou este lançamento. Confira a situação atual.');
+            }
+            Audit::log($column === 'cost_cents' ? 'custo.informado' : 'venda.informada', Auth::user(), $ws, Ledger::describe([$column => $cost] + $e));
+        });
     }
 
     /** Lê um campo de custo. Vazio é diferente de zero: quer dizer que não foi informado. */

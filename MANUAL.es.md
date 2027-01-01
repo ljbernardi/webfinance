@@ -47,7 +47,7 @@ Elige gasto, ingreso o transferencia. El importe acepta sumas, como `70+138,50`.
 
 Haz clic en el movimiento, en la pantalla del mes o en el estado de cuenta, cambia lo que necesites y guarda. En una compra en cuotas, elige si el cambio vale solo para esa cuota o también para las siguientes. La fecha, la tarjeta y el mes del estado de cuenta cambian solo en la cuota abierta.
 
-Para borrarlo, usa "Eliminar movimiento". Si fue sin querer, pulsa "Deshacer", que aparece enseguida. No aparece cuando eliminas también las cuotas siguientes.
+Para borrarlo, usa "Eliminar movimiento". Si fue sin querer, pulsa "Deshacer", que aparece enseguida. No aparece cuando eliminas también las cuotas siguientes. Si la cuenta se archivó o ahora empieza después del movimiento, el sistema pide corregir la cuenta antes de deshacer.
 
 Si otra persona guarda el mismo movimiento mientras lo editas, el sistema avisa, muestra lo que está guardado y solo lo cambia por tus valores si guardas de nuevo.
 
@@ -77,9 +77,9 @@ Una cuenta, billetera, tarjeta, categoría, préstamo o inversión que ya no usa
 
 ### Préstamos e inversiones
 
-El capital no cuenta como entrada ni salida, solo los intereses. En las inversiones, informa el valor actual de vez en cuando para ver el resultado.
+El capital no cuenta como entrada ni salida, solo los intereses. En las inversiones, informa el valor actual de vez en cuando para ver el resultado. En el resumen del IRPF, la inversión aparece por el costo: cada rescate se lleva la parte proporcional, según el último valor informado, así que informa el valor antes de rescatar.
 
-En un préstamo, haz clic en el nombre y usa "Registrar movimiento" en cada pago, indicando cuánto son intereses. Para algo antiguo, elige "No tocar el saldo de las cuentas".
+En un préstamo, haz clic en el nombre y usa "Registrar movimiento" en cada pago, indicando cuánto son intereses. Para algo antiguo, elige "No tocar el saldo de las cuentas". El importe prestado solo se puede eliminar después de los pagos que dependen de él.
 
 ### Vehículos
 
@@ -215,6 +215,8 @@ Si olvidas la contraseña, pulsa "Olvidé mi contraseña" en la pantalla de entr
 
 En Seguridad cambias la contraseña (al menos 12 caracteres) y generas nuevos códigos de recuperación. Las dos acciones piden la contraseña actual y un código de la aplicación. Cambiar la contraseña cierra las otras sesiones, y generar códigos nuevos cancela los anteriores. La misma pantalla muestra las sesiones abiertas y la actividad reciente de tu cuenta.
 
+En la misma pantalla cambias el correo de la cuenta, con la contraseña actual y un código de la aplicación. El sistema envía un enlace a la dirección nueva, que vale 1 hora y hay que abrir con tu cuenta conectada. El cambio solo ocurre después de esa confirmación, cierra las otras sesiones y avisa a la dirección antigua. Depende de que el [correo](#correo-opcional) esté configurado.
+
 ### Sesiones
 
 Hay dos tipos de sesión. El **administrador del sistema** es quien lo instaló. Los **usuarios** son todas las demás personas, incluso quien administra una organización o un espacio.
@@ -233,11 +235,13 @@ La pantalla Administración solo aparece para quien instaló el sistema. Allí e
 
 Administrar el sistema no da acceso a los datos financieros. Para entrar en una organización, el administrador del sistema tiene que ser agregado a ella. Puede agregarse él mismo, con su contraseña, y eso queda en la auditoría de la organización, a la vista de quien la administra.
 
+En "Usuarios del sistema", el administrador del sistema elimina la cuenta de una persona, con su contraseña y una frase. La persona sale de todas las organizaciones y espacios al instante, y esto no tiene vuelta atrás. Los movimientos quedan, sin responsable. El nombre en la auditoría y el correo en las copias ya hechas también quedan: la auditoría está encadenada y no se puede modificar, y las copias desaparecen a medida que se reemplazan o eliminan. Quien es el único administrador de una organización solo se puede eliminar después de que otra persona asuma.
+
 ## 4. Copia de seguridad
 
 ### Automática
 
-Quien administra la organización elige la frecuencia de cada espacio en su página: desactivada, todos los días, todas las semanas (por defecto) o todos los meses. El sistema guarda las 10 más recientes de cada espacio, y el administrador del sistema puede cambiar ese número (de 1 a 60) en Administración > Copia automática.
+Quien administra la organización elige la frecuencia de cada espacio en su página: desactivada, todos los días, todas las semanas (por defecto) o todos los meses. El sistema guarda las 10 más recientes de cada espacio, y el administrador del sistema puede cambiar ese número (de 1 a 60) en Administración > Copia automática. Bajar el número elimina al instante las copias que lo superan, en todas las organizaciones. Por eso pide la contraseña y queda en la auditoría del sistema.
 
 La copia se hace en el primer acceso después del plazo. Si nadie entra, no pasa nada. Para hacerla aunque no haya accesos, prográmala en cPanel:
 
@@ -257,7 +261,7 @@ En el espacio, abre Personas > Hacer copia de seguridad (solo administradores), 
 
 ### Restaurar
 
-Abre Espacios > "Restaurar una copia de seguridad" (solo quien administra la organización). La pantalla muestra las copias guardadas en el servidor de los espacios de la organización y también acepta un archivo del ordenador. Elige una, escribe tu contraseña de acceso y escribe "restaurar copia" para confirmar. Si la copia tiene contraseña, la pantalla también la pide. La copia se convierte en un espacio nuevo, con "_restaurado" al final del nombre, y nada de lo que existe cambia. Vuelve a dar acceso a las otras personas. El archivo también funciona en otra instalación.
+Abre Espacios > "Restaurar una copia de seguridad" (solo quien administra la organización). La pantalla muestra las copias guardadas en el servidor de los espacios de la organización y también acepta un archivo del ordenador. Elige una, escribe tu contraseña de acceso y escribe "restaurar copia" para confirmar. Si la copia tiene contraseña, la pantalla también la pide. La copia se convierte en un espacio nuevo, con "_restaurado" al final del nombre, y nada de lo que existe cambia. Vuelve a dar acceso a las otras personas. El archivo también funciona en otra instalación. Una copia con contraseña deja el espacio nuevo con la misma contraseña en las copias automáticas. Una copia abierta, guardada en el servidor, sigue la contraseña actual del espacio de donde salió. La frecuencia de las automáticas también se mantiene.
 
 ### Copiar el sistema entero
 
@@ -298,6 +302,25 @@ Sin él, la recuperación de contraseña queda desactivada y el sistema no entre
 ```php
 'smtp' => ['host' => 'mail.tudominio.com', 'port' => 465, 'security' => 'ssl',
            'user' => 'cuenta@tudominio.com', 'pass' => 'contraseña', 'from' => 'cuenta@tudominio.com'],
+```
+
+### Nginx y otros servidores
+
+En Apache y LiteSpeed, que son los de cPanel, el archivo `.htaccess` cierra las carpetas internas para la web. Nginx ignora ese archivo. En él, agrega estas líneas antes del bloque que pasa los archivos `.php` a PHP, con la ruta de tu instalación, y recarga el servidor:
+
+```nginx
+location ~ ^/financeiro/(app|tests|tools)(/|$) { deny all; }
+location ~ ^/financeiro/(.*/)?(\.|error_log$|[^/]*\.(md|json|lock|sql|log|txt|dist)$) { deny all; }
+```
+
+El instalador y la pantalla Administración muestran un aviso si la carpeta `app` está abierta.
+
+### Detrás de un proxy o CDN (opcional)
+
+Si el sitio pasa por un proxy (Cloudflare, por ejemplo), el sistema ve la dirección del proxy en lugar de la de cada persona, y los límites de intentos de acceso valen para todos juntos. Indica en `app/config/config.php` las direcciones o los rangos del proxy, y solo los suyos:
+
+```php
+'proxy' => ['10.0.0.5', '173.245.48.0/20'],
 ```
 
 ## 6. Actualizar

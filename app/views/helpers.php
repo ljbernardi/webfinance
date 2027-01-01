@@ -229,6 +229,16 @@ function bar(int $value, int $max, string $tone): string
     return '<svg class="bar ' . $tone . '" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true"><rect width="' . $w . '" height="1"/></svg>';
 }
 
+/**
+ * Aviso de que a pasta app abre pela web. O app.js pede um certificado público que fica nela e mostra o aviso se ele
+ * vier: no Apache e no LiteSpeed quem fecha a pasta é o .htaccess, que outros servidores ignoram.
+ */
+function exposedNote(): string
+{
+    return '<p class="note bad" role="alert" data-aberta="app/certs/digicert-trusted-root-g4.pem" hidden>'
+        . h('<strong>A pasta app está aberta para a web.</strong> Este servidor ignora o arquivo .htaccess, então os backups em app/storage podem ser baixados por quem descobrir o nome. Feche a pasta na configuração do servidor. O manual mostra como, em Instalar > Nginx e outros servidores.') . '</p>';
+}
+
 /** Botão que baixa a página atual em PDF, com os filtros dela. */
 function pdfButton(): string
 {
@@ -275,7 +285,11 @@ const ACTION_NAMES = [
     'login.codigo_errado' => 'Código errado',
     'login.codigo_de_recuperacao' => 'Entrou com código de recuperação',
     'login.encerrados_por_admin' => 'Encerrou os acessos de outra pessoa',
+    'sistema.usuario_excluido' => 'Excluiu um usuário',
+    'sistema.backups_guardados' => 'Mudou quantos backups guardar',
     'sistema.sessao' => 'Mudou a duração da sessão',
+    'login.email_pedido' => 'Pediu a troca do e-mail',
+    'login.email_trocado' => 'Trocou o e-mail da conta',
     'login.outros_encerrados' => 'Encerrou os outros acessos',
     '2fa.ativada' => 'Ativou a verificação em duas etapas',
     '2fa.novos_codigos' => 'Gerou novos códigos de recuperação',

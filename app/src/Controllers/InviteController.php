@@ -83,7 +83,7 @@ final class InviteController
 
     public function register(): void
     {
-        RateLimit::hit('cadastro-ip:' . Request::ip(), 20, 3600);
+        RateLimit::hit('cadastro-ip:' . Request::network(), 20, 3600);
         $t = Request::raw('t');
         $inv = $this->find($t);
         try {

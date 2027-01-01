@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Audit, Auth, AutoBackup, Backup, Confirm, Download, HttpError, Orgs, RateLimit, Request, Session, UserError, View, Workspaces};
+use Gf\{App, Audit, Auth, AutoBackup, Backup, Confirm, Db, Download, HttpError, Orgs, RateLimit, Request, Session, UserError, View, Workspaces};
 
 final class BackupController
 {
@@ -39,8 +39,10 @@ final class BackupController
                 throw new UserError('Escolha a senha dos backups automáticos.');
             }
             Auth::password();
-            AutoBackup::setSecret($w['id'], $secret);
-            Audit::log($off ? 'backup.senha_retirada' : 'backup.senha', Auth::user(), $w['id']);
+            Db::tx(static function () use ($w, $secret, $off): void {
+                AutoBackup::setSecret($w['id'], $secret);
+                Audit::log($off ? 'backup.senha_retirada' : 'backup.senha', Auth::user(), $w['id']);
+            });
             $n = !$off && Request::raw('antigos') === '1' ? AutoBackup::lockStored($w['id']) : 0;
             Session::flash('ok', $off ? t('Os próximos backups automáticos ficam sem senha. Os que já têm continuam com ela.')
                 : t('Senha dos backups automáticos salva.') . ($n ? ' ' . t('Backups já guardados que passaram a ter senha: {n}.', ['n' => $n]) : ''));
@@ -122,8 +124,8 @@ final class BackupController
                 $b['workspace_id'] === null => AutoBackup::readDeleted($b['id']),
                 default => AutoBackup::read($b['workspace_id'], $b['id']),
             };
-            $new = Backup::restore($raw, Request::raw('secret'), $user, $org, $b && $b['workspace_id'] === null ? AutoBackup::deletedMembers($b['id']) : [], $b !== null);
-            Session::flash('ok', t('Backup restaurado e conferido em um espaço novo.'));
+            $new = Backup::restore($raw, Request::raw('secret'), $user, $org, $b && $b['workspace_id'] === null ? AutoBackup::deletedMembers($b['id']) : [], $b !== null, (int) ($b['workspace_id'] ?? 0));
+            Session::flash('ok', t('Backup restaurado e conferido em um espaço novo.') . (AutoBackup::locked($new) ? ' ' . t('Os backups automáticos dele continuam com senha.') : ''));
             if (!Workspaces::visible($new)) {
                 Session::flash('ok', t('Ele voltou para a organização {nome}. Como você não participa dele, ele não aparece nos seus espaços.', ['nome' => $b['org']]));
                 App::redirect('restaurar');

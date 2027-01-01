@@ -53,12 +53,12 @@ final class AssetsController
     public function saveLoan(): void
     {
         $w = $this->space('editor');
-        $this->act(static function () use ($w): void {
+        $this->act(static fn () => Db::tx(static function () use ($w): void {
             $id = Ledger::item('emprestimo', $w['id'], Request::int('id'))['id'];
             $name = Request::name('name', 'o nome da pessoa ou do banco', 60);
             Ledger::saveItem('emprestimo', $w['id'], $id, Request::int('version'), ['name' => $name, 'note' => mb_substr(Request::text('note'), 0, 200)]);
             Audit::log('emprestimo.alterado', Auth::user(), $w['id'], $name);
-        }, $w['id'], 'emprestimo', 'emprestimos', t('Empréstimo salvo.'));
+        }), $w['id'], 'emprestimo', 'emprestimos', t('Empréstimo salvo.'));
     }
 
     public function moveLoan(): void
@@ -84,7 +84,7 @@ final class AssetsController
     public function saveInvestment(): void
     {
         $w = $this->space('editor');
-        $this->act(static function () use ($w): int {
+        $this->act(static fn (): int => Db::tx(static function () use ($w): int {
             $id = Request::int('id');
             $d = ['name' => Request::name('name', 'o nome', 60), 'kind' => Request::text('kind'), 'owner' => mb_substr(Request::text('owner'), 0, 60)];
             if (!in_array($d['kind'], ['renda_fixa', 'acoes', 'fundo', 'previdencia', 'consorcio', 'outro'], true)) {
@@ -96,7 +96,7 @@ final class AssetsController
             $new = Ledger::saveItem('investimento', $w['id'], $id, Request::int('version'), $d);
             Audit::log($id ? 'investimento.alterado' : 'investimento.criado', Auth::user(), $w['id'], $d['name']);
             return $new;
-        }, $w['id'], 'investimento', 'investimentos', t('Investimento salvo.'));
+        }), $w['id'], 'investimento', 'investimentos', t('Investimento salvo.'));
     }
 
     public function moveInvestment(): void

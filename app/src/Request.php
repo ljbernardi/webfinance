@@ -12,8 +12,51 @@ final class Request
 
     public static function ip(): string
     {
-        $ip = $_SERVER['REMOTE_ADDR'] ?? '';
-        return filter_var($ip, FILTER_VALIDATE_IP) ? $ip : '0.0.0.0';
+        $ip = self::address((string) ($_SERVER['REMOTE_ADDR'] ?? '')) ?? '0.0.0.0';
+        // Atrás de um proxy, o endereço da pessoa vem em X-Forwarded-For. Ele só vale se o proxy está em config.php
+        // (chave "proxy"), porque qualquer um pode mandar esse cabeçalho. A leitura é do fim para o começo.
+        $trusted = (array) Config::get('proxy', []);
+        foreach ($trusted ? array_reverse(explode(',', (string) ($_SERVER['HTTP_X_FORWARDED_FOR'] ?? ''))) : [] as $x) {
+            if (!self::within($ip, $trusted) || ($x = self::address(trim($x))) === null) {
+                break;
+            }
+            $ip = $x;
+        }
+        return $ip;
+    }
+
+    /** Rede de onde vem o pedido, para os limites de tentativas. Em IPv6, uma só conexão tem milhões de endereços. */
+    public static function network(int $bits = 64): string
+    {
+        $b = (string) inet_pton(self::ip());
+        return strlen($b) === 4 ? self::ip() : inet_ntop(substr($b, 0, intdiv($bits, 8)) . str_repeat("\0", 16 - intdiv($bits, 8))) . "/$bits";
+    }
+
+    /** Endereço válido na forma curta, com o IPv4 escrito como IPv6 de volta a IPv4. */
+    private static function address(string $ip): ?string
+    {
+        $b = filter_var($ip, FILTER_VALIDATE_IP) ? (string) inet_pton($ip) : '';
+        return $b === '' ? null : (string) inet_ntop(str_starts_with($b, "\0\0\0\0\0\0\0\0\0\0\xff\xff") ? substr($b, 12) : $b);
+    }
+
+    /** @param array<mixed> $list endereços ou faixas, como 10.0.0.0/8 */
+    private static function within(string $ip, array $list): bool
+    {
+        $b = (string) inet_pton($ip);
+        foreach ($list as $range) {
+            [$net, $bits] = explode('/', (string) $range, 2) + [1 => null];
+            $n = self::address($net);
+            $n = $n === null ? '' : (string) inet_pton($n);
+            $bits = $bits === null ? strlen($n) * 8 : (ctype_digit($bits) ? (int) $bits : -1);
+            if (strlen($n) !== strlen($b) || $bits < 0 || $bits > strlen($n) * 8) {
+                continue;
+            }
+            $mask = str_pad(str_repeat("\xff", intdiv($bits, 8)) . ($bits % 8 ? chr((0xff << (8 - $bits % 8)) & 0xff) : ''), strlen($n), "\0");
+            if (($b & $mask) === ($n & $mask)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static function https(): bool

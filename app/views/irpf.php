@@ -37,4 +37,4 @@
 <p class="hint"><?= h('O custo médio junta todas as carteiras de cada criptomoeda no espaço. Quem declara em separado deve ter as suas em um espaço próprio.') ?></p>
 <p class="hint"><?= h('O sistema não apura imposto sobre ganho na venda ou na troca de criptomoedas.') ?> <a href="<?= u('vendas', ['e' => $w['id'], 'ano' => $y]) ?>"><?= h('Ver vendas por mês') ?></a></p>
 <?php endif ?>
-<?php if ($assets): ?><p class="hint"><?= h('Investimentos aparecem pelo valor aplicado menos os resgates, sem o rendimento.') ?></p><?php endif ?>
+<?php if ($assets): ?><p class="hint"><?= h('Investimentos aparecem pelo custo, sem o rendimento. O resgate leva a parte proporcional dele, pelo último valor informado. Sem valor informado, o resgate inteiro sai do custo.') ?></p><?php endif ?>

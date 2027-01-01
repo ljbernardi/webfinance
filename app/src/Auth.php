@@ -119,6 +119,34 @@ final class Auth
         return true;
     }
 
+    /**
+     * Exclui a conta de uma pessoa. Os lançamentos dela ficam, sem responsável, e a auditoria não muda, porque é
+     * encadeada. Quem administra o sistema não pode ser excluído, e nenhuma organização fica sem administrador.
+     */
+    public static function remove(int $id): void
+    {
+        Db::tx(static function () use ($id): void {
+            $orgs = Db::all('SELECT g.org_id AS id, o.name FROM gf_org_members g JOIN gf_orgs o ON o.id = g.org_id WHERE g.user_id = ? ORDER BY g.org_id', [$id]);
+            foreach ($orgs as $o) {
+                Orgs::lock($o['id']);
+            }
+            $p = Db::one('SELECT * FROM gf_users WHERE id = ? FOR UPDATE', [$id]) ?? throw HttpError::notFound();
+            if ($p['admin']) {
+                throw new UserError('Quem administra o sistema não pode ser excluído.');
+            }
+            foreach ($orgs as $o) {
+                if (Db::value('SELECT admin FROM gf_org_members WHERE org_id = ? AND user_id = ?', [$o['id'], $id])
+                    && !Db::value('SELECT 1 FROM gf_org_members WHERE org_id = ? AND admin = 1 AND user_id <> ? LIMIT 1', [$o['id'], $id])) {
+                    throw new UserError('{pessoa} é a única pessoa que administra a organização {nome}. Promova outra antes, ou exclua a organização.', ['pessoa' => $p['name'], 'nome' => $o['name']]);
+                }
+                Orgs::dismiss($o['id'], $p, 'organizacao.removeu');
+            }
+            Db::run('DELETE FROM gf_invites WHERE email = ?', [$p['email']]);
+            Db::run('DELETE FROM gf_users WHERE id = ?', [$id]);
+            Audit::log('sistema.usuario_excluido', self::user(), null, $p['name']);
+        });
+    }
+
     /** Para ações sem volta: exige a frase, já no idioma da tela, e a senha de quem está conectado. */
     public static function confirm(string $phrase): void
     {
