@@ -8,6 +8,7 @@ docker run --rm -v "$PWD:/p:ro" gf-php84 php /p/tests/idiomas.php || exit 1
 docker build -q -t gf-php85 -f - tests >/dev/null <<D || exit 1
 FROM php:8.5-cli
 RUN docker-php-ext-install pdo_mysql >/dev/null
+RUN printf 'display_errors=0\ndisplay_startup_errors=0\n' > /usr/local/etc/php/conf.d/hospedagem.ini
 D
 # Sem uma extensão necessária, o sistema diz qual falta em vez de abrir em branco. A mbstring não entra na lista, porque tem substituta.
 ! docker run --rm gf-php86 php -m | grep -qx mbstring || { echo 'FALHA o ambiente do PHP 8.6 deveria estar sem a mbstring'; exit 1; }

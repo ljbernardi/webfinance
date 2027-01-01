@@ -189,7 +189,7 @@ final class AuthController
         $u = Auth::byEmail($email);
         if ($u && Mailer::enabled()) {
             $t = Crypto::token();
-            Db::run('DELETE FROM gf_password_resets WHERE user_id = ?', [$u['id']]);
+            // Os links anteriores continuam valendo: senão, qualquer um cancelaria o de outra pessoa só pedindo um novo.
             Db::run('INSERT INTO gf_password_resets VALUES (?, ?, UTC_TIMESTAMP() + INTERVAL 1 HOUR)', [Crypto::mac($t, 'reset'), $u['id']]);
             Audit::log('senha.recuperacao_pedida', $u);
             Lang::use($u['lang']);
@@ -234,6 +234,7 @@ final class AuthController
             if (Db::run('DELETE FROM gf_password_resets WHERE token_hash = ?', [Crypto::mac($t, 'reset')])->rowCount() !== 1) {
                 throw new HttpError(404, 'Este link já foi usado.');
             }
+            Db::run('DELETE FROM gf_password_resets WHERE user_id = ?', [$u['id']]);
             Db::run('UPDATE gf_users SET password_hash = ? WHERE id = ?', [Crypto::hashPassword(Request::raw('password')), $u['id']]);
             Session::endAll($u['id']);
             Audit::log('senha.redefinida', $u);

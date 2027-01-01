@@ -150,13 +150,9 @@ final class Backup
         }
         Memory::raise();
         [$raw, $sum] = self::pack($w);
-        try {
-            self::open($raw, '');
-            $same = hash_equals($sum, hash('sha256', (string) gzdecode(substr($raw, strlen(self::MAGIC . "aberto\n")))));
-        } catch (UserError $e) {
-            throw new \RuntimeException('O último backup passa do tamanho que dá para restaurar.', 0, $e);
-        }
-        if (!$same) {
+        // Se não daria para restaurar, o aviso chega à pessoa e nada é apagado.
+        self::open($raw, '');
+        if (!hash_equals($sum, hash('sha256', (string) gzdecode(substr($raw, strlen(self::MAGIC . "aberto\n")))))) {
             throw new \RuntimeException('O último backup não confere com o espaço.');
         }
         // Os lançamentos apontam para as contas e categorias, então a ordem é a inversa da criação.
@@ -195,17 +191,20 @@ final class Backup
         $max = min(self::MAX_JSON, intdiv(Memory::free(), 3));
         $json = @gzdecode($body, $max);
         // O fim do arquivo diz o tamanho original.
-        if ((is_string($json) && !Memory::fitsJson($json)) || ($json === false && strlen($body) > 18 && unpack('V', $body, strlen($body) - 4)[1] > $max)) {
-            throw new UserError('Este backup é grande demais para a memória da hospedagem.');
+        $big = new UserError('Este backup é grande demais para a memória da hospedagem.');
+        if ($json === false && strlen($body) > 18 && unpack('V', $body, strlen($body) - 4)[1] > $max) {
+            throw $big;
         }
-        $d = is_string($json) ? json_decode($json, true, 8) : null;
+        unset($body);
+        // Se não cabe aberto de uma vez, os registros são abertos um por um na hora de gravar.
+        $d = !is_string($json) ? null : (Memory::fitsJson($json) ? json_decode($json, true, 8) : (BackupRows::split($json, self::MAX_ROWS) ?? throw $big));
         if (!is_array($d) || !is_string($d['name'] ?? null) || !in_array($d['kind'] ?? null, ['casa', 'negocio'], true) || !is_array($d['tables'] ?? null) || !is_array($d['people'] ?? null) || !is_array($d['sums'] ?? null)) {
             throw $bad;
         }
         $d['tables'] += self::LATER;
         $n = 0;
         foreach (self::TABLES as $t => $_) {
-            if (!is_array($d['tables'][$t] ?? null) || ($n += count($d['tables'][$t])) > self::MAX_ROWS) {
+            if (!is_array($d['tables'][$t] ?? null) && !($d['tables'][$t] ?? null) instanceof BackupRows || ($n += count($d['tables'][$t])) > self::MAX_ROWS) {
                 throw $bad;
             }
         }

@@ -64,6 +64,7 @@ class ComposerStaticInita29a3c1018b626332cc7f7c0518b5375
         'Gf\\AutoBackup' => __DIR__ . '/../../..' . '/app/src/AutoBackup.php',
         'Gf\\Backup' => __DIR__ . '/../../..' . '/app/src/Backup.php',
         'Gf\\BackupKey' => __DIR__ . '/../../..' . '/app/src/BackupKey.php',
+        'Gf\\BackupRows' => __DIR__ . '/../../..' . '/app/src/BackupRows.php',
         'Gf\\Categories' => __DIR__ . '/../../..' . '/app/src/Categories.php',
         'Gf\\CoinCost' => __DIR__ . '/../../..' . '/app/src/CoinCost.php',
         'Gf\\Config' => __DIR__ . '/../../..' . '/app/src/Config.php',

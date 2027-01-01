@@ -15,6 +15,7 @@ return array(
     'Gf\\AutoBackup' => $baseDir . '/app/src/AutoBackup.php',
     'Gf\\Backup' => $baseDir . '/app/src/Backup.php',
     'Gf\\BackupKey' => $baseDir . '/app/src/BackupKey.php',
+    'Gf\\BackupRows' => $baseDir . '/app/src/BackupRows.php',
     'Gf\\Categories' => $baseDir . '/app/src/Categories.php',
     'Gf\\CoinCost' => $baseDir . '/app/src/CoinCost.php',
     'Gf\\Config' => $baseDir . '/app/src/Config.php',
