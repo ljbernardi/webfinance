@@ -5,9 +5,18 @@ namespace Gf;
 
 final class Crypto
 {
+    /** @var array<string,string> chaves já calculadas neste pedido. A auditoria usa as mesmas milhares de vezes. */
+    private static array $keys = [];
+
     private static function key(string $purpose): string
     {
-        $k = base64_decode((string) Config::get('app_key'), true);
+        $app = (string) Config::get('app_key');
+        return self::$keys["$purpose:$app"] ??= self::derive($app, $purpose);
+    }
+
+    private static function derive(#[\SensitiveParameter] string $app, string $purpose): string
+    {
+        $k = base64_decode($app, true);
         if ($k === false || strlen($k) !== 32) {
             throw new \RuntimeException('app_key inválida em config.php.');
         }

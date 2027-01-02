@@ -75,7 +75,7 @@ final class Tax
             }
         }
         $crypto = array_filter($crypto, static fn (array $x): bool => $x['rows'] !== []);
-        [$b0, $b1] = [Ledger::balances($ws, $ends[0], true), Ledger::balances($ws, $ends[1], true)];
+        [$b0, $b1] = Ledger::balancesAt($ws, [[$ends[0], true], [$ends[1], true]]);
         $names = [];
         foreach (Ledger::items('conta', $ws) as $a) {
             $names[$a['id']] = $a['name'];

@@ -29,6 +29,14 @@ final class Report
                 AND (e.type IN ('receita', 'despesa') OR (e.type IN ('emp_entra', 'emp_sai') AND e.interest_cents > 0 AND e.account_id IS NOT NULL))
                 AND COALESCE(a.currency, k.currency) = ?";
         $args = [$ws, $f['moeda']];
+        // O período é conferido de novo lá embaixo, na data que vale. Aqui ele só evita ler os lançamentos de todos os anos.
+        if ($f['cartao'] === 'compra') {
+            $sql .= ' AND e.date BETWEEN ? AND ?';
+            array_push($args, $f['de'], $f['ate']);
+        } else {
+            $sql .= ' AND ((e.card_id IS NULL AND e.date BETWEEN ? AND ?) OR e.invoice_month BETWEEN ? AND ?)';
+            array_push($args, $f['de'], $f['ate'], Month::of($f['de']), $f['ate']);
+        }
         foreach (['category_id' => $f['categoria'], 'person_id' => $f['pessoa'], 'account_id' => $f['conta'], 'card_id' => $f['cartaoId']] as $col => $v) {
             if ($v) {
                 $sql .= " AND e.$col = ?";
