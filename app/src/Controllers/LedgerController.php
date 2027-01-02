@@ -148,12 +148,13 @@ final class LedgerController
             $this->form($w, $type, $this->typed(), ['error' => $e->getMessage()], 422);
             return;
         }
-        Session::flash('ok', $n === 1 ? t('Lançamento salvo.') : t('{n} parcelas criadas.', ['n' => $n]));
+        $made = Db::all('SELECT card_id, invoice_month, date FROM gf_entries WHERE workspace_id = ? AND updated_by = ? ORDER BY id DESC LIMIT ' . $n, [$w['id'], Session::userId()]);
+        Session::flash('ok', ($n === 1 ? t('Lançamento salvo.') : t('{n} parcelas criadas.', ['n' => $n])) . Ledger::paidNote($w['id'], $made));
         if (Request::raw('again') === '1') {
             App::redirect('lancamento.novo', ['e' => $w['id'], 'tipo' => $type, 'data' => Request::text('date'), 'onde' => Request::text('where')]);
             return;
         }
-        $last = Db::one('SELECT card_id, invoice_month, date FROM gf_entries WHERE workspace_id = ? AND updated_by = ? ORDER BY id DESC LIMIT 1', [$w['id'], Session::userId()]);
+        $last = $made[0];
         if ($last['card_id'] !== null && $n > 1) {
             $last['invoice_month'] = Month::add($last['invoice_month'], 1 - $n);
         }
@@ -252,7 +253,7 @@ final class LedgerController
         $w = $this->space('editor');
         try {
             Ledger::restore($w['id'], Request::int('id'));
-            Session::flash('ok', t('Lançamento restaurado.'));
+            Session::flash('ok', t('Lançamento restaurado.') . Ledger::paidNote($w['id'], [Ledger::entry($w['id'], Request::int('id'))]));
         } catch (UserError $e) {
             Session::flash('erro', $e->getMessage());
             App::redirect('mes', ['e' => $w['id']]);
