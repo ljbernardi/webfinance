@@ -182,7 +182,8 @@ final class VehicleController
             $this->logForm($w, $v, $old['kind'] ?? $kind, $typed, $old, $e->getMessage(), true);
             return;
         }
-        Session::flash('ok', t(['abastecimento' => 'Abastecimento salvo.', 'manutencao' => 'Manutenção salva.', 'despesa' => 'Despesa salva.', 'odometro' => 'Odômetro salvo.'][$old['kind'] ?? $kind]));
+        Session::flash('ok', t(['abastecimento' => 'Abastecimento salvo.', 'manutencao' => 'Manutenção salva.', 'despesa' => 'Despesa salva.', 'odometro' => 'Odômetro salvo.'][$old['kind'] ?? $kind])
+            . ($old ? '' : self::paidNote($w['id'], (int) Db::value('SELECT MAX(id) FROM gf_vehicle_logs WHERE vehicle_id = ? AND updated_by = ?', [$v['id'], Session::userId()]))));
         App::redirect('veiculos', ['e' => $w['id'], 'v' => $v['id'], 'ano' => substr(Request::text('date'), 0, 4)]);
     }
 
@@ -210,7 +211,18 @@ final class VehicleController
     public function restoreLog(): void
     {
         $w = $this->space('editor');
-        $this->act(static fn () => [Vehicles::restoreLog($w['id'], Request::int('id'))], t('Registro restaurado.'), 'veiculos', ['e' => $w['id']]);
+        try {
+            Vehicles::restoreLog($w['id'], Request::int('id'));
+            Session::flash('ok', t('Registro restaurado.') . self::paidNote($w['id'], Request::int('id')));
+        } catch (UserError $e) {
+            Session::flash('erro', $e->getMessage());
+        }
+        App::redirect('veiculos', ['e' => $w['id']]);
+    }
+
+    private static function paidNote(int $ws, int $log): string
+    {
+        return Ledger::paidNote($ws, Vehicles::log($ws, $log)['entries']);
     }
 
     /** @param array<string,string> $x */

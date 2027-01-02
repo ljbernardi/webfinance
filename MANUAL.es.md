@@ -45,7 +45,7 @@ Elige gasto, ingreso o transferencia. El importe acepta sumas, como `70+138,50`.
 
 ### Corregir o eliminar
 
-Haz clic en el movimiento, en la pantalla del mes o en el estado de cuenta, cambia lo que necesites y guarda. En una compra en cuotas, elige si el cambio vale solo para esa cuota o también para las siguientes. La fecha, la tarjeta y el mes del estado de cuenta cambian solo en la cuota abierta. Una cuota siguiente que está en un estado de cuenta con algún pago queda como está, y el sistema avisa cuántas quedaron. Cambiar o eliminar una compra de un estado de cuenta que ya tiene un pago pide tu confirmación, con el nombre del estado de cuenta.
+Haz clic en el movimiento, en la pantalla del mes o en el estado de cuenta, cambia lo que necesites y guarda. En una compra en cuotas, elige si el cambio vale solo para esa cuota o también para las siguientes. La fecha, la tarjeta y el mes del estado de cuenta cambian solo en la cuota abierta. Una cuota siguiente que está en un estado de cuenta con algún pago queda como está, y el sistema avisa cuántas quedaron. Cambiar o eliminar una compra de un estado de cuenta que ya tiene un pago pide tu confirmación, con el nombre del estado de cuenta. Una compra nueva en él, o una eliminación deshecha, se guarda directamente, y el sistema avisa cuánto falta pagar.
 
 Para borrarlo, usa "Eliminar movimiento". Si fue sin querer, pulsa "Deshacer", que aparece enseguida. No aparece cuando eliminas también las cuotas siguientes. Si la cuenta se archivó o ahora empieza después del movimiento, el sistema pide corregir la cuenta antes de deshacer.
 

@@ -45,7 +45,7 @@ Escolha despesa, receita ou transferência. O valor aceita somas, como `70+138,5
 
 ### Corrigir ou excluir
 
-Clique no lançamento, na tela do mês ou na fatura, mude o que precisar e salve. Em compra parcelada, escolha se a mudança vale só para aquela parcela ou também para as próximas. Data, cartão e mês da fatura mudam só na parcela aberta. Uma próxima parcela que está em fatura com algum pagamento fica como está, e o sistema avisa quantas ficaram. Mudar ou excluir uma compra de uma fatura que já tem pagamento pede a sua confirmação, com o nome da fatura.
+Clique no lançamento, na tela do mês ou na fatura, mude o que precisar e salve. Em compra parcelada, escolha se a mudança vale só para aquela parcela ou também para as próximas. Data, cartão e mês da fatura mudam só na parcela aberta. Uma próxima parcela que está em fatura com algum pagamento fica como está, e o sistema avisa quantas ficaram. Mudar ou excluir uma compra de uma fatura que já tem pagamento pede a sua confirmação, com o nome da fatura. Uma compra nova nela, ou uma exclusão desfeita, é gravada direto, e o sistema avisa quanto falta pagar.
 
 Para apagar, use "Excluir lançamento". Se foi sem querer, clique em "Desfazer", que aparece logo depois. Ele não aparece quando você exclui também as próximas parcelas. Se a conta foi arquivada ou passou a começar depois dele, o sistema pede para acertar a conta antes de desfazer.
 

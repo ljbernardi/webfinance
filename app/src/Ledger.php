@@ -507,6 +507,29 @@ final class Ledger
         return $out;
     }
 
+    /**
+     * Aviso para depois de gravar: as faturas destes lançamentos que já tinham pagamento, com a situação de agora. Vazio se não há nenhuma.
+     *
+     * @param list<array<string,mixed>> $entries com card_id e invoice_month
+     */
+    public static function paidNote(int $ws, array $entries): string
+    {
+        $months = $out = [];
+        foreach ($entries as $e) {
+            if ($e['card_id'] !== null) {
+                $months[$e['card_id']][$e['invoice_month']] = true;
+            }
+        }
+        foreach ($months as $card => $of) {
+            foreach (self::invoices($ws, min(array_keys($of)), max(array_keys($of)), $card) as $i) {
+                if ($i['paid'] > 0 && isset($of[$i['month']])) {
+                    $out[] = "{$i['name']}, " . Month::label($i['month']) . ' (' . t($i['open'] < 0 ? 'crédito de {valor}' : 'falta pagar {valor}', ['valor' => Money::format(abs($i['open']), $i['currency'])]) . ')';
+                }
+            }
+        }
+        return $out ? ' ' . t('Atenção, já havia pagamento nesta fatura: {lista}.', ['lista' => implode('; ', $out)]) : '';
+    }
+
     /** @return int|null quantas das próximas parcelas ficaram como estavam, ou nulo se outra pessoa salvou antes */
     public static function update(int $ws, array $old, int $version): ?int
     {

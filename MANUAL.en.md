@@ -45,7 +45,7 @@ Choose expense, income or transfer. The amount accepts sums, like `70+138.50`. C
 
 ### Correct or delete
 
-Click the entry, on the month page or in the statement, change what you need and save. For a purchase in installments, choose whether the change applies only to that installment or also to the next ones. Date, card and statement month change only in the open installment. A later installment in a statement that already has a payment stays as it is, and the system tells you how many did. Changing or deleting a purchase in a statement that already has a payment asks you to confirm, naming the statement.
+Click the entry, on the month page or in the statement, change what you need and save. For a purchase in installments, choose whether the change applies only to that installment or also to the next ones. Date, card and statement month change only in the open installment. A later installment in a statement that already has a payment stays as it is, and the system tells you how many did. Changing or deleting a purchase in a statement that already has a payment asks you to confirm, naming the statement. A new purchase in it, or an undone deletion, is saved right away, and the system tells you how much is left to pay.
 
 To remove it, use "Delete entry". If that was a mistake, click "Undo", which appears right after. It doesn't appear when you also delete the next installments. If the account was archived or now starts after the entry, the system asks you to fix the account before undoing.
 
