@@ -32,7 +32,7 @@ final class AdminController
                 FROM gf_orgs o WHERE o.deleted_at IS NULL ORDER BY o.name, o.id'),
             'gone' => Db::all('SELECT id, name, deleted_at, backup_file IS NOT NULL AS kept, backup_bytes FROM gf_orgs WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC, id DESC'),
             'users' => Db::all('SELECT id, name, email, admin, (SELECT COUNT(*) FROM gf_sessions WHERE user_id = u.id AND ' . Session::LIVE . ') AS sessions FROM gf_users u ORDER BY name, id'),
-            'cron' => 'curl -fsS "' . App::fullUrl('tarefas', ['chave' => AutoBackup::key()]) . '"', 'cronAt' => Settings::get('agendamento_em'),
+            'cron' => 'curl -fsS -H "X-Chave: ' . AutoBackup::key() . '" "' . App::fullUrl('tarefas') . '"', 'cronAt' => Settings::get('agendamento_em'),
         ]);
     }
 
@@ -244,11 +244,24 @@ final class AdminController
         }
     }
 
+    /** Chave nova para o agendamento, se a atual vazou. O comando do cPanel precisa ser trocado. */
+    public function cronKey(): void
+    {
+        $u = self::admin();
+        $this->act(static function () use ($u): string {
+            Db::tx(static function () use ($u): void {
+                AutoBackup::newKey();
+                Audit::log('sistema.agendamento_chave', $u);
+            });
+            return t('Chave nova gerada. Copie o comando de novo e troque no cPanel, porque o anterior parou de funcionar.');
+        });
+    }
+
     /** Endereço chamado pelo agendamento do cPanel. */
     public function cron(): void
     {
         RateLimit::hit('tarefas:' . Request::ip(), 60, 3600);
-        if (!hash_equals(AutoBackup::key(), Request::query('chave'))) {
+        if (!AutoBackup::allowed(Request::header('X-Chave'), Request::query('chave'))) {
             throw HttpError::notFound();
         }
         header('Content-Type: text/plain; charset=utf-8');

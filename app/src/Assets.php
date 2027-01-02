@@ -137,6 +137,7 @@ final class Assets
     public static function createLoan(int $ws): int
     {
         return Db::tx(static function () use ($ws): int {
+            Once::take('emprestimos', ['e' => $ws]);
             $dir = Request::text('direction') === 'tomado' ? 'tomado' : 'fornecido';
             $name = Request::name('name', 'o nome da pessoa ou do banco', 60);
             [$d, $currency] = self::readMove($ws);
@@ -150,6 +151,7 @@ final class Assets
     public static function moveLoan(int $ws, int $id): void
     {
         Db::tx(static function () use ($ws, $id): void {
+            Once::take('emprestimo', ['e' => $ws, 'id' => $id]);
             // A trava impede que dois pagamentos simultâneos passem do que é devido.
             $l = Ledger::item('emprestimo', $ws, $id, true);
             $given = $l['direction'] === 'fornecido';
@@ -181,6 +183,7 @@ final class Assets
     public static function moveInvestment(int $ws, int $id): void
     {
         Db::tx(static function () use ($ws, $id): void {
+            Once::take('investimento', ['e' => $ws, 'id' => $id]);
             $i = Ledger::item('investimento', $ws, $id, true);
             $type = Request::text('move') === 'resgate' ? 'resgate' : 'aplicacao';
             $d = self::readMove($ws, $i['currency'])[0] + ['type' => $type, 'investment_id' => $id, 'description' => t($type === 'resgate' ? 'Resgate de {nome}' : 'Aplicação em {nome}', ['nome' => $i['name']])];

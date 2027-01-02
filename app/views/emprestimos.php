@@ -10,7 +10,7 @@
 <?php else: ?><p><?= h('Nenhum empréstimo cadastrado.') ?></p><?php endif ?>
 <?php if ($canEdit): ?>
 <h2><?= h('Novo empréstimo') ?></h2>
-<form method="post" action="<?= u('emprestimo.criar') ?>" class="form"><?= csrf() ?><?= hidden('e', $w['id']) ?>
+<form method="post" action="<?= u('emprestimo.criar') ?>" class="form"><?= csrf() ?><?= once() ?><?= hidden('e', $w['id']) ?>
 <div class="pair"><?= select('direction', 'Tipo', array_map(t(...), ['fornecido' => 'Emprestei para alguém', 'tomado' => 'Peguei emprestado'])) ?><?= field('name', 'Com quem', 'text', 'required maxlength="60"') ?></div>
 <div class="pair"><?= field('amount', 'Valor', 'text', 'required') ?><?= field('date', 'Data', 'date', 'required', '', Gf\Month::today()) ?></div>
 <?= select('from', 'Conta usada', accountOptions($accounts, 'Não mexer no saldo das contas')) ?>

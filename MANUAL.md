@@ -45,7 +45,7 @@ Escolha despesa, receita ou transferência. O valor aceita somas, como `70+138,5
 
 ### Corrigir ou excluir
 
-Clique no lançamento, na tela do mês ou na fatura, mude o que precisar e salve. Em compra parcelada, escolha se a mudança vale só para aquela parcela ou também para as próximas. Data, cartão e mês da fatura mudam só na parcela aberta.
+Clique no lançamento, na tela do mês ou na fatura, mude o que precisar e salve. Em compra parcelada, escolha se a mudança vale só para aquela parcela ou também para as próximas. Data, cartão e mês da fatura mudam só na parcela aberta. Uma próxima parcela que está em fatura com algum pagamento fica como está, e o sistema avisa quantas ficaram.
 
 Para apagar, use "Excluir lançamento". Se foi sem querer, clique em "Desfazer", que aparece logo depois. Ele não aparece quando você exclui também as próximas parcelas. Se a conta foi arquivada ou passou a começar depois dele, o sistema pede para acertar a conta antes de desfazer.
 
@@ -163,7 +163,7 @@ Cada registro leva um código calculado com o conteúdo dele, o código do regis
 
 ### Importar planilha
 
-No espaço, abra Pessoas > Importar planilha (só administrador). O arquivo vai para uma prévia e nada é gravado até você clicar em Importar. Na mesma página há "Desfazer importação", que apaga tudo o que veio da planilha, inclusive o que você corrigiu depois.
+No espaço, abra Pessoas > Importar planilha (só administrador). O arquivo vai para uma prévia e nada é gravado até você clicar em Importar. Na mesma página há "Desfazer importação", que apaga tudo o que veio da planilha, inclusive o que você corrigiu depois. Um lançamento de conta fixa que você passou para outra conta continua, como um lançamento comum.
 
 ### Apagar um espaço
 
@@ -213,7 +213,7 @@ Se esquecer a senha, clique em "Esqueci minha senha" na tela de entrada. O link 
 
 ### Senha e códigos de recuperação
 
-Em Segurança você troca a senha (pelo menos 12 caracteres) e gera novos códigos de recuperação. As duas ações pedem a senha atual e um código do aplicativo. Trocar a senha encerra os outros acessos, e gerar códigos novos cancela os anteriores. A mesma tela mostra os acessos abertos e a atividade recente da sua conta.
+Em Segurança você troca a senha (pelo menos 12 caracteres) e gera novos códigos de recuperação. As duas ações pedem a senha atual e um código do aplicativo. Trocar a senha encerra os outros acessos, e gerar códigos novos cancela os anteriores. Com o [e-mail](#e-mail-opcional) configurado, o sistema avisa você quando a senha muda ou quando a verificação em duas etapas é desligada pela hospedagem. A mesma tela mostra os acessos abertos e a atividade recente da sua conta.
 
 Na mesma tela você troca o e-mail da conta, com a senha atual e um código do aplicativo. O sistema manda um link para o endereço novo, que vale 1 hora e precisa ser aberto com a sua conta conectada. A troca só acontece depois dessa confirmação, encerra os outros acessos e avisa o endereço antigo. Ela depende do [e-mail](#e-mail-opcional) configurado.
 
@@ -248,6 +248,8 @@ O backup é feito no primeiro acesso depois do prazo. Se ninguém entrar, nada a
 1. Em Administração > Agendamento no cPanel, clique em "Copiar comando".
 2. No cPanel, abra "Cron Jobs" e escolha "Once Per Day".
 3. Cole o comando e salve. No dia seguinte, o painel mostra quando o agendamento rodou.
+
+O comando leva uma chave, que só serve para disparar essas tarefas. Até a versão 0.14.2 ela ia no endereço, que a hospedagem guarda nos registros de acesso. Um agendamento antigo continua funcionando, mas é melhor trocar: clique em "Gerar chave nova", copie o comando de novo e substitua no cPanel. A chave anterior deixa de valer na hora.
 
 Os arquivos ficam em `app/storage/backups`, fechada para a web. Quem administra o espaço baixa em Pessoas > Fazer backup. Baixar pede a sua senha de acesso. Eles estão na mesma hospedagem do sistema, então não protegem contra a perda da conta: baixe um de vez em quando e guarde em outro lugar.
 

@@ -401,6 +401,9 @@ final class Vehicles
     public static function saveLog(int $ws, string $kind, int $vehicle, int $id, int $version): int
     {
         return Db::tx(static function () use ($ws, $kind, $vehicle, $id, $version): int {
+            if (!$id) {
+                Once::take('veiculos', ['e' => $ws, 'v' => $vehicle]);
+            }
             $old = $id ? self::log($ws, $id) : null;
             $kind = $old['kind'] ?? $kind;
             // A trava no veículo põe em fila quem registra ao mesmo tempo, para a ordem do odômetro valer.

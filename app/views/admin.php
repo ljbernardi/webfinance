@@ -56,6 +56,7 @@
 <p><?= h('Sem agendamento, o backup é feito no primeiro acesso depois do prazo, então nada acontece enquanto ninguém entrar. Para fazer mesmo assim, abra "Cron Jobs" no cPanel, escolha "Once Per Day" e cole este comando:') ?></p>
 <div class="note"><p><code id="cron" class="break"><?= e($cron) ?></code></p><button class="btn alt" type="button" data-copy="cron"><?= h('Copiar comando') ?></button></div>
 <p class="hint"><?= $cronAt ? h('Última execução do agendamento: {data}.', ['data' => e(when($cronAt))]) : h('O agendamento ainda não rodou.') ?></p>
+<form method="post" action="<?= u('administracao.agendamento') ?>" data-confirm="<?= h('Gerar uma chave nova? O comando que está no cPanel para de funcionar até você trocá-lo.') ?>"><?= csrf() ?><p class="hint"><?= h('Se alguém viu este comando, ou se o do cPanel ainda traz a chave no endereço, gere uma chave nova e troque o comando.') ?> <button class="link"><?= h('Gerar chave nova') ?></button></p></form>
 
 <?php if ($invites): ?>
 <h2 id="convites"><?= h('Convites sem e-mail') ?></h2>

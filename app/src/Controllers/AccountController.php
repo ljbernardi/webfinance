@@ -49,6 +49,7 @@ final class AccountController
             });
             Session::renew($u['id']);
             Session::flash('ok', t('Senha alterada. Os outros acessos foram encerrados.'));
+            Auth::warn($u, 'A senha da sua conta mudou', 'A senha da sua conta foi trocada em {data}.');
         } catch (UserError $e) {
             Session::flash('erro', $e->getMessage());
         }

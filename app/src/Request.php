@@ -91,6 +91,11 @@ final class Request
         return self::clean($_GET[$k] ?? '');
     }
 
+    public static function header(string $name): string
+    {
+        return self::clean($_SERVER['HTTP_' . strtoupper(strtr($name, '-', '_'))] ?? '');
+    }
+
     /** Valor como foi enviado. Usado para senhas. */
     public static function raw(string $k): string
     {

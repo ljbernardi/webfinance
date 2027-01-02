@@ -111,6 +111,7 @@ final class Reminders
                     throw new UserError('Outra pessoa alterou este cadastro enquanto você editava. Confira os valores atuais e salve de novo.');
                 }
             } else {
+                Once::take('veiculos', ['e' => $ws, 'v' => $v['id']]);
                 $d += ['workspace_id' => $ws, 'vehicle_id' => $v['id'], 'created_on' => Month::today(), 'updated_by' => Session::userId()];
                 Db::run('INSERT INTO gf_vehicle_reminders (' . implode(', ', array_keys($d)) . ', updated_at) VALUES (' . str_repeat('?, ', count($d)) . 'UTC_TIMESTAMP())', array_values($d));
             }

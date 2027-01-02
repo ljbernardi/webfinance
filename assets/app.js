@@ -166,6 +166,20 @@ document.addEventListener('submit', (ev) => {
   const msg = ev.target.dataset.confirm;
   if (msg && !window.confirm(msg)) ev.preventDefault();
 });
+// Dois cliques seguidos mandam um envio só. O servidor também confere (Once); aqui é para nem chegar lá.
+const sent = new WeakSet();
+document.addEventListener('submit', (ev) => {
+  const form = ev.target;
+  if (ev.defaultPrevented || form.method !== 'post') return;
+  if (sent.has(form)) {
+    ev.preventDefault();
+    return;
+  }
+  sent.add(form);
+  // Um download não troca de página, então o botão precisa voltar a valer.
+  setTimeout(() => sent.delete(form), 3000);
+});
+window.addEventListener('pageshow', () => { for (const f of document.forms) sent.delete(f); });
 document.addEventListener('click', async (ev) => {
   const btn = ev.target.closest('[data-copy]');
   if (!btn) return;

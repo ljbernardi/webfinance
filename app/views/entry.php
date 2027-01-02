@@ -15,7 +15,7 @@ $byWhere = []; foreach (['c' => $accounts, 'k' => $cards] as $p => $l) { foreach
 <nav class="tabs small" aria-label="<?= h('Tipo') ?>"><?php foreach (TYPE_NAMES as $k => $n): ?><a href="<?= u('lancamento.novo', ['e' => $w['id'], 'tipo' => $k, 'data' => $g('date')]) ?>"<?= $k === $type ? ' aria-current="page"' : '' ?>><?= h($n) ?></a><?php endforeach ?></nav>
 <?php endif ?>
 <form method="post" action="<?= u($old ? 'lancamento.salvar' : 'lancamento.criar') ?>" class="form" id="lancamento"<?= $mixed || $hasCrypto ? ' data-moedas="' . e(json_encode($byWhere, JSON_THROW_ON_ERROR)) . '"' : '' ?><?= $hasCrypto ? ' data-criptos="' . e(implode(' ', array_keys(Gf\Currency::CRYPTO))) . '"' : '' ?> data-suggest="<?= e(json_encode((object) $suggestions, JSON_UNESCAPED_UNICODE)) ?>">
-  <?= csrf() ?><?= hidden('e', $w['id']) ?><?= $old ? hidden('id', $old['id']) . hidden('version', $version) : hidden('type', $type) ?>
+  <?= csrf() ?><?= hidden('e', $w['id']) ?><?= $old ? hidden('id', $old['id']) . hidden('version', $version) : hidden('type', $type) . once() ?>
   <div class="pair">
     <?= field('amount', 'Valor', 'text', 'required inputmode="decimal" maxlength="80" autocomplete="off"' . ($old ? '' : ' autofocus'), 'Aceita somas, como 70+138,50.', $g('amount')) ?>
     <?= field('date', 'Data', 'date', 'required min="2000-01-01" max="2099-12-31"', '', $g('date')) ?>

@@ -266,10 +266,29 @@ final class AutoBackup
         return self::load(Db::value('SELECT file FROM gf_backups WHERE id = ? AND workspace_id = ?', [$id, $workspaceId]));
     }
 
-    /** Chave do endereço que o agendamento chama. Ela só permite fazer os backups vencidos. */
+    /** Ajuste com a chave do agendamento, cifrada. Ele só existe depois que alguém gera uma chave nova no painel. */
+    private const string KEY = 'agendamento_chave';
+
+    /** Chave que o agendamento manda no cabeçalho X-Chave. Ela só permite fazer o que está vencido. */
     public static function key(): string
     {
-        return substr(Crypto::mac('agendamento', 'tarefas'), 0, 40);
+        $own = Settings::get(self::KEY);
+        return $own === null ? substr(Crypto::mac('agendamento', 'tarefas'), 0, 40) : Crypto::decrypt($own, self::KEY);
+    }
+
+    /** A chave anterior deixa de valer na hora. */
+    public static function newKey(): void
+    {
+        Settings::set(self::KEY, Crypto::encrypt(bin2hex(random_bytes(20)), self::KEY));
+    }
+
+    /**
+     * Até a 0.14.2, a chave ia no endereço, que fica nos registros de acesso da hospedagem. Os agendamentos feitos
+     * assim continuam valendo até alguém gerar uma chave nova.
+     */
+    public static function allowed(string $header, string $query): bool
+    {
+        return hash_equals(self::key(), $header !== '' || Settings::get(self::KEY) !== null ? $header : $query);
     }
 
     /** Sem agendamento, aproveita um acesso: a página é entregue antes, e um espaço é feito por vez. */

@@ -665,6 +665,8 @@ final class Import
                 throw new UserError('Depois da importação foram criados {n} lançamentos e {fixas} contas fixas que usam a conta, os cartões, os empréstimos ou os investimentos importados. Exclua ou mude esses itens antes de desfazer.', ['n' => $n, 'fixas' => $r]);
             }
             Db::run("DELETE FROM gf_entries WHERE workspace_id = ? AND (import_id = ? OR (deleted_at IS NOT NULL AND ($mine)))", [$ws, $id]);
+            // Um lançamento da conta fixa que a pessoa passou para outra conta continua lá, só que sem a conta fixa.
+            Db::run("UPDATE gf_entries SET recurring_id = NULL, recurring_month = NULL WHERE workspace_id = ? AND recurring_id IN (SELECT id FROM gf_recurring WHERE workspace_id = ? AND ($where))", [$ws, $ws]);
             Db::run("DELETE FROM gf_recurring WHERE workspace_id = ? AND ($where)", [$ws]);
             foreach (['gf_accounts', 'gf_cards', 'gf_loans', 'gf_investments'] as $t) {
                 Db::run("DELETE FROM $t WHERE workspace_id = ? AND import_id = ?", [$ws, $id]);

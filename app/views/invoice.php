@@ -15,6 +15,6 @@
 <?php else: ?><p><?= h('Nenhuma compra nesta fatura.') ?></p><?php endif ?>
 <?php if ($canEdit && $inv['open'] > 0): ?>
 <h2><?= h('Registrar pagamento') ?></h2>
-<?php if ($accounts): ?><form method="post" action="<?= u('fatura.pagar') ?>" class="form inline"><?= csrf() ?><?= hidden('e', $w['id']) ?><?= hidden('cartao', $card['id']) ?><?= hidden('mes', substr($m, 0, 7)) ?>
+<?php if ($accounts): ?><form method="post" action="<?= u('fatura.pagar') ?>" class="form inline"><?= csrf() ?><?= once() ?><?= hidden('e', $w['id']) ?><?= hidden('cartao', $card['id']) ?><?= hidden('mes', substr($m, 0, 7)) ?>
 <?= select('from', 'Conta', options($accounts), count($accounts) === 1 ? (string) $accounts[0]['id'] : '', 'required data-missing="' . h('Selecione a conta para pagar a fatura.') . '"') ?><?= field('date', 'Data', 'date', 'required', '', min($inv['due'], Month::today())) ?><?= field('amount', 'Valor', 'text', 'required', '', Gf\Money::plain($inv['open'], $card['currency'])) ?><button class="btn"><?= h('Pagar') ?></button></form>
 <?php else: ?><p><?= h('Cadastre uma conta em {moeda} para registrar o pagamento.', ['moeda' => e(Gf\Currency::label($card['currency']))]) ?></p><?php endif ?><?php endif ?>
