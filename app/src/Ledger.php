@@ -476,6 +476,37 @@ final class Ledger
         return [$free, count($rows) - count($free)];
     }
 
+    /**
+     * Faturas com algum pagamento que mudariam de valor.
+     *
+     * @param list<array<string,mixed>> $old lançamentos de hoje
+     * @param list<array<string,mixed>> $new como vão ficar; sem type, é despesa
+     * @return list<string> cartão e mês, para mostrar
+     */
+    public static function paidChanges(int $ws, array $old, array $new): array
+    {
+        $sums = [];
+        foreach ([[-1, $old], [1, $new]] as [$sign, $rows]) {
+            foreach ($rows as $r) {
+                if ($r['card_id'] !== null && ($r['type'] ?? 'despesa') !== 'fatura') {
+                    $sums[$r['card_id']][$r['invoice_month']] = ($sums[$r['card_id']][$r['invoice_month']] ?? 0) + $sign * $r['amount_cents'] * (($r['type'] ?? '') === 'receita' ? -1 : 1);
+                }
+            }
+        }
+        ksort($sums);
+        $out = [];
+        foreach ($sums as $id => $months) {
+            $card = self::item('cartao', $ws, $id, true);
+            ksort($months);
+            foreach (array_keys(array_filter($months)) as $m) {
+                if (self::hasPayment($id, $m)) {
+                    $out[] = "{$card['name']}, " . Month::label($m);
+                }
+            }
+        }
+        return $out;
+    }
+
     /** @return int|null quantas das próximas parcelas ficaram como estavam, ou nulo se outra pessoa salvou antes */
     public static function update(int $ws, array $old, int $version): ?int
     {
@@ -492,6 +523,7 @@ final class Ledger
             if ($ok !== 1) {
                 return null;
             }
+            AskFirst::check($ws, [$old], [['type' => $old['type']] + $d]);
             $extra = '';
             $kept = 0;
             if ($next) {
@@ -521,6 +553,7 @@ final class Ledger
                 [Session::userId(), $e['id'], $ws, $version])->rowCount() !== 1) {
                 throw new UserError('Outra pessoa alterou este lançamento. Confira os valores atuais antes de excluir.');
             }
+            AskFirst::check($ws, [$e], []);
             // O valor emprestado não pode sair antes dos pagamentos dele, senão a dívida fica negativa.
             if ($e['loan_id'] !== null && ($e['loan_direction'] === 'fornecido') === ($e['type'] === 'emp_sai') 
                 && ((Assets::loans($ws, $e['loan_id'])[0]['open'] ?? 0) < 0 || Assets::lowest($ws, $e['loan_id'], '2000-01-01') < $low)) {

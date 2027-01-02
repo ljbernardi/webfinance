@@ -196,6 +196,11 @@ final class VehicleController
             Session::flash('erro', $e->getMessage());
             App::redirect('veiculo.registro', ['e' => $w['id'], 'id' => $id]);
             return;
+        } catch (AskFirst $e) {
+            $l = Vehicles::log($w['id'], $id);
+            View::show('excluir-fatura', t('Excluir registro'), ['w' => $w, 'tab' => 'veiculos', 'title' => t('Excluir registro'), 'what' => Vehicles::describe($l, Ledger::item('veiculo', $w['id'], $l['vehicle_id'])), 'list' => $e->list, 'route' => 'veiculo.excluir-registro',
+                'fields' => ['e' => $w['id'], 'id' => $id, 'version' => Request::int('version')], 'back' => App::url('veiculo.registro', ['e' => $w['id'], 'id' => $id])], 422);
+            return;
         }
         Session::flash('ok', t('Registro excluído.'));
         Session::set('desfazer_veiculo', [$w['id'], $id]);

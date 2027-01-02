@@ -42,6 +42,7 @@ $byWhere = []; foreach (['c' => $accounts, 'k' => $cards] as $p => $l) { foreach
   <?php endif ?>
   <label class="check" data-account><input type="checkbox" name="paid" value="1"<?= $g('paid') === '1' ? ' checked' : '' ?>> <?= h($type === 'receita' ? 'Já recebido' : ($type === 'transferencia' ? 'Já feita' : 'Já pago')) ?> <?= h('(datas futuras ficam pendentes)') ?></label>
   <?php if ($old && $old['group_key']): ?><?= select('scope', t('Parcela {n} de {total}', ['n' => $old['part'], 'total' => $old['parts']]), array_map(t(...), ['uma' => 'Alterar só esta', 'proximas' => 'Alterar esta e as próximas']), $g('scope')) ?><p class="hint"><?= h('Data, cartão e mês da fatura mudam só nesta parcela.') ?></p><?php endif ?>
+  <?php if ($ask): ?><label class="check"><input type="checkbox" name="<?= Gf\AskFirst::FIELD ?>" value="1" required> <?= h('Mudar também as faturas que já têm pagamento') ?></label><?php endif ?>
   <p class="row"><button class="btn"><?= h('Salvar') ?></button><?php if (!$old): ?> <button class="btn alt" name="again" value="1"><?= h('Salvar e lançar outro') ?></button><?php endif ?></p>
 </form>
 <?php if ($old): ?>

@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Backup, Currency, Db, HttpError, Ledger, Money, Month, RateLimit, Reminders, Request, Session, Sheet, UserError, View, Voucher, Workspaces};
+use Gf\{App, AskFirst, Backup, Currency, Db, HttpError, Ledger, Money, Month, RateLimit, Reminders, Request, Session, Sheet, UserError, View, Voucher, Workspaces};
 
 final class LedgerController
 {
@@ -106,7 +106,7 @@ final class LedgerController
         $keep = static fn (array $list, ?int $id): array => array_values(array_filter($list, static fn (array $i): bool => !$i['archived'] || $i['id'] === $id));
         $old = $x['old'] ?? null;
         View::show('entry', t($old ? 'Editar lançamento' : 'Novo lançamento'), $x + [
-            'w' => $w, 'tab' => 'mes', 'type' => $type, 'v' => $v, 'old' => null, 'error' => null, 'conflict' => null,
+            'w' => $w, 'tab' => 'mes', 'type' => $type, 'v' => $v, 'old' => null, 'error' => null, 'conflict' => null, 'ask' => false,
             'accounts' => array_values(array_filter(Ledger::items('conta', $w['id']), static fn (array $i): bool => ($type !== 'transferencia' || !Voucher::is($i)) && (!$i['archived'] || $old && in_array($i['id'], [$old['account_id'], $old['to_account_id']], true)))),
             'cards' => $keep(Ledger::items('cartao', $w['id']), $old['card_id'] ?? null),
             'categories' => array_values(array_filter($keep(Ledger::items('categoria', $w['id']), $old['category_id'] ?? null), static fn (array $c): bool => $c['type'] === $type)),
@@ -211,6 +211,9 @@ final class LedgerController
         } catch (UserError $e) {
             $this->form($w, $old['type'], $this->typed(), ['old' => $old, 'version' => $version, 'error' => $e->getMessage()], 422);
             return;
+        } catch (AskFirst $e) {
+            $this->form($w, $old['type'], $this->typed(), ['old' => $old, 'version' => $version, 'error' => $e->getMessage(), 'ask' => true], 422);
+            return;
         }
         // Mantém o que foi digitado e mostra o que está salvo. Salvar de novo é uma escolha consciente.
         $now = $this->editable($w['id']);
@@ -227,6 +230,10 @@ final class LedgerController
         } catch (UserError $x) {
             Session::flash('erro', $x->getMessage());
             !$simple ? $this->goTo($w['id'], $e) : App::redirect('lancamento', ['e' => $w['id'], 'id' => $e['id']]);
+            return;
+        } catch (AskFirst $x) {
+            View::show('excluir-fatura', t('Excluir lançamento'), ['w' => $w, 'tab' => 'mes', 'title' => t('Excluir lançamento'), 'what' => Ledger::describe($e), 'list' => $x->list, 'route' => 'lancamento.excluir',
+                'fields' => ['e' => $w['id'], 'id' => $e['id'], 'version' => Request::int('version'), 'scope' => Request::text('scope')], 'back' => App::url('lancamento', ['e' => $w['id'], 'id' => $e['id']])], 422);
             return;
         }
         Session::flash('ok', t($e['type'] === 'fatura' ? 'Pagamento excluído.' : ($simple ? 'Lançamento excluído.' : 'Movimento excluído.')) . self::keptNote($kept));
