@@ -43,6 +43,7 @@
 <?= field('place', ['abastecimento' => 'Posto (opcional)', 'manutencao' => 'Oficina ou loja (opcional)', 'despesa' => 'Local (opcional)'][$kind], 'text', 'maxlength="60"', '', $g('place')) ?>
 <?php endif ?>
 <?= field('note', 'Observação (opcional)', 'text', 'maxlength="200"', '', $g('note')) ?>
+<?php if ($ask): ?><label class="check"><input type="checkbox" name="<?= Gf\AskFirst::FIELD ?>" value="1" required> <?= h('Mudar também as faturas que já têm pagamento') ?></label><?php endif ?>
 <button class="btn"><?= h('Salvar') ?></button></form>
 <?php if ($old): ?>
 <form method="post" action="<?= u('veiculo.excluir-registro') ?>" class="after" data-confirm="<?= h('Excluir este registro e o lançamento dele nas contas?') ?>"><?= csrf() ?><?= hidden('e', $w['id']) ?><?= hidden('id', $old['id']) ?><?= hidden('version', $old['version']) ?><button class="link danger"><?= h('Excluir registro') ?></button></form>

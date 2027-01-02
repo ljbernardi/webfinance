@@ -231,7 +231,12 @@ final class Ledger
         );
     }
 
-    /** Faturas com compras ou pagamentos. @return list<array<string,mixed>> total, paid e open em centavos */
+    /**
+     * Faturas com compras ou pagamentos. O que sobra em uma fatura (pagamento ou estorno maior que as compras) vira
+     * crédito nas seguintes do mesmo cartão, até acabar. Nada disso é gravado: sai sempre da conta, desde a primeira fatura.
+     *
+     * @return list<array<string,mixed>> total, paid, credit (veio das anteriores) e open em centavos. open negativo é o que passa adiante
+     */
     public static function invoices(int $ws, string $from, string $to, int $card = 0): array
     {
         $rows = Db::all(
@@ -239,15 +244,37 @@ final class Ledger
                 CAST(SUM(CASE e.type WHEN 'despesa' THEN e.amount_cents WHEN 'receita' THEN -e.amount_cents ELSE 0 END) AS SIGNED) AS total,
                 CAST(SUM(IF(e.type = 'fatura', e.amount_cents, 0)) AS SIGNED) AS paid
              FROM gf_entries e JOIN gf_cards k ON k.id = e.card_id
-             WHERE e.workspace_id = ? AND e.deleted_at IS NULL AND e.invoice_month BETWEEN ? AND ?" . ($card ? ' AND e.card_id = ?' : '') . '
-             GROUP BY e.card_id, k.name, k.currency, k.due_day, e.invoice_month ORDER BY e.invoice_month, k.name',
-            $card ? [$ws, $from, $to, $card] : [$ws, $from, $to]
+             WHERE e.workspace_id = ? AND e.deleted_at IS NULL AND e.invoice_month <= ?" . ($card ? ' AND e.card_id = ?' : '') . '
+             GROUP BY e.card_id, k.name, k.currency, k.due_day, e.invoice_month ORDER BY e.invoice_month, k.name, e.card_id',
+            $card ? [$ws, $to, $card] : [$ws, $to]
         );
+        $left = [];
         foreach ($rows as &$r) {
-            $r['open'] = $r['total'] - $r['paid'];
+            $r['credit'] = $left[$r['card_id']] ?? 0;
+            $r['open'] = $r['total'] - $r['paid'] - $r['credit'];
+            $left[$r['card_id']] = max(0, -$r['open']);
             $r['due'] = Month::day($r['month'], $r['due_day']);
         }
-        return $rows;
+        unset($r);
+        return array_values(array_filter($rows, static fn (array $r): bool => $r['month'] >= $from));
+    }
+
+    /** A fatura de um mês, mesmo sem compras, com o crédito que chega até ela. @param array<string,mixed> $card @return array<string,mixed> */
+    public static function invoice(int $ws, array $card, string $month): array
+    {
+        $all = self::invoices($ws, '2000-01-01', $month, $card['id']);
+        $last = $all ? $all[array_key_last($all)] : null;
+        if ($last && $last['month'] === $month) {
+            return $last;
+        }
+        $credit = max(0, -($last['open'] ?? 0));
+        return ['total' => 0, 'paid' => 0, 'credit' => $credit, 'open' => -$credit, 'due' => Month::day($month, $card['due_day'])];
+    }
+
+    /** A fatura já tem algum pagamento? Lê com trava, para ver também o que foi pago depois do começo da transação. Chame com o cartão travado. */
+    public static function hasPayment(int $card, string $month): bool
+    {
+        return (bool) Db::value("SELECT 1 FROM gf_entries WHERE card_id = ? AND invoice_month = ? AND type = 'fatura' AND deleted_at IS NULL LIMIT 1 FOR UPDATE", [$card, $month]);
     }
 
     /** @return list<array<string,mixed>> */
@@ -435,7 +462,6 @@ final class Ledger
     {
         $rows = Db::all('SELECT id, card_id, invoice_month FROM gf_entries WHERE workspace_id = ? AND group_key = ? AND part > ? AND deleted_at IS NULL ORDER BY id', [$ws, $e['group_key'], $e['part']]);
         // Quem paga uma fatura trava o cartão, então nenhum pagamento entra entre esta conferência e a mudança.
-        // A leitura com trava, abaixo, vê também o que foi pago depois do começo desta transação.
         $cards = array_unique(array_filter(array_column($rows, 'card_id')));
         sort($cards);
         foreach ($cards as $id) {
@@ -443,11 +469,42 @@ final class Ledger
         }
         $free = [];
         foreach ($rows as $r) {
-            if ($r['card_id'] === null || !Db::value("SELECT 1 FROM gf_entries WHERE card_id = ? AND invoice_month = ? AND type = 'fatura' AND deleted_at IS NULL LIMIT 1 FOR UPDATE", [$r['card_id'], $r['invoice_month']])) {
+            if ($r['card_id'] === null || !self::hasPayment($r['card_id'], $r['invoice_month'])) {
                 $free[] = $r['id'];
             }
         }
         return [$free, count($rows) - count($free)];
+    }
+
+    /**
+     * Faturas com algum pagamento que mudariam de valor.
+     *
+     * @param list<array<string,mixed>> $old lançamentos de hoje
+     * @param list<array<string,mixed>> $new como vão ficar; sem type, é despesa
+     * @return list<string> cartão e mês, para mostrar
+     */
+    public static function paidChanges(int $ws, array $old, array $new): array
+    {
+        $sums = [];
+        foreach ([[-1, $old], [1, $new]] as [$sign, $rows]) {
+            foreach ($rows as $r) {
+                if ($r['card_id'] !== null && ($r['type'] ?? 'despesa') !== 'fatura') {
+                    $sums[$r['card_id']][$r['invoice_month']] = ($sums[$r['card_id']][$r['invoice_month']] ?? 0) + $sign * $r['amount_cents'] * (($r['type'] ?? '') === 'receita' ? -1 : 1);
+                }
+            }
+        }
+        ksort($sums);
+        $out = [];
+        foreach ($sums as $id => $months) {
+            $card = self::item('cartao', $ws, $id, true);
+            ksort($months);
+            foreach (array_keys(array_filter($months)) as $m) {
+                if (self::hasPayment($id, $m)) {
+                    $out[] = "{$card['name']}, " . Month::label($m);
+                }
+            }
+        }
+        return $out;
     }
 
     /** @return int|null quantas das próximas parcelas ficaram como estavam, ou nulo se outra pessoa salvou antes */
@@ -466,6 +523,7 @@ final class Ledger
             if ($ok !== 1) {
                 return null;
             }
+            AskFirst::check($ws, [$old], [['type' => $old['type']] + $d]);
             $extra = '';
             $kept = 0;
             if ($next) {
@@ -495,6 +553,7 @@ final class Ledger
                 [Session::userId(), $e['id'], $ws, $version])->rowCount() !== 1) {
                 throw new UserError('Outra pessoa alterou este lançamento. Confira os valores atuais antes de excluir.');
             }
+            AskFirst::check($ws, [$e], []);
             // O valor emprestado não pode sair antes dos pagamentos dele, senão a dívida fica negativa.
             if ($e['loan_id'] !== null && ($e['loan_direction'] === 'fornecido') === ($e['type'] === 'emp_sai') 
                 && ((Assets::loans($ws, $e['loan_id'])[0]['open'] ?? 0) < 0 || Assets::lowest($ws, $e['loan_id'], '2000-01-01') < $low)) {
@@ -574,7 +633,7 @@ final class Ledger
             Once::take('fatura', ['e' => $ws, 'cartao' => $cardId, 'mes' => substr($month, 0, 7)]);
             // A trava no cartão impede que duas pessoas paguem a mesma fatura ao mesmo tempo.
             $card = self::item('cartao', $ws, $cardId, true);
-            $open = self::invoices($ws, $month, $month, $cardId)[0]['open'] ?? 0;
+            $open = self::invoice($ws, $card, $month)['open'];
             $account = Db::one('SELECT * FROM gf_accounts WHERE id = ? AND workspace_id = ? AND kind <> ?', [Request::int('from'), $ws, Voucher::KIND])
                 ?? throw new UserError('Selecione a conta para pagar a fatura.');
             if ($account['currency'] !== $card['currency']) {

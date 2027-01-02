@@ -575,6 +575,10 @@ final class Vehicles
                     'group_key' => $group, 'part' => $group ? $i + 1 : null, 'parts' => $group ? $parts : null] + $d;
             }
         }
+        // Como a soma das parcelas é sempre o valor do registro, aqui não dá para pular as que já foram pagas.
+        if ($old) {
+            AskFirst::check($ws, $old, $rows);
+        }
         foreach ($rows as $i => $r) {
             if (isset($old[$i])) {
                 $set = implode(', ', array_map(static fn (string $c): string => "$c = ?", array_keys($r)));
@@ -589,7 +593,7 @@ final class Vehicles
     }
 
     /** @param array<string,mixed> $l @param array<string,mixed> $v */
-    private static function describe(array $l, array $v): string
+    public static function describe(array $l, array $v): string
     {
         return t(self::KINDS[$l['kind']]) . ", {$v['name']}" . ($l['odometer'] === null ? '' : ', ' . Lang::number($l['odometer']) . ' km') . ($l['kind'] === 'odometro' ? '' : ', ' . Money::format($l['amount_cents'], $v['currency'])) . ', ' . Lang::date($l['date']);
     }
@@ -604,6 +608,7 @@ final class Vehicles
                 [Session::userId(), $id, $ws, $version])->rowCount() !== 1) {
                 throw new UserError('Outra pessoa alterou este registro. Confira os valores atuais antes de excluir.');
             }
+            AskFirst::check($ws, $l['entries'], []);
             Db::run('UPDATE gf_entries SET deleted_at = UTC_TIMESTAMP(), updated_by = ?, updated_at = UTC_TIMESTAMP(), version = version + 1 WHERE workspace_id = ? AND vehicle_log_id = ? AND deleted_at IS NULL', [Session::userId(), $ws, $id]);
             Reminders::reopen($ws, $id);
             Audit::log('veiculo.registro_excluido', Auth::user(), $ws, self::describe($l, $v));

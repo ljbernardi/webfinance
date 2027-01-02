@@ -45,7 +45,7 @@ Elige gasto, ingreso o transferencia. El importe acepta sumas, como `70+138,50`.
 
 ### Corregir o eliminar
 
-Haz clic en el movimiento, en la pantalla del mes o en el estado de cuenta, cambia lo que necesites y guarda. En una compra en cuotas, elige si el cambio vale solo para esa cuota o también para las siguientes. La fecha, la tarjeta y el mes del estado de cuenta cambian solo en la cuota abierta. Una cuota siguiente que está en un estado de cuenta con algún pago queda como está, y el sistema avisa cuántas quedaron.
+Haz clic en el movimiento, en la pantalla del mes o en el estado de cuenta, cambia lo que necesites y guarda. En una compra en cuotas, elige si el cambio vale solo para esa cuota o también para las siguientes. La fecha, la tarjeta y el mes del estado de cuenta cambian solo en la cuota abierta. Una cuota siguiente que está en un estado de cuenta con algún pago queda como está, y el sistema avisa cuántas quedaron. Cambiar o eliminar una compra de un estado de cuenta que ya tiene un pago pide tu confirmación, con el nombre del estado de cuenta.
 
 Para borrarlo, usa "Eliminar movimiento". Si fue sin querer, pulsa "Deshacer", que aparece enseguida. No aparece cuando eliminas también las cuotas siguientes. Si la cuenta se archivó o ahora empieza después del movimiento, el sistema pide corregir la cuenta antes de deshacer.
 
@@ -59,7 +59,7 @@ Se repiten todos los meses. Al cambiar el importe o el vencimiento, el cambio va
 
 En Tarjetas, haz clic en el nombre de la tarjeta para abrir el estado de cuenta y usa la barra de meses para ver los otros. Las compras hechas desde el día de cierre van al estado de cuenta siguiente. Al cambiar los días de la tarjeta, las compras que ya existen siguen en el estado de cuenta en que están.
 
-Para pagar, abre el estado de cuenta, elige la cuenta, la fecha y el importe y pulsa "Pagar". La cuenta debe tener la misma moneda que la tarjeta. Puedes pagar solo una parte, y lo que falta sigue abierto. Si te equivocaste, elimina el pago en el mismo estado de cuenta y regístralo de nuevo.
+Para pagar, abre el estado de cuenta, elige la cuenta, la fecha y el importe y pulsa "Pagar". La cuenta debe tener la misma moneda que la tarjeta. Puedes pagar solo una parte, y lo que falta sigue abierto. Si el pago o las devoluciones superan las compras, lo que sobra queda como crédito y se descuenta de los próximos estados de cuenta de la misma tarjeta, hasta agotarse. Si te equivocaste, elimina el pago en el mismo estado de cuenta y regístralo de nuevo.
 
 ### Vale de alimentación
 
@@ -90,7 +90,7 @@ En Vehículos, registra cada auto o moto con el nombre, el fabricante, el modelo
 - **Otro gasto:** IPVA (impuesto del vehículo), permiso de circulación, seguro, multa, peaje, estacionamiento u otro nombre que escribas.
 - **Odómetro:** usa "Anotar odómetro" para guardar el kilometraje sin gasto. El número debe caber entre los registros anteriores y los posteriores.
 
-**Cuentas:** todo gasto del vehículo aparece en las cuentas con el nombre Vehículos, en la categoría Vehículo, y el detalle queda solo aquí. Se registra en la cuenta o tarjeta que elijas, en cuotas si es con tarjeta, y cuenta una sola vez en el mes y en los informes. Para corregirlo o eliminarlo, abre el registro del vehículo (al hacer clic en el movimiento, en la pantalla del mes, llegas a él). Marca "No registrar en las cuentas" para un gasto antiguo o que ya registraste de otra forma.
+**Cuentas:** todo gasto del vehículo aparece en las cuentas con el nombre Vehículos, en la categoría Vehículo, y el detalle queda solo aquí. Se registra en la cuenta o tarjeta que elijas, en cuotas si es con tarjeta, y cuenta una sola vez en el mes y en los informes. Para corregirlo o eliminarlo, abre el registro del vehículo (al hacer clic en el movimiento, en la pantalla del mes, llegas a él). Si el cambio afecta una cuota de un estado de cuenta que ya tiene un pago, el sistema muestra cuáles son y pide tu confirmación antes de guardar o eliminar. Marca "No registrar en las cuentas" para un gasto antiguo o que ya registraste de otra forma.
 
 **Promedio:** se calcula entre dos tanques llenos, dividiendo los kilómetros por los litros que entraron después del primero. Las cargas parciales suman en el tramo. Si olvidaste registrar una carga, márcalo en la siguiente: solo ese tramo queda sin promedio. El promedio de cada combustible usa solo los tramos en los que al menos el 95% de lo consumido era de ese combustible, según lo que había en el tanque. Por eso, después de cambiar de combustible, el primer tramo suele quedar fuera.
 

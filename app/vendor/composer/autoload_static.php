@@ -58,6 +58,7 @@ class ComposerStaticInita29a3c1018b626332cc7f7c0518b5375
         'Composer\\InstalledVersions' => __DIR__ . '/..' . '/composer/InstalledVersions.php',
         'FPDF' => __DIR__ . '/..' . '/setasign/fpdf/fpdf.php',
         'Gf\\App' => __DIR__ . '/../../..' . '/app/src/App.php',
+        'Gf\\AskFirst' => __DIR__ . '/../../..' . '/app/src/AskFirst.php',
         'Gf\\Assets' => __DIR__ . '/../../..' . '/app/src/Assets.php',
         'Gf\\Audit' => __DIR__ . '/../../..' . '/app/src/Audit.php',
         'Gf\\Auth' => __DIR__ . '/../../..' . '/app/src/Auth.php',

@@ -45,7 +45,7 @@ Choose expense, income or transfer. The amount accepts sums, like `70+138.50`. C
 
 ### Correct or delete
 
-Click the entry, on the month page or in the statement, change what you need and save. For a purchase in installments, choose whether the change applies only to that installment or also to the next ones. Date, card and statement month change only in the open installment. A later installment in a statement that already has a payment stays as it is, and the system tells you how many did.
+Click the entry, on the month page or in the statement, change what you need and save. For a purchase in installments, choose whether the change applies only to that installment or also to the next ones. Date, card and statement month change only in the open installment. A later installment in a statement that already has a payment stays as it is, and the system tells you how many did. Changing or deleting a purchase in a statement that already has a payment asks you to confirm, naming the statement.
 
 To remove it, use "Delete entry". If that was a mistake, click "Undo", which appears right after. It doesn't appear when you also delete the next installments. If the account was archived or now starts after the entry, the system asks you to fix the account before undoing.
 
@@ -59,7 +59,7 @@ These repeat every month. When you change the amount or the due day, the change 
 
 Under Cards, click the card's name to open the statement and use the bar of months to see the others. Purchases made from the closing day on go to the next statement. When you change the card's days, existing purchases stay in the statement they are in.
 
-To pay, open the statement, choose the account, the date and the amount and click "Pay". The account must be in the card's currency. You can pay just a part, and the rest stays open. If you made a mistake, delete the payment in the statement itself and record it again.
+To pay, open the statement, choose the account, the date and the amount and click "Pay". The account must be in the card's currency. You can pay just a part, and the rest stays open. If the payment or the refunds exceed the purchases, the surplus becomes a credit and reduces the same card's next statements until it runs out. If you made a mistake, delete the payment in the statement itself and record it again.
 
 ### Meal allowance
 
@@ -90,7 +90,7 @@ In Vehicles, add each car or motorcycle with its name, make, model, plate and ta
 - **Other expense:** IPVA (vehicle tax), registration renewal, insurance, traffic fine, toll, parking or another name you type.
 - **Odometer:** use "Record odometer" to save the mileage without an expense. The number has to fit between the earlier and later records.
 
-**Accounts:** every vehicle expense appears in the accounts with the name Vehicles, in the Vehicle category, and the details stay only here. It goes to the account or card you choose, in installments if it is on a card, and counts only once in the month and in the reports. To correct or delete it, open the vehicle record (clicking the entry on the month page takes you there). Check "Do not add to the accounts" for an old expense or one already added in another way.
+**Accounts:** every vehicle expense appears in the accounts with the name Vehicles, in the Vehicle category, and the details stay only here. It goes to the account or card you choose, in installments if it is on a card, and counts only once in the month and in the reports. To correct or delete it, open the vehicle record (clicking the entry on the month page takes you there). If the change affects an installment in a statement that already has a payment, the system shows which ones and asks you to confirm before saving or deleting. Check "Do not add to the accounts" for an old expense or one already added in another way.
 
 **Average:** it is calculated between two full tanks, dividing the kilometers by the liters added after the first one. Partial refuelings add to the stretch. If you forgot to record a refueling, check that on the next one: only that stretch has no average. The average of each fuel uses only the stretches in which at least 95% of what was burned was that fuel, based on what was in the tank. That is why the first stretch after switching fuels is usually left out.
 

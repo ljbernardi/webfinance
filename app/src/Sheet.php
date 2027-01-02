@@ -115,7 +115,9 @@ final class Sheet
         $m = static fn (int $n): string => Money::format($n, $x['card']['currency']);
         $i = $x['inv'];
         $pdf->title('Totais');
-        $pdf->table(['Vencimento' => 32, 'Total' => -50, 'Pago' => -50, ($i['open'] < 0 ? 'Pago a mais' : 'Falta pagar') => -50], [[Lang::date($i['due']), [$m($i['total']), 'despesa'], $m($i['paid']), $m(abs($i['open']))]]);
+        $credit = $i['credit'] > 0;
+        $pdf->table(['Vencimento' => 32, 'Total' => $credit ? -36 : -50, 'Pago' => $credit ? -36 : -50] + ($credit ? ['Crédito da anterior' => -38] : []) + [($i['open'] < 0 ? 'Crédito para a próxima' : 'Falta pagar') => $credit ? -40 : -50],
+            [[Lang::date($i['due']), [$m($i['total']), 'despesa'], $m($i['paid']), ...($credit ? [$m($i['credit'])] : []), $m(abs($i['open']))]]);
         $pdf->title('Lançamentos');
         if (!$x['rows']) {
             $pdf->paragraph(t('Nenhuma compra nesta fatura.'));

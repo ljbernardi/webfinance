@@ -45,7 +45,7 @@ Escolha despesa, receita ou transferência. O valor aceita somas, como `70+138,5
 
 ### Corrigir ou excluir
 
-Clique no lançamento, na tela do mês ou na fatura, mude o que precisar e salve. Em compra parcelada, escolha se a mudança vale só para aquela parcela ou também para as próximas. Data, cartão e mês da fatura mudam só na parcela aberta. Uma próxima parcela que está em fatura com algum pagamento fica como está, e o sistema avisa quantas ficaram.
+Clique no lançamento, na tela do mês ou na fatura, mude o que precisar e salve. Em compra parcelada, escolha se a mudança vale só para aquela parcela ou também para as próximas. Data, cartão e mês da fatura mudam só na parcela aberta. Uma próxima parcela que está em fatura com algum pagamento fica como está, e o sistema avisa quantas ficaram. Mudar ou excluir uma compra de uma fatura que já tem pagamento pede a sua confirmação, com o nome da fatura.
 
 Para apagar, use "Excluir lançamento". Se foi sem querer, clique em "Desfazer", que aparece logo depois. Ele não aparece quando você exclui também as próximas parcelas. Se a conta foi arquivada ou passou a começar depois dele, o sistema pede para acertar a conta antes de desfazer.
 
@@ -59,7 +59,7 @@ Repetem todo mês. Ao mudar o valor ou o vencimento, a mudança vale da data inf
 
 Em Cartões, clique no nome do cartão para abrir a fatura e use a barra de meses para ver as outras. Compras feitas a partir do dia de fechamento vão para a fatura seguinte. Ao mudar os dias do cartão, as compras que já existem ficam na fatura em que estão.
 
-Para pagar, abra a fatura, escolha a conta, a data e o valor e clique em "Pagar". A conta precisa ter a mesma moeda do cartão. Dá para pagar só uma parte, e o que falta continua em aberto. Se errou, exclua o pagamento na própria fatura e registre de novo.
+Para pagar, abra a fatura, escolha a conta, a data e o valor e clique em "Pagar". A conta precisa ter a mesma moeda do cartão. Dá para pagar só uma parte, e o que falta continua em aberto. Se o pagamento ou os estornos passam das compras, a sobra vira crédito e abate as próximas faturas do mesmo cartão, até acabar. Se errou, exclua o pagamento na própria fatura e registre de novo.
 
 ### Vale-alimentação
 
@@ -90,7 +90,7 @@ Em Veículos, cadastre cada carro ou moto com o nome, o fabricante, o modelo, a 
 - **Outra despesa:** IPVA, licenciamento, seguro, multa, pedágio, estacionamento ou outro nome que você digitar.
 - **Odômetro:** use "Anotar odômetro" para guardar a quilometragem sem gasto. O número precisa caber entre os registros de antes e os de depois.
 
-**Contas:** qualquer gasto do veículo aparece nas contas com o nome Veículos, na categoria Veículo, e o detalhe fica só aqui. Ele vira uma despesa na conta ou no cartão que você escolher, com parcelas se for no cartão, e entra uma vez só no mês e nos relatórios. Para corrigir ou excluir, abra o registro do veículo (clicar no lançamento, na tela do mês, leva até ele). Marque "Não lançar nas contas" para um gasto antigo ou que já foi lançado de outro jeito.
+**Contas:** qualquer gasto do veículo aparece nas contas com o nome Veículos, na categoria Veículo, e o detalhe fica só aqui. Ele vira uma despesa na conta ou no cartão que você escolher, com parcelas se for no cartão, e entra uma vez só no mês e nos relatórios. Para corrigir ou excluir, abra o registro do veículo (clicar no lançamento, na tela do mês, leva até ele). Se a mudança mexe em parcela de fatura que já tem pagamento, o sistema mostra quais são e pede a sua confirmação antes de gravar ou excluir. Marque "Não lançar nas contas" para um gasto antigo ou que já foi lançado de outro jeito.
 
 **Média:** é calculada entre dois tanques completos, dividindo os quilômetros pelos litros que entraram depois do primeiro. Abastecimentos parciais somam no trecho. Se esqueceu de lançar um abastecimento, marque isso no seguinte: só aquele trecho fica sem média. A média de cada combustível usa só os trechos em que pelo menos 95% do que foi gasto era dele, pela conta do que havia no tanque. Por isso, depois de trocar de combustível, o primeiro trecho costuma ficar de fora.
 

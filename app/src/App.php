@@ -11,7 +11,7 @@ final class App
     public const string AUTHOR_URL = 'https://carreira.bernardi.inf.br/';
     public const string LICENSE = 'GPL-3.0';
     public const string LICENSE_URL = 'https://github.com/ljbernardi/webfinance/blob/main/LICENSE';
-    public const string VERSION = '0.14.4';
+    public const string VERSION = '0.15.0';
     /** Data desta versão, mostrada no rodapé. */
     public const string RELEASED = '2027-01-02';
 
