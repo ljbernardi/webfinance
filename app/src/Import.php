@@ -638,9 +638,16 @@ final class Import
     /** Compara o saldo gravado com o da planilha no fim de cada mês. No mês atual, conta também o que está pendente. */
     public static function check(int $ws, int $account, array $months): array
     {
+        // Os meses vêm em ordem, então cada mudança da conta entra na soma uma vez só.
+        $changes = Ledger::changes($ws, $account);
+        $sum = [0, 0];
+        $n = 0;
+        ksort($months);
         foreach ($months as $m => &$x) {
-            $end = Month::last($m);
-            $x['got'] = Ledger::balances($ws, $end, !$x['partial'])[$account] ?? 0;
+            for ($end = Month::last($m); isset($changes[$n]) && $changes[$n]['d'] <= $end; $n++) {
+                $sum[$changes[$n]['paid']] += $changes[$n]['v'];
+            }
+            $x['got'] = $sum[1] + ($x['partial'] ? $sum[0] : 0);
             if ($x['partial']) {
                 $x['got'] -= array_sum(array_map(static fn (array $i): int => $i['open'], Ledger::invoices($ws, $m, $m)));
             }

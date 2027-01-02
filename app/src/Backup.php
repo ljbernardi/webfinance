@@ -63,7 +63,8 @@ final class Backup
     /** @return array<string,int> soma dos saldos, para conferir a restauração */
     private static function sums(int $ws): array
     {
-        return ['saldo' => array_sum(Ledger::balances($ws, '2099-12-31', false)), 'pago' => array_sum(Ledger::balances($ws, '2099-12-31', true)),
+        [$all, $paid] = Ledger::balancesAt($ws, [['2099-12-31', false], ['2099-12-31', true]]);
+        return ['saldo' => array_sum($all), 'pago' => array_sum($paid),
             'lancamentos' => (int) Db::value('SELECT COUNT(*) FROM gf_entries WHERE workspace_id = ? AND deleted_at IS NULL', [$ws])];
     }
 

@@ -182,21 +182,53 @@ final class Ledger
     /** Saldo de cada conta até a data, na moeda dela. @return array<int,int> conta => centavos */
     public static function balances(int $ws, string $until, bool $onlyPaid): array
     {
-        $paid = $onlyPaid ? ' AND paid = 1' : '';
-        $out = [];
+        return self::balancesAt($ws, [[$until, $onlyPaid]])[0];
+    }
+
+    /**
+     * Os saldos em mais de uma data, com uma leitura só dos lançamentos.
+     *
+     * @param list<array{string,bool}> $points data e se conta só o que foi pago
+     * @return list<array<int,int>> na ordem pedida, conta => centavos
+     */
+    public static function balancesAt(int $ws, array $points): array
+    {
+        $until = max(array_column($points, 0));
+        $paid = in_array(false, array_column($points, 1), true) ? '' : ' AND paid = 1';
+        $sums = implode(', ', array_map(static fn (int $n, array $p): string => 'CAST(SUM(IF(d <= ?' . ($p[1] ? ' AND paid = 1' : '') . ", v, 0)) AS SIGNED) AS v$n", array_keys($points), $points));
+        $out = array_fill(0, count($points), []);
         foreach (Db::all(
-            "SELECT id, CAST(SUM(v) AS SIGNED) AS v FROM (
-                SELECT id, IF(opening_date <= ?, opening_cents, 0) AS v FROM gf_accounts WHERE workspace_id = ?
-                UNION ALL SELECT account_id, IF(type IN (" . self::PLUS . "), amount_cents, -amount_cents) FROM gf_entries
+            "SELECT id, $sums FROM (
+                SELECT id, opening_date AS d, 1 AS paid, opening_cents AS v FROM gf_accounts WHERE workspace_id = ?
+                UNION ALL SELECT account_id, date, paid, IF(type IN (" . self::PLUS . "), amount_cents, -amount_cents) FROM gf_entries
                     WHERE workspace_id = ? AND deleted_at IS NULL AND account_id IS NOT NULL AND date <= ?$paid
-                UNION ALL SELECT to_account_id, COALESCE(to_amount_cents, amount_cents) FROM gf_entries
+                UNION ALL SELECT to_account_id, date, paid, COALESCE(to_amount_cents, amount_cents) FROM gf_entries
                     WHERE workspace_id = ? AND deleted_at IS NULL AND to_account_id IS NOT NULL AND date <= ?$paid
              ) x GROUP BY id",
-            [$until, $ws, $ws, $until, $ws, $until]
+            [...array_column($points, 0), $ws, $ws, $until, $ws, $until]
         ) as $r) {
-            $out[(int) $r['id']] = (int) $r['v'];
+            foreach ($points as $n => $_) {
+                $out[$n][(int) $r['id']] = (int) $r["v$n"];
+            }
         }
         return $out;
+    }
+
+    /**
+     * O que mudou no saldo de uma conta em cada dia, com o saldo inicial, do mais antigo para o mais novo.
+     *
+     * @return list<array{d:string,paid:int,v:int}>
+     */
+    public static function changes(int $ws, int $account): array
+    {
+        return Db::all(
+            "SELECT d, paid, CAST(SUM(v) AS SIGNED) AS v FROM (
+                SELECT opening_date AS d, 1 AS paid, opening_cents AS v FROM gf_accounts WHERE workspace_id = ? AND id = ?
+                UNION ALL SELECT date, paid, IF(type IN (" . self::PLUS . "), amount_cents, -amount_cents) FROM gf_entries WHERE workspace_id = ? AND account_id = ? AND deleted_at IS NULL
+                UNION ALL SELECT date, paid, COALESCE(to_amount_cents, amount_cents) FROM gf_entries WHERE workspace_id = ? AND to_account_id = ? AND deleted_at IS NULL
+             ) x GROUP BY d, paid ORDER BY d",
+            [$ws, $account, $ws, $account, $ws, $account]
+        );
     }
 
     /** Faturas com compras ou pagamentos. @return list<array<string,mixed>> total, paid e open em centavos */

@@ -59,7 +59,7 @@ final class LedgerController
             }
             return $out;
         };
-        $by = [Ledger::balances($w['id'], Month::last(Month::add($m, -1)), $m <= $now), Ledger::balances($w['id'], Month::last($m), $m < $now), Ledger::balances($w['id'], Month::today(), true)];
+        $by = Ledger::balancesAt($w['id'], [[Month::last(Month::add($m, -1)), $m <= $now], [Month::last($m), $m < $now], [Month::today(), true]]);
         [$start, $end, $today] = array_map($sum, $by);
         foreach ($f['conta'] ? [] : $vouchers as $id => $a) {
             $x = (Ledger::totals($w['id'], $m, $id, $f['categoria'], $f['pessoa'])[$a['currency']] ?? ['in' => 0, 'out' => 0]) + ['start' => $by[0][$id] ?? 0, 'end' => $by[1][$id] ?? 0, 'today' => $by[2][$id] ?? 0];
