@@ -67,7 +67,7 @@ $part = $f['categoria'] || $f['pessoa']; ['start' => $start, 'end' => $end, 'in'
 <div class="scroll"><table><thead><tr><th><?= h('Cartão') ?></th><th><?= h('Vencimento') ?></th><th class="num"><?= h('Total') ?></th><th><?= h('Situação') ?></th></tr></thead><tbody>
 <?php foreach ($invoices as $i): ?>
 <tr><td><a href="<?= $card($i) ?>"><?= e($i['name']) ?></a></td><td><?= day($i['due']) ?></td><td class="num out"><?= money($i['total'], $i['currency']) ?></td>
-<td><?= $i['open'] <= 0 ? h('Paga') : ($i['paid'] > 0 ? h('Falta {valor}', ['valor' => money($i['open'], $i['currency'])]) : h('Em aberto')) ?></td></tr>
+<td><?= $i['open'] <= 0 ? h('Paga') : ($i['paid'] > 0 || $i['credit'] > 0 ? h('Falta {valor}', ['valor' => money($i['open'], $i['currency'])]) : h('Em aberto')) ?></td></tr>
 <?php endforeach ?></tbody></table></div></div>
 <?php endif ?>
 </div>

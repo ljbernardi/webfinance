@@ -274,7 +274,7 @@ final class LedgerController
         $card = Ledger::item('cartao', $w['id'], Request::int('cartao'));
         $m = Month::parse(Request::query('mes')) ?? Month::invoice(Month::today(), $card['closing_day'], $card['due_day']);
         Ledger::generate($w['id'], $m);
-        $inv = Ledger::invoices($w['id'], $m, $m, $card['id'])[0] ?? ['total' => 0, 'paid' => 0, 'open' => 0, 'due' => Month::day($m, $card['due_day'])];
+        $inv = Ledger::invoice($w['id'], $card, $m);
         Sheet::show('invoice', $card['name'], [
             'w' => $w, 'tab' => 'cartoes', 'card' => $card, 'm' => $m, 'inv' => $inv, 'rows' => Ledger::invoiceEntries($w['id'], $card['id'], $m),
             'accounts' => Ledger::accountsIn($w['id'], $card['currency']), 'canEdit' => $w['role'] !== 'leitor',

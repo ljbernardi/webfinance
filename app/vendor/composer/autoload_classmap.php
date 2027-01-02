@@ -9,6 +9,7 @@ return array(
     'Composer\\InstalledVersions' => $vendorDir . '/composer/InstalledVersions.php',
     'FPDF' => $vendorDir . '/setasign/fpdf/fpdf.php',
     'Gf\\App' => $baseDir . '/app/src/App.php',
+    'Gf\\AskFirst' => $baseDir . '/app/src/AskFirst.php',
     'Gf\\Assets' => $baseDir . '/app/src/Assets.php',
     'Gf\\Audit' => $baseDir . '/app/src/Audit.php',
     'Gf\\Auth' => $baseDir . '/app/src/Auth.php',

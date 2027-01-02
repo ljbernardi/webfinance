@@ -3,7 +3,9 @@
 <div class="head"><h1><?= e($card['name']) ?>, <?= e(Month::label($m)) ?></h1><?php if ($canEdit && !$card['archived']): ?><p class="row"><a class="btn" href="<?= u('lancamento.novo', ['e' => $w['id'], 'onde' => 'k' . $card['id']]) ?>"><?= h('Nova compra') ?></a></p><?php endif ?></div>
 <?= yearbar($m, $q, 'Mês da fatura') ?>
 <dl class="figures"><div><dt><?= h('Vencimento') ?></dt><dd><?= day($inv['due']) ?></dd></div><div><dt><?= h('Total') ?></dt><dd class="out"><?= money($inv['total'], $card['currency']) ?></dd></div><div><dt><?= h('Pago') ?></dt><dd><?= money($inv['paid'], $card['currency']) ?></dd></div>
-<div class="main"><dt><?= h($inv['open'] < 0 ? 'Pago a mais' : 'Falta pagar') ?></dt><dd class="<?= $inv['open'] > 0 ? 'out' : '' ?>"><?= money(abs($inv['open']), $card['currency']) ?></dd></div></dl>
+<?php if ($inv['credit']): ?><div><dt><?= h('Crédito da anterior') ?></dt><dd><?= money($inv['credit'], $card['currency']) ?></dd></div><?php endif ?>
+<div class="main"><dt><?= h($inv['open'] < 0 ? 'Crédito para a próxima' : 'Falta pagar') ?></dt><dd class="<?= $inv['open'] > 0 ? 'out' : '' ?>"><?= money(abs($inv['open']), $card['currency']) ?></dd></div></dl>
+<?php if ($inv['open'] < 0): ?><p class="hint"><?= h('O que passou das compras abate a próxima fatura deste cartão.') ?></p><?php endif ?>
 <?php if ($rows): ?>
 <?= pdfButton() ?>
 <div class="scroll"><table class="entries"><thead><tr><th><?= h('Data') ?></th><th><?= h('Descrição') ?></th><th><?= h('Categoria') ?></th><th><?= h('Pessoa') ?></th><th class="num"><?= h('Valor') ?></th><th><span class="sr"><?= h('Ações') ?></span></th></tr></thead><tbody>

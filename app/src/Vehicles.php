@@ -21,6 +21,8 @@ final class Vehicles
     public const array EXPENSES = ['IPVA', 'Licenciamento', 'Seguro', 'Multa', 'Pedágio', 'Estacionamento'];
     /** Nas contas, todo gasto de veículo aparece com esta categoria. O detalhe fica só no veículo. */
     private const string CATEGORY = 'Veículo';
+    /** Campo do formulário em que a pessoa aceita mudar faturas que já têm pagamento. */
+    public const string AGREED = 'faturas_pagas';
     /** Parte do que foi gasto no trecho que precisa ser de um combustível só para contar na média dele. */
     private const float PURE = 0.95;
 
@@ -575,6 +577,9 @@ final class Vehicles
                     'group_key' => $group, 'part' => $group ? $i + 1 : null, 'parts' => $group ? $parts : null] + $d;
             }
         }
+        if (Request::raw(self::AGREED) !== '1' && ($paid = self::paidInvoices($ws, $old, $rows))) {
+            throw new AskFirst('Esta mudança mexe em faturas que já têm pagamento: {lista}. O que ficar pago a mais abate a fatura seguinte, e o que faltar volta a ficar em aberto. Nada foi gravado. Para salvar assim mesmo, marque a confirmação no fim da página.', ['lista' => implode('; ', $paid)]);
+        }
         foreach ($rows as $i => $r) {
             if (isset($old[$i])) {
                 $set = implode(', ', array_map(static fn (string $c): string => "$c = ?", array_keys($r)));
@@ -586,6 +591,38 @@ final class Vehicles
         foreach (array_slice($old, count($rows)) as $e) {
             Db::run('DELETE FROM gf_entries WHERE id = ? AND workspace_id = ?', [$e['id'], $ws]);
         }
+    }
+
+    /**
+     * Faturas com algum pagamento que mudariam de valor. Como a soma das parcelas é sempre o valor do registro, aqui não
+     * dá para pular as que já foram pagas, como nas compras parceladas.
+     *
+     * @param list<array<string,mixed>> $old lançamentos de hoje
+     * @param list<array<string,mixed>> $new como vão ficar
+     * @return list<string> cartão e mês, para mostrar
+     */
+    private static function paidInvoices(int $ws, array $old, array $new): array
+    {
+        $sums = [];
+        foreach ([-1 => $old, 1 => $old ? $new : []] as $sign => $rows) {
+            foreach ($rows as $r) {
+                if ($r['card_id'] !== null) {
+                    $sums[$r['card_id']][$r['invoice_month']] = ($sums[$r['card_id']][$r['invoice_month']] ?? 0) + $sign * $r['amount_cents'];
+                }
+            }
+        }
+        ksort($sums);
+        $out = [];
+        foreach ($sums as $id => $months) {
+            $card = Ledger::item('cartao', $ws, $id, true);
+            ksort($months);
+            foreach (array_keys(array_filter($months)) as $m) {
+                if (Ledger::hasPayment($id, $m)) {
+                    $out[] = "{$card['name']}, " . Month::label($m);
+                }
+            }
+        }
+        return $out;
     }
 
     /** @param array<string,mixed> $l @param array<string,mixed> $v */

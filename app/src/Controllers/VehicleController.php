@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Db, HttpError, Lang, Ledger, Money, Month, RateLimit, Reminders, Request, Session, Sheet, UserError, Vehicles, View, Voucher, Workspaces};
+use Gf\{App, AskFirst, Db, HttpError, Lang, Ledger, Money, Month, RateLimit, Reminders, Request, Session, Sheet, UserError, Vehicles, View, Voucher, Workspaces};
 
 final class VehicleController
 {
@@ -87,12 +87,12 @@ final class VehicleController
     }
 
     /** @param array<string,string> $x */
-    private function logForm(array $w, array $v, string $kind, array $x, ?array $old = null, ?string $error = null): void
+    private function logForm(array $w, array $v, string $kind, array $x, ?array $old = null, ?string $error = null, bool $ask = false): void
     {
         $used = static fn (string $col): ?int => $old['entries'][0][$col] ?? null;
         $keep = static fn (array $list, ?int $id): array => array_values(array_filter($list, static fn (array $i): bool => $i['currency'] === $v['currency'] && (!$i['archived'] || $i['id'] === $id)));
         View::show('veiculo-registro', t($old ? 'Editar registro' : ['abastecimento' => 'Novo abastecimento', 'manutencao' => 'Nova manutenção', 'despesa' => 'Nova despesa do veículo', 'odometro' => 'Anotar odômetro'][$kind]), [
-            'w' => $w, 'v' => $v, 'kind' => $kind, 'x' => $x, 'old' => $old, 'error' => $error,
+            'w' => $w, 'v' => $v, 'kind' => $kind, 'x' => $x, 'old' => $old, 'error' => $error, 'ask' => $ask,
             'accounts' => array_values(array_filter($keep(Ledger::items('conta', $w['id']), $used('account_id')), static fn (array $a): bool => !Voucher::is($a))),
             'cards' => $keep(Ledger::items('cartao', $w['id']), $used('card_id')),
             'people' => Workspaces::people($w['id']),
@@ -177,6 +177,9 @@ final class VehicleController
             Vehicles::saveLog($w['id'], $kind, $v['id'], $id, Request::int('version'));
         } catch (UserError $e) {
             $this->logForm($w, $v, $old['kind'] ?? $kind, $typed, $old, $e->getMessage());
+            return;
+        } catch (AskFirst $e) {
+            $this->logForm($w, $v, $old['kind'] ?? $kind, $typed, $old, $e->getMessage(), true);
             return;
         }
         Session::flash('ok', t(['abastecimento' => 'Abastecimento salvo.', 'manutencao' => 'Manutenção salva.', 'despesa' => 'Despesa salva.', 'odometro' => 'Odômetro salvo.'][$old['kind'] ?? $kind]));

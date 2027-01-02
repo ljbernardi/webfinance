@@ -649,7 +649,7 @@ final class Import
             }
             $x['got'] = $sum[1] + ($x['partial'] ? $sum[0] : 0);
             if ($x['partial']) {
-                $x['got'] -= array_sum(array_map(static fn (array $i): int => $i['open'], Ledger::invoices($ws, $m, $m)));
+                $x['got'] -= array_sum(array_map(static fn (array $i): int => $i['total'] - $i['paid'], Ledger::invoices($ws, $m, $m)));
             }
             // As linhas de arredondamento da planilha podem somar poucos centavos num mês.
             $x['ok'] = abs($x['got'] - $x['extra'] - $x['sheet']) <= 5;
