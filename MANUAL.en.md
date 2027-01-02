@@ -45,7 +45,7 @@ Choose expense, income or transfer. The amount accepts sums, like `70+138.50`. C
 
 ### Correct or delete
 
-Click the entry, on the month page or in the statement, change what you need and save. For a purchase in installments, choose whether the change applies only to that installment or also to the next ones. Date, card and statement month change only in the open installment.
+Click the entry, on the month page or in the statement, change what you need and save. For a purchase in installments, choose whether the change applies only to that installment or also to the next ones. Date, card and statement month change only in the open installment. A later installment in a statement that already has a payment stays as it is, and the system tells you how many did.
 
 To remove it, use "Delete entry". If that was a mistake, click "Undo", which appears right after. It doesn't appear when you also delete the next installments. If the account was archived or now starts after the entry, the system asks you to fix the account before undoing.
 
@@ -163,7 +163,7 @@ Each record carries a code calculated from its content, the code of the previous
 
 ### Import a spreadsheet
 
-In the space, open People > Import spreadsheet (administrators only). The file goes to a preview and nothing is saved until you click Import. The same page has "Undo import", which deletes everything that came from the spreadsheet, including what you corrected later.
+In the space, open People > Import spreadsheet (administrators only). The file goes to a preview and nothing is saved until you click Import. The same page has "Undo import", which deletes everything that came from the spreadsheet, including what you corrected later. A recurring entry that you moved to another account stays, as a normal entry.
 
 ### Deleting a space
 
@@ -213,7 +213,7 @@ If you forget your password, click "I forgot my password" on the sign-in screen.
 
 ### Password and recovery codes
 
-Under Security you change your password (at least 12 characters) and generate new recovery codes. Both ask for your current password and a code from the app. Changing the password ends your other sessions, and generating new codes cancels the previous ones. The same screen shows your open sessions and your account's recent activity.
+Under Security you change your password (at least 12 characters) and generate new recovery codes. Both ask for your current password and a code from the app. Changing the password ends your other sessions, and generating new codes cancels the previous ones. With [email](#email-optional) set up, the system tells you when the password changes or when two-step verification is turned off from the hosting. The same screen shows your open sessions and your account's recent activity.
 
 On the same screen you change your account email, with your current password and a code from the app. The system sends a link to the new address, which is valid for 1 hour and must be opened while you are signed in. The change only happens after that confirmation, ends your other sessions and notifies the old address. It needs [email](#email-optional) to be set up.
 
@@ -248,6 +248,8 @@ The backup is made on the first visit after it is due. If no one signs in, nothi
 1. In Administration > Scheduling in cPanel, click "Copy command".
 2. In cPanel, open "Cron Jobs" and choose "Once Per Day".
 3. Paste the command and save. The next day, the panel shows when the schedule ran.
+
+The command carries a key, which is only good for starting these tasks. Up to version 0.14.2 it was part of the address, which the hosting keeps in its access logs. An old schedule keeps working, but it is better to replace it: click "Generate a new key", copy the command again and replace it in cPanel. The previous key stops working immediately.
 
 The files are in `app/storage/backups`, closed to the web. The space's administrator downloads them in People > Back up. Downloading asks for your login password. They are on the same hosting as the system, so they don't protect you from losing the hosting account: download one from time to time and keep it somewhere else.
 

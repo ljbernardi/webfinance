@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Audit, Auth, AutoBackup, Confirm, Db, Download, HttpError, Lang, Log, Memory, OrgBackup, Orgs, RateLimit, Request, SealMail, Session, Sheet, Stamp, UserError, View};
+use Gf\{App, Audit, Auth, AutoBackup, Confirm, Db, Download, HttpError, Lang, Log, Memory, Once, OrgBackup, Orgs, RateLimit, Request, SealMail, Session, Sheet, Stamp, UserError, View};
 
 /**
  * Página da organização. Quem a administra cuida das pessoas, do nome e dos backups; quem administra o sistema cuida
@@ -47,6 +47,7 @@ final class OrgController
         }
         RateLimit::hit('organizacao:' . $u['id'], 20, 3600);
         [$id, $token] = Db::tx(static function () use ($name, $email, $u): array {
+            Once::take('administracao', []);
             $id = Orgs::create($name, $u);
             return [$id, self::put($id, $email, 'admin')];
         });

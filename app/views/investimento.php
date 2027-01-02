@@ -7,7 +7,7 @@
 <h2><?= h('Informar valor atual') ?></h2>
 <form method="post" action="<?= u('investimento.valor') ?>" class="form inline"><?= csrf() ?><?= hidden('e', $w['id']) ?><?= hidden('id', $i['id']) ?><?= field('amount', 'Valor no fim do dia', 'text', 'required') ?><?= str_replace('f-date', 'f-date2', field('date', 'Data', 'date', 'required', '', Gf\Month::today())) ?><button class="btn"><?= h('Salvar valor') ?></button></form>
 <h2><?= h('Registrar movimento') ?></h2>
-<form method="post" action="<?= u('investimento.movimento') ?>" class="form"><?= csrf() ?><?= hidden('e', $w['id']) ?><?= hidden('id', $i['id']) ?>
+<form method="post" action="<?= u('investimento.movimento') ?>" class="form"><?= csrf() ?><?= once() ?><?= hidden('e', $w['id']) ?><?= hidden('id', $i['id']) ?>
 <div class="pair"><?= select('move', 'O que aconteceu', array_map(t(...), ['aplicacao' => 'Apliquei', 'resgate' => 'Resgatei'])) ?><?= select('from', 'Conta usada', accountOptions($accounts, 'Não mexer no saldo das contas')) ?></div>
 <div class="pair"><?= str_replace('f-amount', 'f-amount2', field('amount', 'Valor', 'text', 'required')) ?><?= field('date', 'Data', 'date', 'required', '', Gf\Month::today()) ?></div>
 <button class="btn"><?= h('Registrar') ?></button></form><?php endif ?>

@@ -171,6 +171,12 @@ final class LedgerController
         $this->form($w, $e['type'], $this->values($e), ['old' => $e, 'version' => $e['version']]);
     }
 
+    /** Aviso sobre as próximas parcelas que não mudaram. */
+    private static function keptNote(int $n): string
+    {
+        return $n ? ' ' . t($n === 1 ? '1 parcela ficou como estava, porque a fatura dela já tem pagamento.' : '{n} parcelas ficaram como estavam, porque a fatura delas já tem pagamento.', ['n' => $n]) : '';
+    }
+
     private function editable(int $ws): array
     {
         $e = Ledger::entry($ws, Request::int('id'));
@@ -196,8 +202,9 @@ final class LedgerController
         $old = $this->editable($w['id']);
         $version = Request::int('version');
         try {
-            if (Ledger::update($w['id'], $old, $version)) {
-                Session::flash('ok', t('Lançamento salvo.'));
+            $kept = Ledger::update($w['id'], $old, $version);
+            if ($kept !== null) {
+                Session::flash('ok', t('Lançamento salvo.') . self::keptNote($kept));
                 $this->goTo($w['id'], Ledger::entry($w['id'], $old['id']));
                 return;
             }
@@ -216,13 +223,13 @@ final class LedgerController
         $e = Ledger::entry($w['id'], Request::int('id'));
         $simple = in_array($e['type'], ['receita', 'despesa', 'transferencia'], true);
         try {
-            Ledger::delete($w['id'], $e, Request::int('version'));
+            $kept = Ledger::delete($w['id'], $e, Request::int('version'));
         } catch (UserError $x) {
             Session::flash('erro', $x->getMessage());
             !$simple ? $this->goTo($w['id'], $e) : App::redirect('lancamento', ['e' => $w['id'], 'id' => $e['id']]);
             return;
         }
-        Session::flash('ok', t($e['type'] === 'fatura' ? 'Pagamento excluído.' : ($simple ? 'Lançamento excluído.' : 'Movimento excluído.')));
+        Session::flash('ok', t($e['type'] === 'fatura' ? 'Pagamento excluído.' : ($simple ? 'Lançamento excluído.' : 'Movimento excluído.')) . self::keptNote($kept));
         if ($simple && Request::text('scope') !== 'proximas') {
             Session::set('undo', [$w['id'], $e['id']]);
         }

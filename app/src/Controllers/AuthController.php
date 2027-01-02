@@ -243,6 +243,7 @@ final class AuthController
         // O link do e-mail prova quem é, então este aparelho entra mesmo com o limite geral esgotado.
         Device::remember(Auth::find($u['id']));
         Session::flash('ok', t('Senha alterada. Entre com a nova senha.'));
+        Auth::warn($u, 'A senha da sua conta mudou', 'A senha da sua conta foi redefinida em {data} pelo link de recuperação.');
         App::redirect('entrar');
     }
 }

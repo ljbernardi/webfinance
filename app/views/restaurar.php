@@ -7,7 +7,7 @@
 <?php else: ?><p class="note"><?= h('Nenhum backup guardado no servidor ainda.') ?></p><?php endif ?>
 <?php if ($orgs): ?><p><a class="btn alt" href="<?= u('restaurar', ['arquivo' => 1]) ?>"><?= h('Usar um arquivo do computador') ?></a></p><?php endif ?>
 <?php else: ?>
-<form method="post" action="<?= u('backup.restaurar') ?>" enctype="multipart/form-data" class="form"><?= csrf() ?>
+<form method="post" action="<?= u('backup.restaurar') ?>" enctype="multipart/form-data" class="form"><?= csrf() ?><?= once() ?>
 <?php if ($chosen): ?><?= hidden('e', (int) $chosen['workspace_id']) ?><?= hidden('id', $chosen['id']) ?>
 <p><?= h('Backup escolhido: <strong>{espaco}</strong>, {data} ({tamanho}).', ['espaco' => e($chosen['workspace']), 'data' => e(when($chosen['created_at'])), 'tamanho' => e(size($chosen['bytes']))]) ?></p>
 <?php if ($chosen['locked']): ?><?= field('secret', 'Senha do backup', 'password', 'required maxlength="200" autocomplete="off"', 'A que valia para os backups automáticos do espaço quando este foi feito.') ?><?php endif ?>

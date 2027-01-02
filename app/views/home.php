@@ -37,7 +37,7 @@
 <?php if ($org && $org['admin']): ?>
 <h2><?= h('Criar espaço') ?></h2>
 <form method="post" action="<?= u('espaco.criar') ?>" class="form inline">
-  <?= csrf() ?><?= hidden('o', $org['id']) ?>
+  <?= csrf() ?><?= once() ?><?= hidden('o', $org['id']) ?>
   <?= field('name', 'Nome', 'text', 'required maxlength="80"') ?>
   <?= select('kind', 'Tipo', array_map(t(...), KIND_NAMES)) ?>
   <button class="btn"><?= h('Criar') ?></button>

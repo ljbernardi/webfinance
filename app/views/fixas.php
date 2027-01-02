@@ -11,7 +11,7 @@
 <?php elseif ($canEdit): ?>
 <h2><?= h($edit ? 'Editar conta fixa' : 'Nova conta fixa') ?></h2>
 <?php if (!$edit): ?><nav class="tabs small" aria-label="<?= h('Tipo') ?>"><?php foreach (['despesa', 'receita'] as $k): ?><a href="<?= u('fixas', ['e' => $w['id'], 'tipo' => $k]) ?>"<?= $k === $type ? ' aria-current="page"' : '' ?>><?= h(TYPE_NAMES[$k]) ?></a><?php endforeach ?></nav><?php endif ?>
-<form method="post" action="<?= u('fixa.salvar') ?>" class="form"><?= csrf() ?><?= hidden('e', $w['id']) ?><?= hidden('id', $edit['id'] ?? 0) ?><?= hidden('version', $edit['version'] ?? 0) ?><?= hidden('type', $type) ?>
+<form method="post" action="<?= u('fixa.salvar') ?>" class="form"><?= csrf() ?><?= $edit ? '' : once() ?><?= hidden('e', $w['id']) ?><?= hidden('id', $edit['id'] ?? 0) ?><?= hidden('version', $edit['version'] ?? 0) ?><?= hidden('type', $type) ?>
 <?= field('description', 'Descrição', 'text', 'required maxlength="120"', '', $edit['description'] ?? '') ?>
 <div class="pair"><?= field('amount', 'Valor previsto', 'text', 'required', 'Dá para corrigir em cada mês.', $edit ? Gf\Money::plain($edit['amount_cents'], $at($edit)) : '') ?><?= field('day', 'Dia do vencimento', 'number', 'required min="1" max="31"', '', (string) ($edit['day'] ?? '')) ?></div>
 <div class="pair"><?= where($accounts, $cards, $edit ? ($edit['card_id'] ? 'k' . $edit['card_id'] : 'c' . $edit['account_id']) : '') ?><?= select('category', 'Categoria', options(array_filter($categories, static fn (array $c): bool => $c['type'] === $type)), (string) ($edit['category_id'] ?? '')) ?></div>

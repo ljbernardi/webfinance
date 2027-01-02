@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 namespace Gf\Controllers;
 
-use Gf\{App, Audit, Auth, AutoBackup, Confirm, Db, HttpError, Lang, Log, Orgs, RateLimit, Reminders, Request, Session, Sheet, UserError, View, Workspaces};
+use Gf\{App, Audit, Auth, AutoBackup, Confirm, Db, HttpError, Lang, Log, Once, Orgs, RateLimit, Reminders, Request, Session, Sheet, UserError, View, Workspaces};
 
 final class WorkspaceController
 {
@@ -22,6 +22,7 @@ final class WorkspaceController
         $org = Orgs::access(Orgs::pick(Request::int('o'))['id'] ?? 0)['id'];
         RateLimit::hit('espaco:' . Session::userId(), 20, 3600);
         $this->act(static fn (): int => Db::tx(static function () use ($org): int {
+            Once::take('inicio', ['o' => $org]);
             Orgs::lock($org);
             Orgs::access($org);
             return Workspaces::create($org, Request::name('name', 'o nome do espaço', 80), Request::text('kind'), Auth::user());

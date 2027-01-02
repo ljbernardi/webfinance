@@ -118,6 +118,7 @@ final class Auth
             Session::endAll($user['id']);
             Audit::log('2fa.redefinida_por_arquivo', $user);
         });
+        self::warn($user, 'A verificação em duas etapas foi desligada', 'A verificação em duas etapas da sua conta foi desligada em {data} por um arquivo criado na hospedagem. Quem entrar com a sua senha vai cadastrar um aplicativo novo.');
         return true;
     }
 
@@ -147,6 +148,21 @@ final class Auth
             Db::run('DELETE FROM gf_users WHERE id = ?', [$id]);
             Audit::log('sistema.usuario_excluido', self::user(), null, $p['name']);
         });
+    }
+
+    /**
+     * Avisa por e-mail, no idioma da pessoa, que algo que protege a conta mudou. Sem e-mail configurado, não faz nada.
+     *
+     * @param string $subject e $text em português, como em app/textos.php
+     */
+    public static function warn(array $user, string $subject, string $text): void
+    {
+        require_once dirname(__DIR__) . '/views/helpers.php';
+        $lang = Lang::now();
+        Lang::use($user['lang']);
+        Mailer::send($user['email'], t($subject), implode("\n\n", [t('Olá, {nome}.', ['nome' => $user['name']]), t($text, ['data' => when(gmdate('Y-m-d H:i:s'))]), t('Endereço IP do pedido: {ip}.', ['ip' => Request::ip()]),
+            t('Se não foi você, use "Esqueci minha senha" na tela de entrada para criar outra e fale com quem administra o sistema.')]));
+        Lang::use($lang);
     }
 
     /** Para ações sem volta: exige a frase, já no idioma da tela, e a senha de quem está conectado. */

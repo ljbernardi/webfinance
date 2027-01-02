@@ -45,7 +45,7 @@ Elige gasto, ingreso o transferencia. El importe acepta sumas, como `70+138,50`.
 
 ### Corregir o eliminar
 
-Haz clic en el movimiento, en la pantalla del mes o en el estado de cuenta, cambia lo que necesites y guarda. En una compra en cuotas, elige si el cambio vale solo para esa cuota o también para las siguientes. La fecha, la tarjeta y el mes del estado de cuenta cambian solo en la cuota abierta.
+Haz clic en el movimiento, en la pantalla del mes o en el estado de cuenta, cambia lo que necesites y guarda. En una compra en cuotas, elige si el cambio vale solo para esa cuota o también para las siguientes. La fecha, la tarjeta y el mes del estado de cuenta cambian solo en la cuota abierta. Una cuota siguiente que está en un estado de cuenta con algún pago queda como está, y el sistema avisa cuántas quedaron.
 
 Para borrarlo, usa "Eliminar movimiento". Si fue sin querer, pulsa "Deshacer", que aparece enseguida. No aparece cuando eliminas también las cuotas siguientes. Si la cuenta se archivó o ahora empieza después del movimiento, el sistema pide corregir la cuenta antes de deshacer.
 
@@ -163,7 +163,7 @@ Cada registro lleva un código calculado con su contenido, el código del regist
 
 ### Importar planilla
 
-En el espacio, abre Personas > Importar planilla (solo administradores). El archivo va a una vista previa y no se guarda nada hasta que pulses Importar. En la misma página está "Deshacer importación", que borra todo lo que vino de la planilla, incluso lo que corregiste después.
+En el espacio, abre Personas > Importar planilla (solo administradores). El archivo va a una vista previa y no se guarda nada hasta que pulses Importar. En la misma página está "Deshacer importación", que borra todo lo que vino de la planilla, incluso lo que corregiste después. Un movimiento fijo que pasaste a otra cuenta se queda, como un movimiento normal.
 
 ### Borrar un espacio
 
@@ -213,7 +213,7 @@ Si olvidas la contraseña, pulsa "Olvidé mi contraseña" en la pantalla de entr
 
 ### Contraseña y códigos de recuperación
 
-En Seguridad cambias la contraseña (al menos 12 caracteres) y generas nuevos códigos de recuperación. Las dos acciones piden la contraseña actual y un código de la aplicación. Cambiar la contraseña cierra las otras sesiones, y generar códigos nuevos cancela los anteriores. La misma pantalla muestra las sesiones abiertas y la actividad reciente de tu cuenta.
+En Seguridad cambias la contraseña (al menos 12 caracteres) y generas nuevos códigos de recuperación. Las dos acciones piden la contraseña actual y un código de la aplicación. Cambiar la contraseña cierra las otras sesiones, y generar códigos nuevos cancela los anteriores. Con el [correo](#correo-opcional) configurado, el sistema te avisa cuando la contraseña cambia o cuando la verificación en dos pasos se desactiva desde el hosting. La misma pantalla muestra las sesiones abiertas y la actividad reciente de tu cuenta.
 
 En la misma pantalla cambias el correo de la cuenta, con la contraseña actual y un código de la aplicación. El sistema envía un enlace a la dirección nueva, que vale 1 hora y hay que abrir con tu cuenta conectada. El cambio solo ocurre después de esa confirmación, cierra las otras sesiones y avisa a la dirección antigua. Depende de que el [correo](#correo-opcional) esté configurado.
 
@@ -248,6 +248,8 @@ La copia se hace en el primer acceso después del plazo. Si nadie entra, no pasa
 1. En Administración > Programación en cPanel, pulsa "Copiar comando".
 2. En cPanel, abre "Cron Jobs" y elige "Once Per Day".
 3. Pega el comando y guarda. Al día siguiente, el panel muestra cuándo se ejecutó.
+
+El comando lleva una clave, que solo sirve para iniciar estas tareas. Hasta la versión 0.14.2 iba en la dirección, que el hosting guarda en los registros de acceso. Una programación antigua sigue funcionando, pero es mejor cambiarla: pulsa "Generar clave nueva", copia el comando de nuevo y sustitúyelo en cPanel. La clave anterior deja de valer al instante.
 
 Los archivos están en `app/storage/backups`, cerrada para la web. Quien administra el espacio los descarga en Personas > Hacer copia de seguridad. Descargar pide tu contraseña de acceso. Están en el mismo hosting del sistema, así que no protegen contra la pérdida de la cuenta: descarga uno de vez en cuando y guárdalo en otro lugar.
 

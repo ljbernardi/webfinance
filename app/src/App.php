@@ -11,9 +11,9 @@ final class App
     public const string AUTHOR_URL = 'https://carreira.bernardi.inf.br/';
     public const string LICENSE = 'GPL-3.0';
     public const string LICENSE_URL = 'https://github.com/ljbernardi/webfinance/blob/main/LICENSE';
-    public const string VERSION = '0.14.2';
+    public const string VERSION = '0.14.3';
     /** Data desta versão, mostrada no rodapé. */
-    public const string RELEASED = '2027-01-01';
+    public const string RELEASED = '2027-01-02';
 
     /** Sem uma destas, o sistema não abre. A mbstring tem substituta em app/vendor/symfony, que usa a iconv. */
     public const array EXTENSIONS = ['pdo_mysql', 'openssl', 'mbstring', 'ctype', 'filter', 'json'];
@@ -65,6 +65,7 @@ final class App
         'administracao.servicos' => ['GET', AdminController::class, 'services', 'user'],
         'administracao.servico' => ['POST', AdminController::class, 'saveService', 'user'],
         'administracao.convite' => ['POST', AdminController::class, 'inviteLink', 'user'],
+        'administracao.agendamento' => ['POST', AdminController::class, 'cronKey', 'user'],
         'administracao.encerrar' => ['POST', AdminController::class, 'endSessions', 'user'],
         'administracao.usuario' => ['GET', AdminController::class, 'userForm', 'user'],
         'administracao.usuario-excluir' => ['POST', AdminController::class, 'deleteUser', 'user'],
@@ -262,7 +263,12 @@ final class App
             self::redirect(Session::userId() !== null ? 'inicio' : 'entrar');
             return;
         }
-        (new $class())->$fn();
+        try {
+            (new $class())->$fn();
+        } catch (Repeated $e) {
+            Session::flash('ok', t('Este formulário já tinha sido enviado, então nada foi gravado de novo.'));
+            self::redirect($e->route, $e->q);
+        }
         if ($access === 'user' && $method === 'GET') {
             self::afterPage();
         }

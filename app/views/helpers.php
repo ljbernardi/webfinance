@@ -44,6 +44,12 @@ function csrf(): string
     return '<input type="hidden" name="_csrf" value="' . e(Session::csrf()) . '">';
 }
 
+/** Nos formulários que criam algo: o mesmo envio não grava duas vezes. */
+function once(): string
+{
+    return hidden(Gf\Once::FIELD, Gf\Once::token());
+}
+
 function hidden(string $name, mixed $v): string
 {
     return '<input type="hidden" name="' . e($name) . '" value="' . e($v) . '">';
@@ -287,6 +293,7 @@ const ACTION_NAMES = [
     'login.encerrados_por_admin' => 'Encerrou os acessos de outra pessoa',
     'sistema.usuario_excluido' => 'Excluiu um usuário',
     'sistema.backups_guardados' => 'Mudou quantos backups guardar',
+    'sistema.agendamento_chave' => 'Gerou outra chave do agendamento',
     'sistema.sessao' => 'Mudou a duração da sessão',
     'login.email_pedido' => 'Pediu a troca do e-mail',
     'login.email_trocado' => 'Trocou o e-mail da conta',

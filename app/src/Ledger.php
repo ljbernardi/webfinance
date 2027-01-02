@@ -361,6 +361,8 @@ final class Ledger
     public static function create(int $ws, string $type): int
     {
         $d = ['type' => $type] + self::read($ws, $type);
+        $d['card_id'] === null ? Once::take('mes', ['e' => $ws, 'mes' => substr($d['date'], 0, 7)])
+            : Once::take('fatura', ['e' => $ws, 'cartao' => $d['card_id'], 'mes' => substr($d['invoice_month'], 0, 7)]);
         $parts = max(1, Request::int('parts'));
         $first = max(1, Request::int('first'));
         if ($d['card_id'] === null || $type !== 'despesa' || $parts === 1) {
@@ -391,8 +393,33 @@ final class Ledger
         }
     }
 
-    /** @return bool falso se outra pessoa salvou antes */
-    public static function update(int $ws, array $old, int $version): bool
+    /**
+     * Parcelas depois desta. As que estão em fatura com algum pagamento ficam como estão, como nas contas fixas: mudar
+     * o valor delas deixaria a fatura paga a mais ou de novo em aberto. Chame dentro de Db::tx.
+     *
+     * @return array{list<int>,int} números das que podem mudar e quantas ficam
+     */
+    private static function following(int $ws, array $e): array
+    {
+        $rows = Db::all('SELECT id, card_id, invoice_month FROM gf_entries WHERE workspace_id = ? AND group_key = ? AND part > ? AND deleted_at IS NULL ORDER BY id', [$ws, $e['group_key'], $e['part']]);
+        // Quem paga uma fatura trava o cartão, então nenhum pagamento entra entre esta conferência e a mudança.
+        // A leitura com trava, abaixo, vê também o que foi pago depois do começo desta transação.
+        $cards = array_unique(array_filter(array_column($rows, 'card_id')));
+        sort($cards);
+        foreach ($cards as $id) {
+            self::item('cartao', $ws, $id, true);
+        }
+        $free = [];
+        foreach ($rows as $r) {
+            if ($r['card_id'] === null || !Db::value("SELECT 1 FROM gf_entries WHERE card_id = ? AND invoice_month = ? AND type = 'fatura' AND deleted_at IS NULL LIMIT 1 FOR UPDATE", [$r['card_id'], $r['invoice_month']])) {
+                $free[] = $r['id'];
+            }
+        }
+        return [$free, count($rows) - count($free)];
+    }
+
+    /** @return int|null quantas das próximas parcelas ficaram como estavam, ou nulo se outra pessoa salvou antes */
+    public static function update(int $ws, array $old, int $version): ?int
     {
         self::notFromVehicle($old);
         $d = self::read($ws, $old['type'], $old);
@@ -400,30 +427,34 @@ final class Ledger
         if ($next && self::currency($d) !== $old['currency']) {
             throw new UserError('O cartão ou a conta nova tem outra moeda. Altere só esta parcela.');
         }
-        return Db::tx(static function () use ($ws, $old, $version, $d, $next): bool {
+        return Db::tx(static function () use ($ws, $old, $version, $d, $next): ?int {
             $set = implode(', ', array_map(static fn (string $c): string => "$c = ?", array_keys($d)));
             $ok = Db::run("UPDATE gf_entries SET $set, updated_by = ?, updated_at = UTC_TIMESTAMP(), version = version + 1 WHERE id = ? AND workspace_id = ? AND version = ? AND deleted_at IS NULL",
                 [...array_values($d), Session::userId(), $old['id'], $ws, $version])->rowCount();
             if ($ok !== 1) {
-                return false;
+                return null;
             }
             $extra = '';
+            $kept = 0;
             if ($next) {
-                $n = Db::run('UPDATE gf_entries SET description = ?, amount_cents = ?, category_id = ?, person_id = ?, updated_by = ?, updated_at = UTC_TIMESTAMP(), version = version + 1
-                              WHERE workspace_id = ? AND group_key = ? AND part > ? AND deleted_at IS NULL',
-                    [$d['description'], $d['amount_cents'], $d['category_id'], $d['person_id'], Session::userId(), $ws, $old['group_key'], $old['part']])->rowCount();
-                $extra = ' ' . t('(e mais {n} parcelas)', ['n' => $n]);
+                [$ids, $kept] = self::following($ws, $old);
+                foreach ($ids as $id) {
+                    Db::run('UPDATE gf_entries SET description = ?, amount_cents = ?, category_id = ?, person_id = ?, updated_by = ?, updated_at = UTC_TIMESTAMP(), version = version + 1 WHERE id = ? AND workspace_id = ? AND deleted_at IS NULL',
+                        [$d['description'], $d['amount_cents'], $d['category_id'], $d['person_id'], Session::userId(), $id, $ws]);
+                }
+                $extra = ' ' . t('(e mais {n} parcelas)', ['n' => count($ids)]);
             }
             Audit::log('lancamento.alterado', Auth::user(), $ws, self::describe($old) . ' → ' . self::describe(self::withCurrency($d)) . $extra);
-            return true;
+            return $kept;
         });
     }
 
-    public static function delete(int $ws, array $e, int $version): void
+    /** @return int quantas das próximas parcelas ficaram, porque a fatura delas já tem pagamento */
+    public static function delete(int $ws, array $e, int $version): int
     {
         self::notFromVehicle($e);
-        Db::tx(static function () use ($ws, $e, $version): void {
-            $low = 0;
+        return Db::tx(static function () use ($ws, $e, $version): int {
+            $low = $kept = 0;
             if ($e['loan_id'] !== null) {
                 self::item('emprestimo', $ws, $e['loan_id'], true);
                 $low = min(0, Assets::lowest($ws, $e['loan_id'], '2000-01-01'));
@@ -439,11 +470,14 @@ final class Ledger
             }
             $extra = '';
             if ($e['group_key'] !== null && Request::text('scope') === 'proximas') {
-                $n = Db::run('UPDATE gf_entries SET deleted_at = UTC_TIMESTAMP(), updated_by = ?, updated_at = UTC_TIMESTAMP(), version = version + 1 WHERE workspace_id = ? AND group_key = ? AND part > ? AND deleted_at IS NULL',
-                    [Session::userId(), $ws, $e['group_key'], $e['part']])->rowCount();
-                $extra = ' ' . t('(e mais {n} parcelas)', ['n' => $n]);
+                [$ids, $kept] = self::following($ws, $e);
+                foreach ($ids as $id) {
+                    Db::run('UPDATE gf_entries SET deleted_at = UTC_TIMESTAMP(), updated_by = ?, updated_at = UTC_TIMESTAMP(), version = version + 1 WHERE id = ? AND workspace_id = ? AND deleted_at IS NULL', [Session::userId(), $id, $ws]);
+                }
+                $extra = ' ' . t('(e mais {n} parcelas)', ['n' => count($ids)]);
             }
             Audit::log('lancamento.excluido', Auth::user(), $ws, self::describe($e) . $extra);
+            return $kept;
         });
     }
 
@@ -505,6 +539,7 @@ final class Ledger
     public static function payInvoice(int $ws, int $cardId, string $month): void
     {
         Db::tx(static function () use ($ws, $cardId, $month): void {
+            Once::take('fatura', ['e' => $ws, 'cartao' => $cardId, 'mes' => substr($month, 0, 7)]);
             // A trava no cartão impede que duas pessoas paguem a mesma fatura ao mesmo tempo.
             $card = self::item('cartao', $ws, $cardId, true);
             $open = self::invoices($ws, $month, $month, $cardId)[0]['open'] ?? 0;
@@ -617,6 +652,9 @@ final class Ledger
             self::generate($ws, Month::of($from));
         }
         return Db::tx(static function () use ($ws, $id, $from): string {
+            if (!$id) {
+                Once::take('fixas', ['e' => $ws]);
+            }
             $old = $id ? self::item('fixa', $ws, $id, true) : null;
             $type = $old['type'] ?? (Request::text('type') === 'receita' ? 'receita' : 'despesa');
             $day = Request::int('day');

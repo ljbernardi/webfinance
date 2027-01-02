@@ -276,6 +276,8 @@ final class Backup
             if ($keys !== null) {
                 Db::run('UPDATE gf_workspaces SET backup_public = ?, backup_private = ? WHERE id = ?', [...$keys, $ws]);
             }
+            // No fim, para não prender por minutos a tabela de envios em um espaço grande.
+            Once::take('inicio', ['o' => $orgId]);
             return $ws;
         }));
     }
